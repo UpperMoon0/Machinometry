@@ -37,7 +37,7 @@ sourceSets.test.java.srcDir '../../shared/probes26/src/test/java'
 if (providers.gradleProperty('gameTests').isPresent()) {
     sourceSets.main.java.srcDir '../fabric-26.1.2/src/gameTest/java'
     dependencies { runtimeOnly files('../fabric-26.1.2/src/gameTest/resources') }
-    tasks.withType(Jar).configureEach { exclude '**/MeterTest.*' }
+    tasks.withType(Jar).configureEach { exclude '**/MeterTest*' }
     loom.runs {
         gameTestServer {
             server()
