@@ -38,4 +38,25 @@ class RateTrackerTest {
         tracker.recordCommitted(5);
         assertEquals(Long.MAX_VALUE, tracker.total());
     }
+
+    @Test
+    void windowCanExceedLongWithoutBiasingRateOrSurvivingEviction() {
+        RateTracker tracker = new RateTracker();
+        for (int i = 0; i < 205; i++) {
+            tracker.recordCommitted(Long.MAX_VALUE);
+            tracker.tick();
+        }
+        assertEquals(Long.MAX_VALUE * 20.0, tracker.oneSecondRate());
+        assertEquals(Long.MAX_VALUE * 20.0, tracker.tenSecondRate());
+        for (int i = 0; i < 200; i++) {
+            tracker.recordCommitted(3);
+            tracker.tick();
+        }
+        assertEquals(60.0, tracker.oneSecondRate());
+        assertEquals(60.0, tracker.tenSecondRate());
+        tracker.resetRates();
+        assertEquals(0.0, tracker.oneSecondRate());
+        assertEquals(0.0, tracker.tenSecondRate());
+        assertEquals(Long.MAX_VALUE, tracker.total());
+    }
 }

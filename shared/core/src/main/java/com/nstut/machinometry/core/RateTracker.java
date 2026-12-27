@@ -10,12 +10,38 @@ public final class RateTracker {
     private static final int ONE_SECOND_TICKS = 20;
     private static final int TEN_SECOND_TICKS = 200;
 
-    private final long[] oneSecondWindow = new long[ONE_SECOND_TICKS];
-    private final long[] tenSecondWindow = new long[TEN_SECOND_TICKS];
-    private int oneSecondCursor;
-    private int tenSecondCursor;
-    private int oneSecondSamples;
-    private int tenSecondSamples;
+    private final Window second = new Window(ONE_SECOND_TICKS);
+    private final Window tenSeconds = new Window(TEN_SECOND_TICKS);
+
+    // Even 200 maximum values fit in two separately accumulated 32-bit halves.
+    // Keep both sums exact until converting to the public double rate.
+    private static final class Window {
+        private final long[] values;
+        private long high, low;
+        private int cursor, samples;
+
+        Window(int size) { values = new long[size]; }
+
+        void append(long value) {
+            long old = values[cursor];
+            high += (value >>> 32) - (old >>> 32);
+            low += (value & 0xffffffffL) - (old & 0xffffffffL);
+            values[cursor] = value;
+            cursor = (cursor + 1) % values.length;
+            samples = Math.min(samples + 1, values.length);
+        }
+
+        double rate() {
+            return samples == 0 ? 0.0 : (high * 0x1.0p32 + low) * ONE_SECOND_TICKS / samples;
+        }
+
+        void clear() {
+            Arrays.fill(values, 0);
+            high = low = 0;
+            cursor = samples = 0;
+        }
+    }
+
     private long currentTick;
     private long lastTick;
     private long total;
@@ -30,12 +56,8 @@ public final class RateTracker {
     public void tick() {
         lastTick = currentTick;
         peakTick = Math.max(peakTick, currentTick);
-        oneSecondWindow[oneSecondCursor] = currentTick;
-        oneSecondCursor = (oneSecondCursor + 1) % oneSecondWindow.length;
-        oneSecondSamples = Math.min(oneSecondSamples + 1, oneSecondWindow.length);
-        tenSecondWindow[tenSecondCursor] = currentTick;
-        tenSecondCursor = (tenSecondCursor + 1) % tenSecondWindow.length;
-        tenSecondSamples = Math.min(tenSecondSamples + 1, tenSecondWindow.length);
+        second.append(currentTick);
+        tenSeconds.append(currentTick);
         currentTick = 0;
     }
 
@@ -45,12 +67,12 @@ public final class RateTracker {
 
     /** Amount per second over the most recent one-second window. */
     public double oneSecondRate() {
-        return normalizedPerSecond(oneSecondWindow, oneSecondSamples);
+        return second.rate();
     }
 
     /** Amount per second averaged over the most recent ten-second window. */
     public double tenSecondRate() {
-        return normalizedPerSecond(tenSecondWindow, tenSecondSamples);
+        return tenSeconds.rate();
     }
 
     public void restoreTotal(long total) {
@@ -58,18 +80,9 @@ public final class RateTracker {
     }
 
     public void resetRates() {
-        Arrays.fill(oneSecondWindow, 0);
-        Arrays.fill(tenSecondWindow, 0);
-        oneSecondCursor = tenSecondCursor = 0;
-        oneSecondSamples = tenSecondSamples = 0;
+        second.clear();
+        tenSeconds.clear();
         currentTick = lastTick = peakTick = 0;
-    }
-
-    private static double normalizedPerSecond(long[] window, int samples) {
-        if (samples <= 0) return 0;
-        long sum = 0;
-        for (int i = 0; i < samples; i++) sum = saturatingAdd(sum, window[i]);
-        return (double) sum * 20.0 / samples;
     }
 
     private static long saturatingAdd(long a, long b) {
