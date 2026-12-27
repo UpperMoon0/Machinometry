@@ -32,6 +32,7 @@ public final class ProbeRenderer<T extends ProbeBlockEntity> extends TileEntityR
     @SubscribeEvent public static void setup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
             ClientRegistry.bindTileEntityRenderer(MachinometryForge.TYPE.get(), ProbeRenderer::new);
+            ClientRegistry.bindTileEntityRenderer(MachinometryForge.FLOW.get(), ProbeRenderer::new);
         });
     }
 
@@ -50,7 +51,7 @@ public final class ProbeRenderer<T extends ProbeBlockEntity> extends TileEntityR
             case DOWN: poses.mulPose(Vector3f.XP.rotationDegrees(-90)); break;
             default: break;
         }
-        poses.translate(0, 0, -0.385);
+        poses.translate(0, 0, entity instanceof MachinometryForge.FlowMeterBlockEntity ? -0.51 : -0.385);
         Minecraft client = Minecraft.getInstance();
         if (!entity.legend().isEmpty() && client.player != null
                 && entity.getBlockPos().closerThan(client.player.blockPosition(), 9)) {
