@@ -33,3 +33,7 @@ publishing {
 jar.finalizedBy('reobfJar')
 tasks.withType(PublishToMavenLocal).configureEach { dependsOn 'reobfJar' }
 tasks.withType(PublishToMavenRepository).configureEach { dependsOn 'reobfJar' }
+
+ext.jadeReleaseId = 'Fsg63VLw' // Jade 11.13.4
+ext.wthitApiVersion = '8.22.0'
+apply from: '../../shared/tooltips/providers.gradle'

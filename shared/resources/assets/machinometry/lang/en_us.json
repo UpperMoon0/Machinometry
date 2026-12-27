@@ -1,4 +1,6 @@
 {
+  "config.jade.plugin_machinometry": "Machinometry",
+  "config.jade.plugin_machinometry.reading": "Instrument reading",
   "machinometry.unavailable": "No reading",
   "machinometry.inspect": "%1$s  •  Mean %2$s  •  Alarm %3$s%% (0 disables)",
   "block.machinometry.item_flow_meter": "Item Flow Meter",

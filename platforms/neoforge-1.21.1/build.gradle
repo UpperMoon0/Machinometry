@@ -25,3 +25,7 @@ publishing {
         }
     }
 }
+
+ext.jadeReleaseId = 'eYz2YBGT' // Jade 15.10.6
+ext.wthitApiVersion = '12.10.2'
+apply from: '../../shared/tooltips/providers.gradle'

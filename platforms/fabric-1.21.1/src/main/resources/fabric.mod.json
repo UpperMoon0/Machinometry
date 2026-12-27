@@ -15,6 +15,9 @@
     ],
     "client": [
       "com.nstut.machinometry.api.ProbeClient"
+    ],
+    "jade": [
+      "com.nstut.machinometry.tooltip.ProbeJadePlugin"
     ]
   },
   "depends": {

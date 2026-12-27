@@ -31,3 +31,7 @@ publishing {
     }
 }
 loom { accessWidenerPath = file('src/main/resources/machinometry.accesswidener') }
+
+ext.jadeReleaseId = 'ahavHbAT' // Jade 11.13.3
+ext.wthitApiVersion = '8.22.0'
+apply from: '../../shared/tooltips/providers.gradle'
