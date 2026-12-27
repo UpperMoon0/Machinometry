@@ -36,3 +36,6 @@ ext.jadeReleaseId = 'adpNvTZS' // Jade 15.10.6
 ext.wthitApiVersion = '12.10.2'
 apply from: '../../shared/tooltips/providers.gradle'
 sourceSets.main.resources.srcDir '../../shared/1.21.1'
+
+sourceSets.main.java.srcDir '../../shared/fabric/src/main/java'
+sourceSets.test.java.srcDir '../../shared/fabric/src/test/java'

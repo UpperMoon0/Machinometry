@@ -48,3 +48,6 @@ if (providers.gradleProperty('gameTests').isPresent()) {
         }
     }
 }
+
+sourceSets.main.java.srcDir '../../shared/fabric/src/main/java'
+sourceSets.test.java.srcDir '../../shared/fabric/src/test/java'

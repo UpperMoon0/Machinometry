@@ -61,17 +61,10 @@ final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge {
 
     private static <T> GaugeReading reading(Storage<T> storage) {
         if (storage == null) return GaugeReading.unavailable();
-        long amount = 0;
-        long capacity = 0;
+        ViewTotals totals = new ViewTotals();
         for (StorageView<T> view : storage) {
-            amount = safeAdd(amount, view.getAmount());
-            capacity = safeAdd(capacity, view.getCapacity());
+            if (!totals.add(view.getAmount(), view.getCapacity())) return GaugeReading.unavailable();
         }
-        return new GaugeReading(amount, capacity, true);
-    }
-
-    private static long safeAdd(long a, long b) {
-        if (b <= 0) return a;
-        return a > Long.MAX_VALUE - b ? Long.MAX_VALUE : a + b;
+        return totals.reading();
     }
 }
