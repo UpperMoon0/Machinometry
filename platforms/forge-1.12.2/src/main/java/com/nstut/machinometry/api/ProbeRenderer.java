@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.block.model.ModelResourceLocation;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.item.Item;
+import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.event.ModelRegistryEvent;
 import net.minecraftforge.client.model.ModelLoader;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
@@ -17,6 +18,9 @@ import net.minecraftforge.fml.relauncher.Side;
 
 @Mod.EventBusSubscriber(modid = "machinometry", value = Side.CLIENT)
 public final class ProbeRenderer extends TileEntitySpecialRenderer<ProbeBlockEntity> {
+    private static final ResourceLocation ALERT =
+            new ResourceLocation("machinometry", "textures/block/workshop/alert.png");
+
     @SubscribeEvent public static void models(ModelRegistryEvent event) {
         for (Block block : MachinometryForge.METERS) {
             ModelLoader.setCustomModelResourceLocation(Item.getItemFromBlock(block), 0,
@@ -42,8 +46,18 @@ public final class ProbeRenderer extends TileEntitySpecialRenderer<ProbeBlockEnt
             default: break;
         }
         GlStateManager.disableLighting();
-        GlStateManager.translate(0, 0, -0.385);
+        // Inline port faces reach the block boundary. Gauge faces are recessed two pixels.
+        GlStateManager.translate(0, 0, ((ProbeBlock) state.getBlock()).inline() ? -0.505 : -0.385);
         GlStateManager.rotate(180, 0, 1, 0);
+        if (entity.powered) {
+            // Match the housing lamp's four-by-two texel crop exactly.
+            GlStateManager.pushMatrix();
+            GlStateManager.scale(1f / 16, -1f / 16, 1f / 16);
+            GlStateManager.color(1, 1, 1, 1);
+            bindTexture(ALERT);
+            Gui.drawModalRectWithCustomSizedTexture(-2, 5, 6, 7, 4, 2, 16, 16);
+            GlStateManager.popMatrix();
+        }
         if (x * x + y * y + z * z < 81 && !entity.legend().isEmpty()) {
             GlStateManager.pushMatrix();
             int width = Minecraft.getMinecraft().fontRenderer.getStringWidth(entity.legend());

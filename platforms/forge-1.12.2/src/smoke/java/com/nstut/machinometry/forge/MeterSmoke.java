@@ -49,11 +49,29 @@ public final class MeterSmoke {
             check(port.insertItem(0, new ItemStack(Blocks.STONE, 10), false).getCount() == 6, "Wrong remainder");
             check(port.insertItem(0, new ItemStack(Blocks.STONE, 2), false).getCount() == 2, "Full slot accepted items");
             check(meter.writeToNBT(new NBTTagCompound()).getLong("TotalTransferred") == 64, "Wrong cumulative count");
+        } else if (age == 15) {
+            ProbeBlockEntity meter = (ProbeBlockEntity) level.getTileEntity(flow);
+            check(meter.getUpdateTag().getBoolean("Powered"), "Missing full-scale lamp on initial sync");
+            check(meter.getUpdatePacket().getNbtCompound().getBoolean("Powered"), "Missing full-scale lamp on update");
         } else if (age == 35) {
             ProbeBlockEntity dial = (ProbeBlockEntity) level.getTileEntity(gauge);
             check(dial.reading().available() && dial.reading().value().intValueExact() == 64, "Bad inventory reading");
-            level.setBlockState(chest, Blocks.AIR.getDefaultState());
+            check(!dial.getUpdateTag().getBoolean("Powered"), "Unexpected low-stock lamp");
+            IItemHandler slots = level.getTileEntity(chest).getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, EnumFacing.NORTH);
+            for (int slot = 1; slot < slots.getSlots(); slot++)
+                check(slots.insertItem(slot, new ItemStack(Blocks.STONE, 64), false).isEmpty(), "Could not fill test chest");
+        } else if (age == 45) {
+            ProbeBlockEntity dial = (ProbeBlockEntity) level.getTileEntity(gauge);
+            check(dial.getUpdatePacket().getNbtCompound().getBoolean("Powered"), "Full inventory lamp stayed off");
+            NBTTagCompound config = dial.writeToNBT(new NBTTagCompound());
+            config.setInteger("Threshold", 0);
+            dial.readFromNBT(config);
         } else if (age == 55) {
+            ProbeBlockEntity dial = (ProbeBlockEntity) level.getTileEntity(gauge);
+            check(dial.reading().available() && dial.reading().value().compareTo(dial.reading().capacity()) == 0, "Inventory changed");
+            check(!dial.getUpdatePacket().getNbtCompound().getBoolean("Powered"), "Disabled threshold retained alarm");
+            level.setBlockState(chest, Blocks.AIR.getDefaultState());
+        } else if (age == 65) {
             check(!((ProbeBlockEntity) level.getTileEntity(gauge)).reading().available(), "Stale reading");
             System.out.println("MACHINOMETRY_FORGE_1122_TRANSFER_PASS");
             passed = true;

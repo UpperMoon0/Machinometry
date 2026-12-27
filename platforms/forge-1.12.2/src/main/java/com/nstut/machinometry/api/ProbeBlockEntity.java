@@ -22,6 +22,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickable {
     private int threshold = 100;
     private String legend = "";
     String legend() { return legend; }
+    private boolean initialized;
     boolean powered;
     int signal;
     float previous = -1;
@@ -54,20 +55,20 @@ public class ProbeBlockEntity extends TileEntity implements ITickable {
                 ? sample(block, server, target, face) : Reading.unavailable();
         history.add(next);
         boolean changed = !current.equals(next);
-        current = next;
         boolean alarm = next.alarm(block.instrument, threshold);
-        if (alarm != powered) {
-            powered = alarm;
-            server.notifyNeighborsOfStateChange(pos, block, false);
-        }
-        if (changed) {
-            int output = next.signal(block.instrument);
-            if (signal != output) {
-                signal = output;
-                server.updateComparatorOutputLevel(pos, block);
-            }
-            server.notifyBlockUpdate(pos, state, world.getBlockState(pos), 2);
-        }
+        boolean notifyPower = !initialized || powered != alarm;
+        if (!changed && !notifyPower) return;
+        int output = changed ? next.signal(block.instrument) : signal;
+        boolean notifyComparator = !initialized || signal != output;
+        // A loaded circuit can retain the old signal even when the target vanished.
+        // Publish both values before callbacks can query this tile again.
+        initialized = true;
+        current = next;
+        powered = alarm;
+        signal = output;
+        if (notifyPower) server.notifyNeighborsOfStateChange(pos, block, false);
+        if (notifyComparator) server.updateComparatorOutputLevel(pos, block);
+        server.notifyBlockUpdate(pos, state, world.getBlockState(pos), 2);
     }
 
     protected Reading sample(ProbeBlock block, WorldServer server, BlockPos target, EnumFacing face) {
@@ -113,6 +114,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickable {
     NBTTagCompound sync() {
         NBTTagCompound tag = new NBTTagCompound();
         tag.setBoolean("Available", current.available());
+        tag.setBoolean("Powered", powered);
         if (current.available()) {
             tag.setString("Value", current.value().toString());
             tag.setString("Capacity", current.capacity().toString());
@@ -131,6 +133,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickable {
     void read(NBTTagCompound tag) {
         if (tag.hasKey("Threshold")) threshold = Math.max(0, Math.min(100, tag.getInteger("Threshold")));
         if (world != null && world.isRemote && tag.hasKey("Available")) {
+            powered = tag.getBoolean("Powered");
             previous = needle(0);
             changedAt = world.getTotalWorldTime();
             current = tag.getBoolean("Available")
