@@ -1,5 +1,5 @@
 // The individual platform builds have incompatible loader plugins.
-['neoForge1211':'neoforge-1.21.1', 'forge1201':'forge-1.20.1', 'fabric1201':'fabric-1.20.1'].each { target, platform ->
+['fabric1211':'fabric-1.21.1', 'neoForge1211':'neoforge-1.21.1', 'forge1201':'forge-1.20.1', 'fabric1201':'fabric-1.20.1'].each { target, platform ->
     def module = file("platforms/$platform")
     if (!module.isDirectory()) return
     tasks.register(target, GradleBuild) {

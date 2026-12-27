@@ -25,8 +25,11 @@ publishing {
     publications {
         mod(MavenPublication) {
             artifactId = base.archivesName.get()
-            from components.java
+            artifact tasks.jar
+            artifact(tasks.sourcesJar)
         }
     }
 }
 jar.finalizedBy('reobfJar')
+tasks.withType(PublishToMavenLocal).configureEach { dependsOn 'reobfJar' }
+tasks.withType(PublishToMavenRepository).configureEach { dependsOn 'reobfJar' }

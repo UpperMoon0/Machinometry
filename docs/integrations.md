@@ -34,5 +34,5 @@ The renderer hides unavailable readings and stops beyond 32 blocks.
 Each platform publishes com.nstut:machinometry-<loader>-<minecraft>:0.1.0
 with publishToMavenLocal. Production publication requires the reviewed Maven
 transport and acceptance of the actual loader JAR. Forge and Fabric 1.20.1
-retain their existing instruments. The NeoForge 1.21.1 bootstrap currently
-registers the integration probe type only. The other modules have no probe API.
+and Fabric and NeoForge 1.21.1 include the six foundation instruments.
+The 26.x modules have no probe API yet.

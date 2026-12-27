@@ -45,6 +45,7 @@ final class GaugeBlockEntity extends BlockEntity {
     private GaugeReading sample() {
         if (level == null) return GaugeReading.unavailable();
         BlockPos targetPos = worldPosition.relative(targetDirection());
+        if (!level.hasChunkAt(targetPos)) return GaugeReading.unavailable();
         return switch (kind()) {
             case INVENTORY_GAUGE -> reading(ItemStorage.SIDED.find(level, targetPos, targetSide()));
             case TANK_GAUGE -> reading(FluidStorage.SIDED.find(level, targetPos, targetSide()));

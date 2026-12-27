@@ -1,4 +1,4 @@
-plugins { id 'fabric-loom' version '1.8-SNAPSHOT'; id 'java' }
+plugins { id 'maven-publish'; id 'fabric-loom' version '1.10.5'; id 'java' }
 group = 'com.nstut'; version = '0.1.0'
 base { archivesName = 'machinometry-fabric-1.21.1' }
 java { toolchain.languageVersion = JavaLanguageVersion.of(21); withSourcesJar() }
@@ -20,3 +20,14 @@ dependencies {
 tasks.named('test') { useJUnitPlatform() }
 tasks.withType(JavaCompile).configureEach { options.release = 21 }
 processResources { inputs.property 'version', project.version; filesMatching('fabric.mod.json') { expand version: project.version } }
+sourceSets.main.java.srcDir '../../shared/probes/src/main/java'
+jar { manifest.attributes('Implementation-Version': project.version) }
+publishing {
+    publications {
+        mod(MavenPublication) {
+            artifactId = base.archivesName.get()
+            from components.java
+        }
+    }
+}
+loom { accessWidenerPath = file('src/main/resources/machinometry.accesswidener') }

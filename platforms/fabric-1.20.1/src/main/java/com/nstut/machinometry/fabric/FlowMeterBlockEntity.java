@@ -89,26 +89,67 @@ final class FlowMeterBlockEntity extends BlockEntity {
 
     private void recordOnCommit(TransactionContext transaction, long amount) {
         if (amount <= 0) return;
-        transaction.addOuterCloseCallback(result -> {
-            if (result.wasCommitted()) record(amount);
-        });
+        pending.updateSnapshots(transaction);
+        pendingAmount = amount > Long.MAX_VALUE - pendingAmount ? Long.MAX_VALUE : pendingAmount + amount;
+    }
+
+    private long pendingAmount;
+    private final net.fabricmc.fabric.api.transfer.v1.transaction.base.SnapshotParticipant<Long> pending =
+            new net.fabricmc.fabric.api.transfer.v1.transaction.base.SnapshotParticipant<>() {
+                @Override protected Long createSnapshot() { return pendingAmount; }
+                @Override protected void readSnapshot(Long snapshot) { pendingAmount = snapshot; }
+                @Override protected void onFinalCommit() {
+                    long moved = pendingAmount;
+                    pendingAmount = 0;
+                    record(moved);
+                }
+            };
+
+    // Never hand out a raw extractable view that could bypass accounting.
+    private <T> Iterator<StorageView<T>> views(Storage<T> target, boolean input) {
+        if (target == null) return Collections.emptyIterator();
+        Iterator<StorageView<T>> source = target.iterator();
+        return new Iterator<>() {
+            @Override public boolean hasNext() { return source.hasNext(); }
+            @Override public StorageView<T> next() {
+                StorageView<T> view = source.next();
+                return new StorageView<>() {
+                    @Override public boolean isResourceBlank() { return view.isResourceBlank(); }
+                    @Override public T getResource() { return view.getResource(); }
+                    @Override public long getAmount() { return view.getAmount(); }
+                    @Override public long getCapacity() { return view.getCapacity(); }
+                    @Override public long extract(T resource, long maxAmount, TransactionContext transaction) {
+                        if (input || isRemoved()) return 0;
+                        long amount = view.extract(resource, maxAmount, transaction);
+                        recordOnCommit(transaction, amount);
+                        return amount;
+                    }
+                };
+            }
+        };
     }
 
     private Storage<ItemVariant> itemTarget(boolean inputSide) {
         if (level == null) return null;
         Direction direction = inputSide ? outputDirection() : inputDirection();
+        BlockPos pos = worldPosition.relative(direction);
+        if (isRemoved() || !level.hasChunkAt(pos) || level.getBlockEntity(pos) instanceof FlowMeterBlockEntity) return null;
         return ItemStorage.SIDED.find(level, worldPosition.relative(direction), direction.getOpposite());
     }
 
     private Storage<FluidVariant> fluidTarget(boolean inputSide) {
         if (level == null) return null;
         Direction direction = inputSide ? outputDirection() : inputDirection();
+        BlockPos pos = worldPosition.relative(direction);
+        if (isRemoved() || !level.hasChunkAt(pos) || level.getBlockEntity(pos) instanceof FlowMeterBlockEntity) return null;
         return FluidStorage.SIDED.find(level, worldPosition.relative(direction), direction.getOpposite());
     }
 
     private EnergyStorage energyTarget(boolean inputSide) {
         if (level == null) return null;
         Direction direction = inputSide ? outputDirection() : inputDirection();
+        BlockPos pos = worldPosition.relative(direction);
+        if (isRemoved() || !level.hasChunkAt(pos) || level.getBlockEntity(pos) instanceof FlowMeterBlockEntity) return null;
         return EnergyStorage.SIDED.find(level, worldPosition.relative(direction), direction.getOpposite());
     }
 
@@ -139,7 +180,7 @@ final class FlowMeterBlockEntity extends BlockEntity {
         @Override
         public Iterator<StorageView<ItemVariant>> iterator() {
             Storage<ItemVariant> target = itemTarget(inputSide);
-            return target == null ? Collections.emptyIterator() : target.iterator();
+            return views(target, inputSide);
         }
     }
 
@@ -170,7 +211,7 @@ final class FlowMeterBlockEntity extends BlockEntity {
         @Override
         public Iterator<StorageView<FluidVariant>> iterator() {
             Storage<FluidVariant> target = fluidTarget(inputSide);
-            return target == null ? Collections.emptyIterator() : target.iterator();
+            return views(target, inputSide);
         }
     }
 
