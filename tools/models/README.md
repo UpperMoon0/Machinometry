@@ -18,3 +18,8 @@ python Machinometry/tools/models/verify.py Machinometry Machinometry-Create Mach
 The UV rectangles use a 16-unit texture grid. Narrow bands and small lights
 sample subrectangles. The face uses a continuous crop across separate bezel
 sections. Each pixel spans exactly one sixteenth of a block.
+
+Regeneration uses the JDK 21 source launcher for PackScale.java. It places the
+graduation samples directly in the north-facing dial tile before baking.
+The compiler removes faces fully covered by adjoining boxes. The verifier
+checks the remaining area of every face and the exact UV span in each state.

@@ -3,6 +3,8 @@ import argparse
 import json
 import re
 import shutil
+import subprocess
+from itertools import product
 from pathlib import Path
 
 TILES = Path(__file__).parent / 'tiles'
@@ -92,28 +94,7 @@ def housing(name, base):
             box('Retaining band',[1,3,z],[2,13,z+2],'trim')
             box('Retaining band',[14,3,z],[15,13,z+2],'trim')
         return elements
-    # Recessed face, split to accommodate a real state-dependent indicator.
-    # Build a single continuous face from strips with integer inlays.
-    # These are 1x1 enamel and amber marks, never a scaled sprite.
     box('Bezel',[1,3,2],[15,15,4],'trim',north='face')
-    del elements[-1]['faces']['north']
-    marks = {(12,5),(13,7),(13,9),(12,11),(10,12),(8,13),(7,13),
-             (5,12),(3,11),(2,9),(2,7),(3,5)}
-    for y in range(3,15):
-        x = 1
-        while x < 15:
-            start = x
-            if (x,y) in marks:
-                material = 'paint' if base else ('hot' if x<=3 and y<=7 else 'paint')
-                x += 1
-            else:
-                material = 'face'
-                while x < 15 and (x,y) not in marks:
-                    x += 1
-            box('Graduation' if material != 'face' else 'Scale',
-                [start,y,2],[x,y+1,2],material)
-            element = elements[-1]
-            element['faces'] = {'north':element['faces']['north']}
     for x in (1,10):
         box('Lower bezel',[x,1,2],[x+5,3,4],'trim',north='face')
     box('Pilot light',[6,1,2],[10,3,4],'lamp')
@@ -165,6 +146,25 @@ def housing(name, base):
     return elements
 
 
+MARKS = [(12,5),(13,7),(13,9),(12,11),(10,12),(8,13),(7,13),
+         (5,12),(3,11),(2,9),(2,7),(3,5)]
+
+
+def cull_interior(elements):
+    """Cull a quad only when another solid covers every unit of its exterior."""
+    filled = set()
+    for part in elements:
+        filled.update(product(*(range(a,b) for a,b in zip(part['from'], part['to']))))
+    for part in elements:
+        for axis, pair in enumerate((('west','east'),('down','up'),('north','south'))):
+            for positive, face in enumerate(pair):
+                spans = [range(a,b) for a,b in zip(part['from'], part['to'])]
+                spans[axis] = [part['to'][axis] if positive else part['from'][axis] - 1]
+                if all(cell in filled for cell in product(*spans)):
+                    part['faces'].pop(face, None)
+    return [part for part in elements if part['faces']]
+
+
 def compile_mod(repo):
     assets = next((repo/'shared').glob('**/assets/machinometry*/blockstates')).parent
     namespace = assets.name
@@ -180,7 +180,7 @@ def compile_mod(repo):
         roles = dict(paint='iron' if base else 'enamel', hot='alert', particle=body, body=body, trim=trim, face=face, lamp='ready',
                      steel='steel', iron='iron', vent='vent', symbol=symbol(name),
                      send='send', receive='receive')
-        elements = housing(name, base)
+        elements = cull_interior(housing(name, base))
         refs = {f['texture'][1:] for e in elements for f in e['faces'].values()} | {'particle'}
         if base and 'lamp' in refs:
             roles['lamp']='iron'
@@ -201,7 +201,12 @@ def compile_mod(repo):
     folder=textures/'workshop'
     folder.mkdir(exist_ok=True)
     for tile in sorted(used):
-        shutil.copyfile(TILES/(tile+'.png'),folder/(tile+'.png'))
+        if tile == face:
+            subprocess.run(['java', str(TILES.parent/'PackScale.java'), str(TILES), face,
+                            'iron' if base else 'enamel', 'iron' if base else 'alert',
+                            str(folder/(tile+'.png')), *[str(n) for xy in MARKS for n in xy]], check=True)
+        else:
+            shutil.copyfile(TILES/(tile+'.png'),folder/(tile+'.png'))
 
 
 if __name__ == '__main__':
