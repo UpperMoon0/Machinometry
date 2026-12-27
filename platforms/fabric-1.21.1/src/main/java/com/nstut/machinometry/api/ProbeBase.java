@@ -9,7 +9,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
 abstract class ProbeBase extends Block {
-    ProbeBase(Properties properties) { super(properties); }
+    ProbeBase(Properties properties) {
+        super(properties);
+        // Fabric API copies the supported blocks at type construction. Initializers
+        // running later must update that copy through its public extension.
+        if (ProbeTypes.type != null) ProbeTypes.type.addSupportedBlock(this);
+    }
 
     @Override public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
             Player player, BlockHitResult hit) {
