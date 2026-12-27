@@ -1,4 +1,6 @@
 {
+  "machinometry.unavailable": "No reading",
+  "machinometry.inspect": "%1$s  •  Mean %2$s  •  Alarm %3$s%% (0 disables)",
   "block.machinometry.item_flow_meter": "Item Flow Meter",
   "block.machinometry.fluid_flow_meter": "Fluid Flow Meter",
   "block.machinometry.energy_flow_meter": "Energy Flow Meter",

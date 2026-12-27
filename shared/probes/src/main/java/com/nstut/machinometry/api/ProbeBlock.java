@@ -1,0 +1,79 @@
+package com.nstut.machinometry.api;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.*;
+import net.minecraft.world.level.block.state.*;
+import net.minecraft.world.level.block.state.properties.*;
+import net.minecraft.world.phys.shapes.*;
+
+public class ProbeBlock extends ProbeBase implements EntityBlock {
+    public static final DirectionProperty FACING = BlockStateProperties.FACING;
+    public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
+    final Instrument instrument;
+    final Provider provider;
+    final int interval;
+
+    public ProbeBlock(Instrument instrument, Provider provider) {
+        this(instrument, provider, 10);
+    }
+
+    public ProbeBlock(Instrument instrument, Provider provider, int interval) {
+        super(Properties.of().strength(2).sound(SoundType.METAL).noOcclusion());
+        if (interval < 1) throw new IllegalArgumentException("Invalid interval");
+        this.instrument = instrument;
+        this.provider = provider;
+        this.interval = interval;
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(POWERED, false));
+        ProbeTypes.BLOCKS.add(this);
+    }
+
+    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACING, POWERED);
+    }
+
+    @Override public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return defaultBlockState().setValue(FACING, context.getClickedFace());
+    }
+
+    @Override public BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override public BlockState mirror(BlockState state, Mirror mirror) {
+        return rotate(state, mirror.getRotation(state.getValue(FACING)));
+    }
+
+    @Override public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+        return switch (state.getValue(FACING)) {
+            case NORTH -> box(1,1,2,15,15,16);
+            case SOUTH -> box(1,1,0,15,15,14);
+            case WEST -> box(2,1,1,16,15,15);
+            case EAST -> box(0,1,1,14,15,15);
+            case DOWN -> box(1,2,1,15,16,15);
+            case UP -> box(1,0,1,15,14,15);
+        };
+    }
+
+    @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new ProbeBlockEntity(pos, state);
+    }
+
+    @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        if (level.isClientSide || type != ProbeTypes.type) return null;
+        return (world, pos, current, entity) -> ((ProbeBlockEntity) entity).tick(this, current);
+    }
+
+    @Override public boolean isSignalSource(BlockState state) { return true; }
+    @Override public int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction side) {
+        return state.getValue(POWERED) ? 15 : 0;
+    }
+    @Override public boolean hasAnalogOutputSignal(BlockState state) { return true; }
+    @Override public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof ProbeBlockEntity probe ? probe.signal : 0;
+    }
+}

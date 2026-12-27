@@ -8,5 +8,7 @@ public final class MachinometryFabric implements ModInitializer {
     @Override
     public void onInitialize() {
         FabricContent.register();
+        net.minecraft.core.Registry.register(net.minecraft.core.registries.BuiltInRegistries.BLOCK_ENTITY_TYPE,
+                new net.minecraft.resources.ResourceLocation(MOD_ID, "probe"), com.nstut.machinometry.api.ProbeTypes.create());
     }
 }

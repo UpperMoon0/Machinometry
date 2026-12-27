@@ -71,6 +71,7 @@ public final class MachinometryForge {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
         BLOCKS.register(bus);
         ITEMS.register(bus);
+        BLOCK_ENTITIES.register("probe", com.nstut.machinometry.api.ProbeTypes::create);
         BLOCK_ENTITIES.register(bus);
     }
 
