@@ -9,6 +9,7 @@ import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
 public final class ProbeClient {
     @SubscribeEvent
     public static void register(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(ProbeTypes.type, ProbeRenderer::new);
+        event.registerBlockEntityRenderer(ProbeTypes.type, ProbeRenderer<ProbeBlockEntity>::new);
+        event.registerBlockEntityRenderer(com.nstut.machinometry.forge.MachinometryForge.GAUGE_BLOCK_ENTITY.get(), ProbeRenderer::new);
     }
 }

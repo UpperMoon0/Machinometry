@@ -1,30 +1,57 @@
 # Machinometry
 
-Factory instrumentation for modded Minecraft. Machinometry provides dedicated physical instruments instead of a universal all-in-one meter.
+Mount a gauge against a tank, inventory or battery to see how full it is.
+Install a meter between two machines to count accepted transfers. The six
+base instruments work without any add-ons.
 
-## Initial instrument set
+| Instrument | What you can read |
+| --- | --- |
+| Item Flow Meter | Committed item transfers and lifetime count |
+| Fluid Flow Meter | Committed fluid volume and lifetime volume |
+| Energy Flow Meter | Committed energy transfers and lifetime total |
+| Inventory Gauge | Stored items and slot capacity |
+| Tank Gauge | Fluid volume and tank capacity |
+| Energy Gauge | Stored energy and capacity |
 
-- Item Flow Meter — exact committed item throughput and lifetime total.
-- Fluid Flow Meter — exact committed fluid throughput and lifetime total.
-- Energy Flow Meter — exact committed energy throughput and lifetime total.
-- Inventory Gauge — current item count and capacity of the block behind the gauge.
-- Tank Gauge — current fluid amount and capacity of the block behind the gauge.
-- Energy Gauge — current stored energy and capacity of the block behind the gauge.
+## Installation
 
-Flow meters are directional inline proxies: the front face is the output side and the opposite face is the input side. Gauges are state probes and inspect the adjacent block behind their display face. Throughput is measured from transfers that actually commit; it is not inferred from storage deltas.
-
-## Supported targets
+Development builds are available for testing. Choose the same Minecraft
+version and loader for the server and all clients. Fabric requires Fabric
+API and Team Reborn Energy. No public CurseForge release is available yet.
 
 | Minecraft | Fabric | Forge | NeoForge | Java |
 | --- | --- | --- | --- | --- |
-| 1.20.1 | yes | yes | — | 17 |
-| 1.21.1 | yes | — | yes | 21 |
-| 26.1.2 | yes | — | yes | 25 |
+| 1.20.1 | Candidate | Candidate | — | 17 |
+| 1.21.1 | Candidate | — | Candidate | 21 |
 
-The three Minecraft bands are intentionally isolated. 26.1.2 uses Minecraft's unobfuscated distribution and the post-26 NeoForge transfer API rather than carrying compatibility shims through older targets.
+The 26.1.2 directories contain loader metadata only. The six instruments and
+probe API still need ports. No playable build is available for 1.12.2,
+1.16.5, 26.1.2 or 26.2.
 
-## Development
+## Placement and readings
 
-Each platform target is an independent Gradle build under `platforms/`. Shared loader-agnostic measurement logic lives under `shared/core`; common assets live under `shared/resources`.
+The gauge faces you when placed. Put the monitored machine behind it and
+use the gauge to see its exact reading. A comparator reports the fill level.
+A hidden needle means there is no usable reading. Check the machine's side
+configuration and make sure the target chunk is loaded.
 
-On Windows, `scripts/build-all.ps1` builds the complete matrix using the appropriate JDK for each target.
+Flow meters accept input from the rear and expose output at the front.
+For example, aim an item meter toward a chest and push items into the
+opposite side. A rejected or simulated insertion adds nothing to the count.
+A partly accepted stack adds only the accepted items. Changes inside the
+chest do not count as transfers through the meter.
+
+## Add-ons
+
+Each add-on needs Machinometry and its named target mod. Install only the
+instruments you need.
+
+- [Create](https://github.com/UpperMoon0/Machinometry-Create) for shafts, stress, processing and logistics
+- [Mekanism](https://github.com/UpperMoon0/Machinometry-Mekanism) for chemicals, power and multiblocks
+- [Applied Energistics](https://github.com/UpperMoon0/Machinometry-AE2) for channels, cells and crafting
+- [Refined Storage](https://github.com/UpperMoon0/Machinometry-Refined-Storage) for drives, energy and jobs
+
+Use an add-on dial to see a recent mean. Sneak and use an empty hand to
+cycle its alarm threshold. A setting of zero disables the alarm.
+
+[Integration API](docs/integrations.md) · [NsTut Discord](https://discord.gg/4vD9WuT2As) · [MIT license](LICENSE)

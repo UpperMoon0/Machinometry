@@ -7,6 +7,9 @@ import net.minecraft.world.level.block.state.BlockState;
 
 abstract class ProbeData extends BlockEntity {
     ProbeData(BlockPos pos, BlockState state) { super(ProbeTypes.type, pos, state); }
+    ProbeData(net.minecraft.world.level.block.entity.BlockEntityType<?> type, BlockPos pos, BlockState state) {
+        super(type, pos, state);
+    }
     abstract CompoundTag sync();
     abstract void read(CompoundTag tag);
     abstract void saveConfig(CompoundTag tag);

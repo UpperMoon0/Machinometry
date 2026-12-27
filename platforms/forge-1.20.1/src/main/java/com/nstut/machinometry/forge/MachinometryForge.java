@@ -458,7 +458,7 @@ public final class MachinometryForge {
         }
     }
 
-    public static final class GaugeBlockEntity extends BlockEntity {
+    public static final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge {
         private GaugeReading reading = GaugeReading.unavailable();
         private int sampleDelay;
 
@@ -475,6 +475,7 @@ public final class MachinometryForge {
             GaugeReading next = blockEntity.sample();
             if (!next.equals(blockEntity.reading)) {
                 blockEntity.reading = next;
+                blockEntity.publishGauge(next);
                 level.updateNeighbourForOutputSignal(pos, state.getBlock());
             }
         }

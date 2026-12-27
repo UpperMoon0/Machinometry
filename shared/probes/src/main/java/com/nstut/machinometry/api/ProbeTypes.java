@@ -9,6 +9,7 @@ public final class ProbeTypes {
     // Fabric mod initializers may register additional probes after this type is constructed.
     static final Set<Block> BLOCKS = ConcurrentHashMap.newKeySet();
     public static BlockEntityType<ProbeBlockEntity> type;
+    public static BlockEntityType<? extends StorageGauge> gauge;
 
     public static BlockEntityType<ProbeBlockEntity> create() {
         return type = PlatformTypes.create();

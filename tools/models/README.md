@@ -1,0 +1,20 @@
+# Workshop materials
+
+The 32 original material and emblem tiles in this folder were generated as
+two 4×4 ImageGen sheets. Each tile was center-cropped to a 312-pixel square
+before CPU inference with PixelArt-Downsampler V6. The selected checkpoint
+has SHA-256 `93e0559652d948b833de1735789f4a33e0eeef9997152b51baf5d7379a5f87bc`.
+The resulting 16×16 PNGs are the artwork sources for this compiler.
+No model weights or third-party mod art are needed to build a mod.
+
+Run from the folder containing all five checkouts. You can also pass one
+checkout at a time. Geometry and textures are checked in for each mod.
+
+```sh
+python Machinometry/tools/models/housings.py Machinometry Machinometry-Create Machinometry-AE2 Machinometry-Mekanism Machinometry-Refined-Storage
+python Machinometry/tools/models/verify.py Machinometry Machinometry-Create Machinometry-AE2 Machinometry-Mekanism Machinometry-Refined-Storage
+```
+
+The UV rectangles use a 16-unit texture grid. Narrow bands and small lights
+sample subrectangles. The face uses a continuous crop across separate bezel
+sections. Each pixel spans exactly one sixteenth of a block.

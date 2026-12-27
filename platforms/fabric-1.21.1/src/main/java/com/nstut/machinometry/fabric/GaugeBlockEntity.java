@@ -15,7 +15,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import team.reborn.energy.api.EnergyStorage;
 
-final class GaugeBlockEntity extends BlockEntity {
+final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge {
     private GaugeReading reading = GaugeReading.unavailable();
     private int sampleDelay;
 
@@ -34,6 +34,7 @@ final class GaugeBlockEntity extends BlockEntity {
         GaugeReading next = blockEntity.sample();
         if (!next.equals(blockEntity.reading)) {
             blockEntity.reading = next;
+            blockEntity.publishGauge(next);
             level.updateNeighbourForOutputSignal(pos, state.getBlock());
         }
     }
