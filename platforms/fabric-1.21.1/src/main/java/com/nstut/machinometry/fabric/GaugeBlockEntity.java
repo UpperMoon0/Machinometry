@@ -40,7 +40,7 @@ final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge {
     }
 
     String readout() {
-        return MeasurementFormatter.gauge(kind(), reading);
+        return MeasurementFormatter.gauge(kind(), reading, MeasurementFormatter.fabricUnit(kind()));
     }
 
     private GaugeReading sample() {

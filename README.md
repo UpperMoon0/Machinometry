@@ -25,12 +25,18 @@ API and Team Reborn Energy. No public CurseForge release is available yet.
 
 | Minecraft | Fabric | Forge | NeoForge | Java |
 | --- | --- | --- | --- | --- |
+| 1.12.2 | — | Candidate | — | 8 |
+| 1.16.5 | — | Candidate | — | 8 |
 | 1.20.1 | Candidate | Candidate | — | 17 |
 | 1.21.1 | Candidate | — | Candidate | 21 |
+| 26.1.2 | Candidate | — | Candidate | 25 |
+| 26.2 | Candidate | — | Candidate | 25 |
 
-The 26.1.2 directories contain loader metadata only. The six instruments and
-probe API still need ports. No playable build is available for 1.12.2,
-1.16.5, 26.1.2 or 26.2.
+A candidate is a build for testing. Check the add-on's own table before
+installing it. Upstream loader support and available measurements vary.
+Fabric fluid readings use droplets (81,000 per bucket) and Fabric energy
+readings use Team Reborn units. Legacy Forge displays differ from modern
+ones. Use the interaction readout to inspect an exact value.
 
 ## Placement and readings
 

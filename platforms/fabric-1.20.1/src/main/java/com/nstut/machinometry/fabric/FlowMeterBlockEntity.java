@@ -44,7 +44,7 @@ final class FlowMeterBlockEntity extends BlockEntity {
     }
 
     String readout() {
-        return MeasurementFormatter.flow(kind(), rateTracker);
+        return MeasurementFormatter.flow(kind(), rateTracker, MeasurementFormatter.fabricUnit(kind()));
     }
 
     Storage<ItemVariant> itemStorage(Direction side) {

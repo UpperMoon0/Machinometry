@@ -6,18 +6,32 @@ public final class MeasurementFormatter {
     private MeasurementFormatter() {}
 
     public static String flow(InstrumentKind kind, RateTracker tracker) {
-        String unit = unit(kind.unit());
+        return flow(kind, tracker, unit(kind.unit()));
+    }
+
+    public static String flow(InstrumentKind kind, RateTracker tracker, String unit) {
         return kind.displayName() + ": " + compact(tracker.oneSecondRate()) + " " + unit + "/s"
                 + " (10s " + compact(tracker.tenSecondRate()) + " " + unit + "/s, total "
                 + compact(tracker.total()) + " " + unit + ")";
     }
 
     public static String gauge(InstrumentKind kind, GaugeReading reading) {
+        return gauge(kind, reading, unit(kind.unit()));
+    }
+
+    public static String gauge(InstrumentKind kind, GaugeReading reading, String unit) {
         if (!reading.available()) return kind.displayName() + ": no compatible target";
-        String unit = unit(kind.unit());
         double percent = reading.capacity() > 0 ? reading.fillFraction() * 100.0 : 0.0;
         return kind.displayName() + ": " + compact(reading.amount()) + "/" + compact(reading.capacity())
                 + " " + unit + " (" + String.format(Locale.ROOT, "%.1f", percent) + "%)";
+    }
+
+    public static String fabricUnit(InstrumentKind kind) {
+        return switch (kind.unit()) {
+            case ITEM -> "items";
+            case FLUID -> "droplets";
+            case ENERGY -> "E";
+        };
     }
 
     public static String unit(InstrumentKind.Unit unit) {

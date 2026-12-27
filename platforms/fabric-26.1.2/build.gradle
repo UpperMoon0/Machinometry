@@ -1,4 +1,4 @@
-plugins { id 'net.fabricmc.fabric-loom' version '1.16.3'; id 'java' }
+plugins { id 'maven-publish'; id 'net.fabricmc.fabric-loom' version '1.16.3'; id 'java' }
 group = 'com.nstut'; version = '0.1.0'
 base { archivesName = 'machinometry-fabric-26.1.2' }
 java { toolchain.languageVersion = JavaLanguageVersion.of(25); withSourcesJar() }
@@ -19,3 +19,31 @@ dependencies {
 tasks.named('test') { useJUnitPlatform() }
 tasks.withType(JavaCompile).configureEach { options.release = 25 }
 processResources { inputs.property 'version', project.version; filesMatching('fabric.mod.json') { expand version: project.version } }
+
+sourceSets.main.java.srcDir '../../shared/probes26/src/main/java'
+sourceSets.main.resources.srcDir '../../shared/26.1.2'
+jar { manifest.attributes('Implementation-Version': project.version) }
+publishing {
+    publications {
+        mod(MavenPublication) {
+            artifactId = base.archivesName.get()
+            from components.java
+        }
+    }
+}
+dependencies { testRuntimeOnly 'org.junit.platform:junit-platform-launcher' }
+sourceSets.test.java.srcDir '../../shared/probes26/src/test/java'
+
+if (providers.gradleProperty('gameTests').isPresent()) {
+    sourceSets.main.java.srcDir '../fabric-26.1.2/src/gameTest/java'
+    dependencies { runtimeOnly files('../fabric-26.1.2/src/gameTest/resources') }
+    tasks.withType(Jar).configureEach { exclude '**/MeterTest.*' }
+    loom.runs {
+        gameTestServer {
+            server()
+            vmArg '-Xmx1200m'
+            vmArg '-Dfabric-api.gametest'
+            vmArg "-Dfabric-api.gametest.report-file=${layout.buildDirectory.get().asFile}/game-tests.xml"
+        }
+    }
+}

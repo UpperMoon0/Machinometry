@@ -33,6 +33,12 @@ The renderer hides unavailable readings and stops beyond 32 blocks.
 
 Each platform publishes com.nstut:machinometry-<loader>-<minecraft>:0.1.0
 with publishToMavenLocal. Production publication requires the reviewed Maven
-transport and acceptance of the actual loader JAR. Forge and Fabric 1.20.1
-and Fabric and NeoForge 1.21.1 include the six foundation instruments.
-The 26.x modules have no probe API yet.
+transport and acceptance of the actual loader JAR.
+
+The six instruments and native probe API are built per loader. Use Java 8
+with the module wrapper for Forge 1.12.2 and Java 17 with an installed Java 8
+toolchain for Forge 1.16.5. Use Java 17 for 1.20.1 and Java 21 for 1.21.1.
+The 26.1.2 and 26.2 modules use Java 25 and their own Gradle 9 wrappers.
+The two 26.x releases share the probe implementation and loader adapters.
+Run each module separately. Runtime tests use the smoke property on legacy
+Forge and gameTests on 26.x. Omit these properties for distribution.
