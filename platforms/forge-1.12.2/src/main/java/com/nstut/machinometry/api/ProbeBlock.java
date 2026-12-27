@@ -1,0 +1,88 @@
+package com.nstut.machinometry.api;
+
+import net.minecraft.block.Block;
+import net.minecraft.block.SoundType;
+import net.minecraft.block.material.Material;
+import net.minecraft.block.properties.PropertyDirection;
+import net.minecraft.block.state.*;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.*;
+import net.minecraft.util.math.*;
+import net.minecraft.world.*;
+
+public class ProbeBlock extends Block {
+    public static final PropertyDirection FACING = PropertyDirection.create("facing");
+    final Instrument instrument;
+    final Provider provider;
+    final int interval;
+
+    public ProbeBlock(Instrument instrument, Provider provider) { this(instrument, provider, 10); }
+
+    public ProbeBlock(Instrument instrument, Provider provider, int interval) {
+        super(Material.IRON);
+        if (interval < 1) throw new IllegalArgumentException("Invalid interval");
+        this.instrument = instrument;
+        this.provider = provider;
+        this.interval = interval;
+        setDefaultState(blockState.getBaseState().withProperty(FACING, EnumFacing.NORTH));
+        setHardness(2);
+        setSoundType(SoundType.METAL);
+    }
+
+    @Override protected BlockStateContainer createBlockState() { return new BlockStateContainer(this, FACING); }
+    @Override public int getMetaFromState(IBlockState state) { return state.getValue(FACING).getIndex(); }
+    @Override public IBlockState getStateFromMeta(int meta) {
+        return getDefaultState().withProperty(FACING, EnumFacing.byIndex(meta));
+    }
+    @Override public IBlockState getStateForPlacement(World world, BlockPos pos, EnumFacing side, float x,
+            float y, float z, int meta, EntityLivingBase player, EnumHand hand) {
+        return getDefaultState().withProperty(FACING, side);
+    }
+    @Override public IBlockState withRotation(IBlockState state, Rotation rotation) {
+        return state.withProperty(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+    @Override public IBlockState withMirror(IBlockState state, Mirror mirror) {
+        return state.withProperty(FACING, mirror.mirror(state.getValue(FACING)));
+    }
+    @Override public boolean hasTileEntity(IBlockState state) { return true; }
+    @Override public TileEntity createTileEntity(World world, IBlockState state) { return new ProbeBlockEntity(); }
+    @Override public boolean isFullCube(IBlockState state) { return false; }
+    @Override public boolean isOpaqueCube(IBlockState state) { return false; }
+    protected boolean inline() { return false; }
+    @Override public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
+        double a = 1.0 / 16, b = 1 - a, d = inline() ? 0 : 2 * a;
+        switch (state.getValue(FACING)) {
+            case NORTH: return new AxisAlignedBB(a, a, d, b, b, 1);
+            case SOUTH: return new AxisAlignedBB(a, a, 0, b, b, 1 - d);
+            case EAST: return new AxisAlignedBB(0, a, a, 1 - d, b, b);
+            case WEST: return new AxisAlignedBB(d, a, a, 1, b, b);
+            case UP: return new AxisAlignedBB(a, 0, a, b, 1 - d, b);
+            default: return new AxisAlignedBB(a, d, a, b, 1, b);
+        }
+    }
+
+    @Override public boolean canProvidePower(IBlockState state) { return true; }
+    @Override public boolean hasComparatorInputOverride(IBlockState state) { return true; }
+    @Override public int getComparatorInputOverride(IBlockState state, World world, BlockPos pos) {
+        TileEntity meter = world.getTileEntity(pos);
+        return meter instanceof ProbeBlockEntity ? ((ProbeBlockEntity) meter).signal : 0;
+    }
+    @Override public int getWeakPower(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) {
+        TileEntity meter = world.getTileEntity(pos);
+        return meter instanceof ProbeBlockEntity && ((ProbeBlockEntity) meter).powered ? 15 : 0;
+    }
+    @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
+            EnumHand hand, EnumFacing side, float x, float y, float z) {
+        if (!player.getHeldItem(hand).isEmpty()) return false;
+        TileEntity meter = world.getTileEntity(pos);
+        if (!world.isRemote && meter instanceof ProbeBlockEntity) ((ProbeBlockEntity) meter).inspect(player);
+        return true;
+    }
+    @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {
+        super.breakBlock(world, pos, state);
+        world.notifyNeighborsOfStateChange(pos, this, false);
+        world.updateComparatorOutputLevel(pos, this);
+    }
+}

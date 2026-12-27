@@ -1,0 +1,66 @@
+buildscript {
+    repositories { maven { url='https://maven.minecraftforge.net/' }; mavenCentral() }
+    dependencies { classpath 'net.minecraftforge.gradle:ForgeGradle:3.0.197' }
+}
+apply plugin:'net.minecraftforge.gradle'
+apply plugin:'java-library'
+apply plugin:'maven-publish'
+group = 'com.nstut'
+version = '0.1.0'
+archivesBaseName = 'machinometry-forge-1.12.2'
+sourceCompatibility = targetCompatibility = '1.8'
+compileJava.options.incremental = false
+repositories { mavenCentral() }
+minecraft {
+    mappings channel: 'stable', version: '39-1.12'
+    runs {
+        client { workingDirectory project.file('run') }
+        server { workingDirectory project.file('run'); args 'nogui' }
+    }
+}
+dependencies { minecraft 'net.minecraftforge:forge:1.12.2-14.23.5.2864' }
+sourceSets.main.java.srcDir '../../shared/core/src/main/java'
+sourceSets.main.java.exclude { file ->
+    file.file.toPath().startsWith(project.file('../../shared/core/src/main/java').toPath()) &&
+        !(file.name in ['History.java', 'InstrumentKind.java', 'RateTracker.java']) && !file.directory
+}
+jar.finalizedBy 'reobfJar'
+publishing {
+    publications {
+        mod(MavenPublication) {
+            artifactId = archivesBaseName
+            artifact tasks.jar
+        }
+    }
+}
+tasks.withType(PublishToMavenLocal).configureEach { dependsOn 'reobfJar' }
+tasks.withType(PublishToMavenRepository).configureEach { dependsOn 'reobfJar' }
+
+// 1.12 resolves blockstate models relative to models/block and keeps recipes in assets.
+processResources {
+    from('../../shared/resources') {
+        include 'assets/machinometry/models/**', 'assets/machinometry/textures/**'
+    }
+    from('../../shared/resources') {
+        include 'assets/machinometry/blockstates/**'
+        filter { line ->
+            def model = new groovy.json.JsonSlurper().parseText(line.replace('machinometry:block/', 'machinometry:'))
+            model.variants['facing=up'] = model.variants['facing=north'] + [x:270]
+            model.variants['facing=down'] = model.variants['facing=north'] + [x:90]
+            groovy.json.JsonOutput.toJson(model)
+        }
+    }
+    from('../../shared/1.20.1/data/machinometry/recipes') {
+        into 'assets/machinometry/recipes'
+        filter { line -> line.replace('minecraft:copper_ingot', 'minecraft:gold_ingot') }
+    }
+}
+if (project.hasProperty('smoke')) {
+    sourceSets.main.java.srcDir 'src/smoke/java'
+    minecraft.runs {
+        client {
+            workingDirectory project.file('build/smoke')
+            property 'machinometry.smoke', 'true'
+        }
+    }
+}

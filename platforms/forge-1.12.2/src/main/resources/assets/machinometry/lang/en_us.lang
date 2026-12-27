@@ -1,0 +1,9 @@
+machinometry.unavailable=No reading
+machinometry.inspect=%1$s  •  Mean %2$s  •  Alarm %3$s%% (0 disables)
+machinometry.legacy_flow=%1$s (10s %2$s, total %3$s)
+tile.machinometry.item_flow_meter.name=Item Flow Meter
+tile.machinometry.fluid_flow_meter.name=Fluid Flow Meter
+tile.machinometry.energy_flow_meter.name=Energy Flow Meter
+tile.machinometry.inventory_gauge.name=Inventory Gauge
+tile.machinometry.tank_gauge.name=Tank Gauge
+tile.machinometry.energy_gauge.name=Energy Gauge
