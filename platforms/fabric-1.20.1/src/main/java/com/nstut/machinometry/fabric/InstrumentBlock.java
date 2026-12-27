@@ -26,7 +26,7 @@ final class InstrumentBlock extends BaseEntityBlock {
     private final InstrumentKind kind;
 
     InstrumentBlock(InstrumentKind kind) {
-        super(BlockBehaviour.Properties.copy(Blocks.IRON_BLOCK).strength(2.0f, 6.0f));
+        super(BlockBehaviour.Properties.copy(Blocks.IRON_BLOCK).strength(2.0f, 6.0f).noOcclusion());
         this.kind = kind;
         registerDefaultState(stateDefinition.any().setValue(HorizontalDirectionalBlock.FACING, Direction.NORTH));
     }
@@ -39,6 +39,14 @@ final class InstrumentBlock extends BaseEntityBlock {
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, context.getHorizontalDirection().getOpposite());
+    }
+
+    @Override
+    public net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state,
+            net.minecraft.world.level.BlockGetter level, BlockPos pos,
+            net.minecraft.world.phys.shapes.CollisionContext context) {
+        return com.nstut.machinometry.api.ProbeBlock.housing(
+                state.getValue(HorizontalDirectionalBlock.FACING), kind.isFlowMeter());
     }
 
     @Override

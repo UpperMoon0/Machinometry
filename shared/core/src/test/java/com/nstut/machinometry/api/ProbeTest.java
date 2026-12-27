@@ -9,6 +9,13 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProbeTest {
     final Instrument dial = new Instrument("example:rpm", "RPM", BigDecimal.valueOf(256));
 
+    @Test void countUnitsRespectSingularAndTimeSymbols() {
+        var cells = new Instrument("example:occupancy", "cells", BigDecimal.TEN);
+        assertEquals("cell", cells.unitFor(new BigDecimal("1.0")));
+        assertEquals("cells", cells.unitFor(BigDecimal.ZERO));
+        assertEquals("s", new Instrument("example:time", "s", BigDecimal.TEN).unitFor(BigDecimal.ONE));
+    }
+
     @Test void alarmsUseMagnitudeWithoutRoundingOrClampingNativeReadings() {
         var speed = Reading.of(-128);
         assertEquals(7, speed.signal(dial));

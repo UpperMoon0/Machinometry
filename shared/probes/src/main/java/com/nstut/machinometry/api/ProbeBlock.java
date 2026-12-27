@@ -49,7 +49,13 @@ public class ProbeBlock extends ProbeBase implements EntityBlock {
     }
 
     @Override public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
-        return switch (state.getValue(FACING)) {
+        return housing(state.getValue(FACING), false);
+    }
+
+    public static VoxelShape housing(Direction face, boolean inline) {
+        if (inline) return face.getAxis() == Direction.Axis.X
+                ? box(0,1,1,16,15,15) : box(1,1,0,15,15,16);
+        return switch (face) {
             case NORTH -> box(1,1,2,15,15,16);
             case SOUTH -> box(1,1,0,15,15,14);
             case WEST -> box(2,1,1,16,15,15);

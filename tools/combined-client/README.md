@@ -1,0 +1,34 @@
+# Integrated client inspection and benchmark
+
+This isolated NeoForge 1.21.1 test mod creates a fresh flat spectator world, places six instruments on actual machines and takes two full-frame screenshots. It then runs paired workloads on the integrated server before stopping the client. No acceptance code enters a distributable JAR.
+
+Use JDK 21 and Gradle 8.14.3. Populate an isolated directory with these eleven distributable NeoForge binaries. Keep source JARs, alternate versions and unrelated mods out of this directory.
+
+- Machinometry 0.1.0 and the four integration candidates 0.0.1
+- Create 6.0.10 including its nested libraries
+- Applied Energistics 2 19.2.20 and GuideME 21.1.1
+- Mekanism and Mekanism Generators 10.7.20.86
+- Refined Storage 2.0.13
+
+From this directory, using a dedicated test display with Xvfb and Mesa installed, run
+
+```sh
+Xvfb :97 -screen 0 1280x800x24 -nolisten tcp &
+DISPLAY=:97 LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null \
+  gradle --max-workers=2 -PrigLibraries=/absolute/path/to/jars runClient -x downloadAssets > inspection.log 2>&1
+python3 check.py inspection.log
+```
+
+The fixture writes its own graphics settings into this project's private `run/options.txt` before every run. The empty asset index skips external assets including audio. Missing sound and icon warnings are expected. All instrument models and textures come from the installed JARs. Preserve the console log and the two PNGs from `run/screenshots` before another run.
+
+Check the six `RIG` readings against the screenshots. The panel faces south. A creative motor drives the tachometer, a powered ME grid has one occupied drive slot, one idle CPU and 4,000 iron ingots using 508 of 1,024 bytes. A basic chemical tank receives 32,000 mB of hydrogen, and the Refined Storage creative controller powers its own network.
+
+## Interpreting the six BENCH rows
+
+Each group of five machines includes an ME energy cell and drive with 1K cell, a basic chemical tank, a creative motor and a creative storage controller. Adjacent rows alternate arrangement to separate networks. Each ME drive receives eight ingots every ten ticks after tick 50. The control runs keep the machines active without probes. The instrumented runs add one gauge per machine. Confirm `available` equals `probes` before interpreting a row.
+
+- Each stage warms up for 80 ticks and then measures 100 server ticks. Mean and p95 are wall time between NeoForge server tick events, including machine work and scheduling delays.
+- FPS counts completed frames over the sample interval at 1280 × 800, 70° FOV and a 120 FPS cap. The camera stays fixed 20 blocks from the panel. Distance culling remains active.
+- Heap MiB measures the entire combined JVM after a GC request at tick 65. It includes loaded chunks, client assets, caches and all upstream mods.
+- Packet count and payload bytes come from re-encoding received probe block entity updates with Minecraft's stream codec. They exclude transport framing, compression, ordinary block state traffic and initial chunk synchronization. Integrated server traffic differs from remote multiplayer.
+- The fixture is a scaling check for a wall of mixed instruments. It does not exercise every adapter, sustained crafting, a production factory or a dedicated GPU. Repeat on an idle host and compare distributions before drawing performance conclusions.

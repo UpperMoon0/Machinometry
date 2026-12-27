@@ -1,0 +1,45 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.141'
+}
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+neoForge {
+    version = '21.1.240'
+    runs {
+        client {
+            client()
+            jvmArgument '-Xmx2500m'
+            programArguments.addAll('--width', '1280', '--height', '800')
+        }
+    }
+    mods { inspection_rig { sourceSet sourceSets.main } }
+}
+dependencies {
+    implementation fileTree(providers.gradleProperty('rigLibraries').getOrElse('libs')) {
+        include '*.jar'
+        exclude '*-sources.jar', '*-javadoc.jar'
+    }
+}
+
+def assets = layout.buildDirectory.file('rig/assets.properties')
+def writeAssetIndex = tasks.register('writeAssetIndex') {
+    outputs.file(assets)
+    doLast {
+        def properties = new Properties()
+        properties.setProperty('assets_root', file('assets').absolutePath)
+        properties.setProperty('asset_index', '17')
+        assets.get().asFile.withOutputStream { properties.store(it, null) }
+    }
+}
+tasks.matching { it.name == 'prepareClientRun' }.configureEach {
+    dependsOn writeAssetIndex
+    assetProperties.set(assets)
+}
+tasks.matching { it.name == 'runClient' }.configureEach {
+    def options = project.file('options.txt')
+    def folder = project.file('run')
+    doFirst {
+        folder.mkdirs()
+        new File(folder, 'options.txt').bytes = options.bytes
+    }
+}

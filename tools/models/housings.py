@@ -41,6 +41,32 @@ def symbol(name):
     return 'cog'
 
 
+# Physical hardware around the shoulder. Input and output selectors sit on
+# opposite sides, reserve displays use paired tabs and rate meters use ribs.
+FITTINGS = {
+    'inlet': 'item_insertion antimatter_stock insertion matrix_input energy_supply boiler_water_gauge '
+             'channel_usage coolant_level kinetic_load_meter chemical_tank node_activity',
+    'outlet': 'item_extraction extraction matrix_output energy_consumption boiler_heat_gauge '
+              'channel_capacity coolant_heating generator_output_meter chemical_flow',
+    'rack': 'fluid_insertion cell_occupancy cpu_usage disk_occupancy qio_types factory_lanes '
+            'cable_buffer inventory_gauge boiler_level_gauge network_activity_gauge',
+    'collar': 'fluid_extraction storage_bytes energy_reserve matrix_capacity '
+              'fluid_tank_gauge fusion_plasma turbine_rotation gas_tank precision_tachometer grid_nodes',
+    'shield': 'network_status storage_types fission_damage nuclear_waste saturation_alarm '
+              'controller_status sps_processing press_cycle_gauge machine_activity stress_load_gauge',
+    'crown': 'item_capacity item_disk_capacity crafting_memory factory_status_gauge matrix_output_fe '
+             'stress_capacity_gauge fission_temperature pigment_tank pattern wireless_access',
+    'ports': 'fluid_capacity fluid_disk_capacity network_uptime engine_efficiency_meter cable_flow '
+             'turbine_production fusion_injection slurry_tank machine_uptime_meter stock_link_indicator',
+    'rails': 'stock item_stock crafting_monitor energy_buffer factory_power infusion_tank '
+             'boiler_temperature p2p_channels factory_cycles package_logistics_meter',
+    'guard': 'active_jobs completion fluid_stock pattern_index energy_demand antimatter_rate generator_output '
+             'railway_cargo_meter pump_pressure_gauge evaporation_rate',
+    'pins': 'crafting_progress exhaustion device_counter '
+            'radioactive_content pump_flow_meter',
+}
+
+
 def housing(name, base):
     elements = []
     icon = symbol(name)
@@ -67,11 +93,46 @@ def housing(name, base):
             box('Retaining band',[14,3,z],[15,13,z+2],'trim')
         return elements
     # Recessed face, split to accommodate a real state-dependent indicator.
+    # Build a single continuous face from strips with integer inlays.
+    # These are 1x1 enamel and amber marks, never a scaled sprite.
     box('Bezel',[1,3,2],[15,15,4],'trim',north='face')
+    del elements[-1]['faces']['north']
+    marks = {(12,5),(13,7),(13,9),(12,11),(10,12),(8,13),(7,13),
+             (5,12),(3,11),(2,9),(2,7),(3,5)}
+    for y in range(3,15):
+        x = 1
+        while x < 15:
+            start = x
+            if (x,y) in marks:
+                material = 'paint' if base else ('hot' if x<=3 and y<=7 else 'paint')
+                x += 1
+            else:
+                material = 'face'
+                while x < 15 and (x,y) not in marks:
+                    x += 1
+            box('Graduation' if material != 'face' else 'Scale',
+                [start,y,2],[x,y+1,2],material)
+            element = elements[-1]
+            element['faces'] = {'north':element['faces']['north']}
     for x in (1,10):
         box('Lower bezel',[x,1,2],[x+5,3,4],'trim',north='face')
     box('Pilot light',[6,1,2],[10,3,4],'lamp')
     box('Shoulder',[2,2,4],[14,14,5],'steel')
+    hardware = next((k for k,v in FITTINGS.items() if name in v.split()), 'plain')
+    if hardware in ('inlet', 'outlet', 'ports', 'collar'):
+        for x in (1,14):
+            if (hardware=='inlet' and x==1) or (hardware=='outlet' and x==14):
+                continue
+            box('Terminal',[x,5,4],[x+1,11,5],'trim')
+    if hardware in ('rack','collar','crown','rails','pins'):
+        for x in {'rack':(3,6,9,12),'collar':(5,9),'crown':(6,8),'rails':(2,12),'pins':(4,7,10)}[hardware]:
+            box('Crown lug',[x,14,4],[x+2,15,5],'trim')
+    if hardware in ('shield','guard','rails','pins','rack'):
+        for x in (1,14):
+            for y in ((2,6,10) if hardware in ('pins','rack') else (2,11)):
+                box('Lock',[x,y,4],[x+1,y+3,5],'steel' if hardware=='shield' else 'trim')
+    if hardware in ('shield','crown','guard','ports'):
+        box('Latch',[4,1,4],[12,2,5],'vent' if hardware=='guard' else 'trim')
     box('Movement',[3,3,5],[13,13,14],'body',west='symbol',east='symbol',up='symbol')
     box('Mounting plate',[2,2,14],[14,14,16],'steel',south='symbol')
     if icon in ('heat','snow','bolt','hazard','warning'):
@@ -110,12 +171,13 @@ def compile_mod(repo):
     body, trim, face = FINISH[namespace]
     base = namespace == 'machinometry'
     prefix = namespace+':block/'
-    used = set()
+    used = {'alert'} if base else set()
     textures = assets/'textures/block'
     textures.mkdir(parents=True, exist_ok=True)
-    for state in sorted((assets/'blockstates').glob('*.json')):
+    for item in sorted((assets/'models/item').glob('*.json')):
+        state = assets/'blockstates'/item.name
         name = state.stem
-        roles = dict(particle=body, body=body, trim=trim, face=face, lamp='ready',
+        roles = dict(paint='iron' if base else 'enamel', hot='alert', particle=body, body=body, trim=trim, face=face, lamp='ready',
                      steel='steel', iron='iron', vent='vent', symbol=symbol(name),
                      send='send', receive='receive')
         elements = housing(name, base)

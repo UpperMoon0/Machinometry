@@ -85,7 +85,7 @@ public final class MachinometryNeoForge {
 
     private static Supplier<Block> registerBlock(InstrumentKind kind) {
         Supplier<Block> block = BLOCKS.register(kind.id(), () -> new InstrumentBlock(kind,
-                BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).strength(2.0f, 6.0f)));
+                BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).strength(2.0f, 6.0f).noOcclusion()));
         ITEMS.register(kind.id(), () -> new BlockItem(block.get(), new Item.Properties()));
         return block;
     }
@@ -117,6 +117,14 @@ public final class MachinometryNeoForge {
         @Override
         public BlockState getStateForPlacement(BlockPlaceContext context) {
             return defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, context.getHorizontalDirection().getOpposite());
+        }
+
+        @Override
+        public net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state,
+                net.minecraft.world.level.BlockGetter level, BlockPos pos,
+                net.minecraft.world.phys.shapes.CollisionContext context) {
+            return com.nstut.machinometry.api.ProbeBlock.housing(
+                    state.getValue(HorizontalDirectionalBlock.FACING), kind.isFlowMeter());
         }
 
         @Override

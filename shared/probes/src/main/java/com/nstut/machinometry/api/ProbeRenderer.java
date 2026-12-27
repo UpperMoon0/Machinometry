@@ -9,17 +9,17 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.world.level.block.Blocks;
 
 final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T> {
     private final ModelPart needle;
-    private final RenderType red = RenderType.entitySolid(BuiltInRegistries.BLOCK.getKey(Blocks.RED_CONCRETE)
-            .withPath("textures/block/red_concrete.png"));
+    private final net.minecraft.client.gui.Font font;
+    private final RenderType pointer = RenderType.entitySolid(
+            net.minecraft.resources.ResourceLocation.tryParse("machinometry:textures/block/workshop/alert.png"));
 
     ProbeRenderer(BlockEntityRendererProvider.Context context) {
+        font = context.getFont();
         MeshDefinition mesh = new MeshDefinition();
-        mesh.getRoot().addOrReplaceChild("needle", CubeListBuilder.create()
+        mesh.getRoot().addOrReplaceChild("needle", CubeListBuilder.create().texOffs(7, 5)
                 .addBox(-0.18f, -0.65f, -0.2f, 0.36f, 4.65f, 0.24f)
                 .addBox(-0.48f, -0.48f, -0.32f, 0.96f, 0.96f, 0.24f), PartPose.ZERO);
         needle = LayerDefinition.create(mesh, 16, 16).bakeRoot();
@@ -45,8 +45,21 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T>
             default -> {}
         }
         poses.translate(0, 0, -0.385);
+        if (entity instanceof ProbeBlockEntity probe && !probe.legend().isEmpty()
+                && net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()
+                    .closerThan(entity.getBlockPos().getCenter(), 9)) {
+            poses.pushPose();
+            poses.translate(0, -0.169, 0.005);
+            poses.mulPose(Axis.YP.rotationDegrees(180));
+            int width = font.width(probe.legend());
+            float size = Math.min(0.010f, 0.43f / Math.max(1, width));
+            poses.scale(size, -size, size);
+            font.drawInBatch(probe.legend(), -width * 0.5f, -4, 0xFFFFEACA, false,
+                    poses.last().pose(), buffers, net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, light);
+            poses.popPose();
+        }
         poses.mulPose(Axis.ZP.rotationDegrees(240 * fraction - 120));
-        needle.render(poses, buffers.getBuffer(red), light, overlay);
+        needle.render(poses, buffers.getBuffer(pointer), light, overlay);
         poses.popPose();
     }
 }

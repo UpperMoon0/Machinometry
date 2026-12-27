@@ -18,8 +18,11 @@ public final class ProbeBlockEntity extends ProbeData {
     private WeakReference<BlockEntity> lastTarget = new WeakReference<>(null);
     private Direction lastFace;
     private int threshold = 100;
+    private String legend = "";
+    String legend() { return legend; }
     int signal;
     float previous = -1;
+    private float needleTarget = -1;
     long changedAt;
 
     public ProbeBlockEntity(BlockPos pos, BlockState state) {
@@ -65,7 +68,7 @@ public final class ProbeBlockEntity extends ProbeData {
         if (!current.available()) return Component.translatable("machinometry.unavailable");
         String amount = current.value().toPlainString();
         if (current.capacity().signum() > 0) amount += " / " + current.capacity().toPlainString();
-        return Component.literal(amount + " " + instrument().unit());
+        return Component.literal(amount + " " + instrument().unitFor(current.capacity().signum() > 0 ? current.capacity() : current.value()));
     }
 
     void inspect(Player player) {
@@ -92,7 +95,7 @@ public final class ProbeBlockEntity extends ProbeData {
     }
 
     float needle(float partial) {
-        float target = current.needle(instrument());
+        float target = needleTarget;
         if (previous < 0 || target < 0) return target;
         float t = Math.max(0, Math.min(1, (level.getGameTime() - changedAt + partial) / 5f));
         return previous + (target - previous) * t * t * (3 - 2 * t);
@@ -107,6 +110,15 @@ public final class ProbeBlockEntity extends ProbeData {
             current = tag.getBoolean("Available")
                     ? Reading.of(new BigDecimal(tag.getString("Value")), new BigDecimal(tag.getString("Capacity")))
                     : Reading.unavailable();
+            needleTarget = current.needle(instrument());
+            String unit = instrument().unitFor(current.value());
+            if (!current.available()) legend = "";
+            else {
+                String number = current.value().toPlainString();
+                if (number.length() > 7) number = current.value()
+                        .round(new java.math.MathContext(3)).stripTrailingZeros().toString();
+                legend = number + " " + unit;
+            }
         }
     }
 }

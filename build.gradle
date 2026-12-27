@@ -6,8 +6,8 @@
         dir = module
         tasks = ['clean', 'build']
         doLast {
-            sync { from new File(module, 'build/libs'); into 'build/libs' }
-            sync { from new File(module, 'build/test-results/test'); into 'build/test-results/test' }
+            project.sync { from new File(module, 'build/libs'); into 'build/libs' }
+            project.sync { from new File(module, 'build/test-results/test'); into 'build/test-results/test' }
         }
     }
 }

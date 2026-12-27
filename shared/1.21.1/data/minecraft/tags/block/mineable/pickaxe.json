@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "machinometry:item_flow_meter",
+    "machinometry:energy_flow_meter",
+    "machinometry:fluid_flow_meter",
+    "machinometry:inventory_gauge",
+    "machinometry:energy_gauge",
+    "machinometry:tank_gauge"
+  ]
+}

@@ -54,4 +54,4 @@ instruments you need.
 Use an add-on dial to see a recent mean. Sneak and use an empty hand to
 cycle its alarm threshold. A setting of zero disables the alarm.
 
-[Integration API](docs/integrations.md) · [NsTut Discord](https://discord.gg/4vD9WuT2As) · [MIT license](LICENSE)
+[Integration API](docs/integrations.md) · [NsTut Discord](https://discord.gg/4vD9WuT2As)
