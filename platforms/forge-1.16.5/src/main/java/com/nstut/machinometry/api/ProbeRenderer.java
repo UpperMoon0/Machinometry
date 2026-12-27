@@ -41,9 +41,16 @@ public final class ProbeRenderer<T extends ProbeBlockEntity> extends TileEntityR
         float fraction = entity.needle(partial);
         if (fraction < 0 || !(entity.getBlockState().getBlock() instanceof ProbeBlock)) return;
         ProbeBlock block = (ProbeBlock) entity.getBlockState().getBlock();
+        Minecraft client = Minecraft.getInstance();
+        net.minecraft.util.math.vector.Vector3d camera = client.gameRenderer.getMainCamera().getPosition();
+        double dx = camera.x - entity.getBlockPos().getX() - .5;
+        double dy = camera.y - entity.getBlockPos().getY() - .5;
+        double dz = camera.z - entity.getBlockPos().getZ() - .5;
+        net.minecraft.util.Direction face = entity.getBlockState().getValue(block.facing());
+        if (!DialDetail.visible(dx, dy, dz, face.getStepX(), face.getStepY(), face.getStepZ())) return;
         poses.pushPose();
         poses.translate(0.5, 0.5, 0.5);
-        switch (entity.getBlockState().getValue(block.facing())) {
+        switch (face) {
             case SOUTH: poses.mulPose(Vector3f.YP.rotationDegrees(180)); break;
             case EAST: poses.mulPose(Vector3f.YP.rotationDegrees(-90)); break;
             case WEST: poses.mulPose(Vector3f.YP.rotationDegrees(90)); break;
@@ -52,9 +59,7 @@ public final class ProbeRenderer<T extends ProbeBlockEntity> extends TileEntityR
             default: break;
         }
         poses.translate(0, 0, entity instanceof MachinometryForge.FlowMeterBlockEntity ? -0.51 : -0.385);
-        Minecraft client = Minecraft.getInstance();
-        if (!entity.legend().isEmpty() && client.player != null
-                && entity.getBlockPos().closerThan(client.player.blockPosition(), 9)) {
+        if (!entity.legend().isEmpty() && dx * dx + dy * dy + dz * dz < DialDetail.LEGEND * DialDetail.LEGEND) {
             FontRenderer font = client.font;
             poses.pushPose();
             poses.translate(0, -0.169, 0.005);

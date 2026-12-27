@@ -13,10 +13,34 @@ public record Reading(BigDecimal value, BigDecimal capacity, boolean available) 
         capacity = capacity.stripTrailingZeros();
     }
 
+    // A factory wall often has many idle machines reporting the same binary
+    // state. Share only the four immutable constants, never arbitrary samples.
+    private static final Reading ZERO = new Reading(BigDecimal.ZERO, BigDecimal.ZERO, true);
+    private static final Reading ONE = new Reading(BigDecimal.ONE, BigDecimal.ZERO, true);
+    private static final Reading OFF = new Reading(BigDecimal.ZERO, BigDecimal.ONE, true);
+    private static final Reading ON = new Reading(BigDecimal.ONE, BigDecimal.ONE, true);
+
+    private static BigDecimal decimal(Number n) {
+        if (n instanceof BigDecimal) return (BigDecimal) n;
+        if (n instanceof Integer || n instanceof Long || n instanceof Short || n instanceof Byte)
+            return BigDecimal.valueOf(n.longValue());
+        if (n instanceof java.math.BigInteger) return new BigDecimal((java.math.BigInteger) n);
+        // Keep the upstream decimal representation for floats and custom units.
+        return new BigDecimal(n.toString());
+    }
+
     public static Reading unavailable() { return MISSING; }
     public static Reading of(Number value) { return of(value, BigDecimal.ZERO); }
     public static Reading of(Number value, Number capacity) {
-        return new Reading(new BigDecimal(value.toString()), new BigDecimal(capacity.toString()), true);
+        BigDecimal v = decimal(value), c = decimal(capacity);
+        if (c.signum() == 0) {
+            if (v.signum() == 0) return ZERO;
+            if (v.compareTo(BigDecimal.ONE) == 0) return ONE;
+        } else if (c.compareTo(BigDecimal.ONE) == 0) {
+            if (v.signum() == 0) return OFF;
+            if (v.compareTo(BigDecimal.ONE) == 0) return ON;
+        }
+        return new Reading(v, c, true);
     }
 
     public BigDecimal scale(Instrument instrument) {
@@ -30,8 +54,10 @@ public record Reading(BigDecimal value, BigDecimal capacity, boolean available) 
     }
 
     public boolean alarm(Instrument instrument, int percent) {
-        return available && percent > 0 && value.abs().movePointRight(2)
-                .compareTo(scale(instrument).multiply(BigDecimal.valueOf(percent))) >= 0;
+        if (!available || percent <= 0 || value.signum() == 0) return false;
+        if (percent == 100) return value.abs().compareTo(scale(instrument)) >= 0;
+        return value.abs().movePointRight(2).compareTo(
+                scale(instrument).multiply(BigDecimal.valueOf(percent))) >= 0;
     }
 
     public float needle(Instrument instrument) {

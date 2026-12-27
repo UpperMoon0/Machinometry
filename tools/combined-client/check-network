@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+: "${DISPLAY:?Run on an isolated test display}"
+export LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null LP_NUM_THREADS=2
+out=build/network-check
+mkdir -p "$out"
+exec 9>"$out/lock"
+flock -n 9 || { echo 'A network fixture is already running' >&2; exit 1; }
+rm -f "$out"/{listening,joined,initial,delta,alarm,removed,replacement}
+command=(timeout --kill-after=20s 600 gradle --max-workers=2 -x downloadAssets runClient)
+"${command[@]}" -PrigSide=host "$@" >"$out/host.log" 2>&1 9>&- &
+host=$!
+cleanup() {
+    kill -TERM "$host" 2>/dev/null || true
+    wait "$host" 2>/dev/null || true
+}
+trap cleanup EXIT
+until test -f "$out/listening"; do kill -0 "$host" || exit 1; sleep 1; done
+"${command[@]}" -PrigSide=guest "$@" >"$out/guest.log" 2>&1 9>&-
+wait "$host"
+trap - EXIT
+grep -Fx 'SYNC joined' "$out/host.log"
+for event in initial delta alarm removed replacement; do
+    grep -Fx "SYNC $event" "$out/guest.log"
+done

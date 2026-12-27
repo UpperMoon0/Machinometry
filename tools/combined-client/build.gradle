@@ -3,11 +3,19 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.141'
 }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+def side = providers.gradleProperty('rigSide').getOrElse('benchmark')
+if (!(side in ['host', 'guest', 'benchmark'])) throw new GradleException('Unknown inspection side')
+def gameFolder = project.file(side == 'benchmark' ? 'run' : "run-${side}")
 neoForge {
     version = '21.1.240'
     runs {
         client {
             client()
+            if (side != 'benchmark') {
+                gameDirectory = gameFolder
+                systemProperty 'rig.side', side
+                programArguments.addAll('--username', side)
+            }
             jvmArgument '-Xmx2500m'
             programArguments.addAll('--width', '1280', '--height', '800')
         }
@@ -37,10 +45,10 @@ tasks.matching { it.name in ['prepareClientRun','prepareGameTestServerRun'] }.co
 }
 tasks.matching { it.name == 'runClient' }.configureEach {
     def options = project.file('options.txt')
-    def folder = project.file('run')
+    def folder = gameFolder
     doFirst {
         folder.mkdirs()
-        new File(folder, 'options.txt').bytes = options.bytes
+        new File(folder, 'options.txt').text = side == 'benchmark' ? options.text : options.text.replace('maxFps:120', 'maxFps:28')
     }
 }
 

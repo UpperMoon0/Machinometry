@@ -28,7 +28,7 @@ public final class Benchmark {
     private long started, frameBase, byteBase, packetBase, startTick, heap;
     private int stage, time;
     private boolean measuringTick;
-    volatile boolean running, done;
+    volatile boolean running, done, captureWall;
 
     Benchmark(Rig rig) { this.rig = rig; }
 
@@ -70,6 +70,7 @@ public final class Benchmark {
                 }
             }
         }
+        if (count == 1000 && instrumented && time == 44) captureWall = true;
         if (time == 65) {
             System.gc();
             heap = Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();

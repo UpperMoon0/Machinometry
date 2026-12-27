@@ -33,6 +33,8 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 @Mod("inspection_rig")
 public final class Rig {
+    private final String side = System.getProperty("rig.side", "benchmark");
+    private final SyncTest sync = new SyncTest();
     boolean started;
     int ticks;
     final String[] probes = {"machinometry_create:precision_tachometer", "machinometry_ae2:cell_occupancy",
@@ -53,6 +55,7 @@ public final class Rig {
 
     private void tick(ClientTickEvent.Post event) {
         var mc = Minecraft.getInstance();
+        if ("guest".equals(side)) { sync.guest(mc, center); return; }
         if (!started && mc.screen instanceof TitleScreen && mc.getOverlay() == null) {
             started = true;
             var rules = new GameRules();
@@ -100,10 +103,15 @@ public final class Rig {
                 }
             } else player.teleportTo(w,1.0,62.88,5.22,180f,0f);
         });
+        if ("host".equals(side)) { sync.host(mc, this, t); return; }
         if (t==200 || t==300) Screenshot.grab(mc.gameDirectory, "panel"+t+".png", mc.getMainRenderTarget(), msg -> System.out.println("RIG "+msg));
         if (t==355) {
             mc.options.fov().set(70);
             bench.running = true;
+        }
+        if (bench.captureWall) {
+            bench.captureWall = false;
+            Screenshot.grab(mc.gameDirectory, "wall1000.png", mc.getMainRenderTarget(), msg -> System.out.println("RIG " + msg));
         }
         if (bench.done) mc.stop();
     }

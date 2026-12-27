@@ -27,7 +27,11 @@ instances are always sampled independently even if their logical IDs match.
 
 Models face north, with the dial centered at (8,8,2) and a four-pixel needle.
 Provide facing and powered variants. The needle sweeps 240 degrees clockwise.
-The renderer hides unavailable readings and stops beyond 32 blocks.
+The renderer hides unavailable readings. The camera must face the front
+half of the instrument and be closer than 32 blocks for the needle to draw.
+The numeric legend is visible within nine blocks. From 1.20.1 onward the
+renderer draws just the front surfaces of the moving pointer and hub from
+12 blocks away. The housing, alarm and needle angle remain unchanged.
 
 ## Candidate builds
 

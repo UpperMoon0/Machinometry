@@ -32,12 +32,17 @@ public final class ProbeRenderer extends TileEntitySpecialRenderer<ProbeBlockEnt
     @Override public void render(ProbeBlockEntity entity, double x, double y, double z, float partial,
                                  int destroyStage, float alpha) {
         float fraction = entity.needle(partial);
-        if (fraction < 0 || x * x + y * y + z * z > 1024) return;
+        if (fraction < 0) return;
         net.minecraft.block.state.IBlockState state = entity.getWorld().getBlockState(entity.getPos());
         if (!(state.getBlock() instanceof ProbeBlock)) return;
+        // The dispatcher supplies coordinates relative to the interpolated view entity.
+        net.minecraft.util.math.Vec3d offset = net.minecraft.client.renderer.ActiveRenderInfo.getCameraPosition();
+        double dx = offset.x - x - .5, dy = offset.y - y - .5, dz = offset.z - z - .5;
+        net.minecraft.util.EnumFacing face = state.getValue(ProbeBlock.FACING);
+        if (!DialDetail.visible(dx, dy, dz, face.getXOffset(), face.getYOffset(), face.getZOffset())) return;
         GlStateManager.pushMatrix();
         GlStateManager.translate(x + 0.5, y + 0.5, z + 0.5);
-        switch (state.getValue(ProbeBlock.FACING)) {
+        switch (face) {
             case SOUTH: GlStateManager.rotate(180, 0, 1, 0); break;
             case EAST: GlStateManager.rotate(-90, 0, 1, 0); break;
             case WEST: GlStateManager.rotate(90, 0, 1, 0); break;
@@ -58,7 +63,7 @@ public final class ProbeRenderer extends TileEntitySpecialRenderer<ProbeBlockEnt
             Gui.drawModalRectWithCustomSizedTexture(-2, 5, 6, 7, 4, 2, 16, 16);
             GlStateManager.popMatrix();
         }
-        if (x * x + y * y + z * z < 81 && !entity.legend().isEmpty()) {
+        if (dx * dx + dy * dy + dz * dz < DialDetail.LEGEND * DialDetail.LEGEND && !entity.legend().isEmpty()) {
             GlStateManager.pushMatrix();
             int width = Minecraft.getMinecraft().fontRenderer.getStringWidth(entity.legend());
             float scale = Math.min(0.010f, 0.43f / Math.max(1, width));

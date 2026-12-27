@@ -6,32 +6,57 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.resources.model.Material;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.Vec3;
+import java.util.Set;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 
 final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T> {
-    private final ModelPart needle;
+    private final ModelPart needle, distant;
     private final net.minecraft.client.gui.Font font;
-    private final RenderType pointer = RenderType.entitySolid(
-            net.minecraft.resources.ResourceLocation.tryParse("machinometry:textures/block/workshop/alert.png"));
+    // Use the fixed block sheet buffer so unrelated machine renderers cannot
+    // force a draw for each individual pointer.
+    private final Material pointer = new Material(TextureAtlas.LOCATION_BLOCKS,
+            net.minecraft.resources.ResourceLocation.tryParse("machinometry:block/workshop/alert"));
 
     ProbeRenderer(BlockEntityRendererProvider.Context context) {
         font = context.getFont();
-        MeshDefinition mesh = new MeshDefinition();
-        mesh.getRoot().addOrReplaceChild("needle", CubeListBuilder.create().texOffs(7, 5)
-                .addBox(-0.18f, -0.65f, -0.2f, 0.36f, 4.65f, 0.24f)
-                .addBox(-0.48f, -0.48f, -0.32f, 0.96f, 0.96f, 0.24f), PartPose.ZERO);
-        needle = LayerDefinition.create(mesh, 16, 16).bakeRoot();
+        needle = pointerModel(Set.of(Direction.values()));
+        distant = pointerModel(Set.of(Direction.NORTH));
     }
 
-    @Override public int getViewDistance() { return 32; }
+    private static ModelPart pointerModel(Set<Direction> faces) {
+        MeshDefinition mesh = new MeshDefinition();
+        mesh.getRoot().addOrReplaceChild("needle", CubeListBuilder.create().texOffs(7, 5)
+                .addBox(-0.18f, -0.65f, -0.2f, 0.36f, 4.65f, 0.24f, faces)
+                .addBox(-0.48f, -0.48f, -0.32f, 0.96f, 0.96f, 0.24f, faces), PartPose.ZERO);
+        return LayerDefinition.create(mesh, 16, 16).bakeRoot();
+    }
+
+    @Override public int getViewDistance() { return DialDetail.VIEW; }
+
+    @Override public boolean shouldRender(T entity, Vec3 camera) {
+        var pos = entity.getBlockPos();
+        double dx = camera.x - pos.getX() - 0.5;
+        double dy = camera.y - pos.getY() - 0.5;
+        double dz = camera.z - pos.getZ() - 0.5;
+        var facing = entity.getBlockState().getValue(entity instanceof ProbeBlockEntity
+                ? ProbeBlock.FACING : net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING);
+        return DialDetail.visible(dx, dy, dz, facing.getStepX(), facing.getStepY(), facing.getStepZ());
+    }
 
     @Override public void render(T entity, float partial, PoseStack poses,
             MultiBufferSource buffers, int light, int overlay) {
         float fraction = entity instanceof ProbeBlockEntity probe ? probe.needle(partial)
                 : ((StorageGauge) entity).needle(partial);
         if (fraction < 0) return;
+        var camera = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        var pos = entity.getBlockPos();
+        double distanceSq = camera.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5);
         poses.pushPose();
         poses.translate(0.5, 0.5, 0.5);
         var facing = entity instanceof ProbeBlockEntity ? ProbeBlock.FACING
@@ -46,8 +71,7 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T>
         }
         poses.translate(0, 0, -0.385);
         if (entity instanceof ProbeBlockEntity probe && !probe.legend().isEmpty()
-                && net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()
-                    .closerThan(entity.getBlockPos().getCenter(), 9)) {
+                && distanceSq < DialDetail.LEGEND * DialDetail.LEGEND) {
             poses.pushPose();
             poses.translate(0, -0.169, 0.005);
             poses.mulPose(Axis.YP.rotationDegrees(180));
@@ -59,7 +83,10 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T>
             poses.popPose();
         }
         poses.mulPose(Axis.ZP.rotationDegrees(240 * fraction - 120));
-        needle.render(poses, buffers.getBuffer(pointer), light, overlay);
+        // Keep animation at all distances. Beyond twelve blocks only the two
+        // front surfaces of the shaft and pivot contribute visible detail.
+        var model = distanceSq < DialDetail.SOLID * DialDetail.SOLID ? needle : distant;
+        model.render(poses, pointer.sprite().wrap(buffers.getBuffer(Sheets.solidBlockSheet())), light, overlay);
         poses.popPose();
     }
 }

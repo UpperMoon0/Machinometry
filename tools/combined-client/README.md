@@ -1,6 +1,6 @@
 # Integrated client inspection and benchmark
 
-This isolated NeoForge 1.21.1 test mod creates a fresh flat spectator world, places six instruments on actual machines and takes two full-frame screenshots. It then runs paired workloads on the integrated server before stopping the client. No acceptance code enters a distributable JAR.
+This isolated NeoForge 1.21.1 test mod creates a fresh flat spectator world, places six instruments on actual machines and takes three full-frame screenshots, including a distant view during warm-up. It then runs paired workloads on the integrated server before stopping the client. No acceptance code enters a distributable JAR.
 
 Use JDK 21 and Gradle 8.14.3. Populate an isolated directory with these eleven distributable NeoForge binaries. Keep source JARs, alternate versions and unrelated mods out of this directory.
 
@@ -43,3 +43,20 @@ grep -F 'All 1 required tests passed' server.log
 ```
 
 The server starts the six-machine panel, inserts 4,000 iron ingots and fills half the chemical tank. It checks the six readings and the comparator output, fills the remaining space, checks the alarm and then removes and replaces the tank. Removal must clear both outputs and invalidate the reading. A fresh empty tank must restore an available reading of zero.
+
+## Two-client synchronization
+
+On an isolated Linux test machine with the dependencies above, a free loopback
+port 26553 and an X display, run the following command from this directory.
+
+```sh
+DISPLAY=:94 ./check-network -PrigLibraries=/absolute/path/to/inspection-jars
+```
+
+The host creates a disposable integrated world using local test identities.
+The listener binds only to 127.0.0.1. Keep it isolated from other users.
+The guest must see all six initial readings and a 1,000 mB change, then
+a full tank and active alarm, an unavailable reading after removal and a
+valid zero on the replacement. The host waits for each observation before
+changing the world. Marker files carry no readings. Both process logs are
+under `build/network-check`. The ordinary benchmark opens no TCP listener.

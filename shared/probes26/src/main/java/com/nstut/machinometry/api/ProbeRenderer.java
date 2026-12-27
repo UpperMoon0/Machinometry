@@ -11,32 +11,49 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.Direction;
+import java.util.Set;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 
 final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T, ProbeRenderer.State> {
-    private final ModelPart needle;
+    private final ModelPart needle, distant;
     private final net.minecraft.client.gui.Font font;
     private final RenderType pointer = RenderTypes.entitySolid(
             net.minecraft.resources.Identifier.tryParse("machinometry:textures/block/workshop/alert.png"));
 
     ProbeRenderer(BlockEntityRendererProvider.Context context) {
         font = context.font();
-        MeshDefinition mesh = new MeshDefinition();
-        mesh.getRoot().addOrReplaceChild("needle", CubeListBuilder.create().texOffs(7, 5)
-                .addBox(-0.18f, -0.65f, -0.2f, 0.36f, 4.65f, 0.24f)
-                .addBox(-0.48f, -0.48f, -0.32f, 0.96f, 0.96f, 0.24f), PartPose.ZERO);
-        needle = LayerDefinition.create(mesh, 16, 16).bakeRoot();
+        needle = pointerModel(Set.of(Direction.values()));
+        distant = pointerModel(Set.of(Direction.NORTH));
     }
 
-    @Override public int getViewDistance() { return 32; }
+    private static ModelPart pointerModel(Set<Direction> faces) {
+        MeshDefinition mesh = new MeshDefinition();
+        mesh.getRoot().addOrReplaceChild("needle", CubeListBuilder.create().texOffs(7, 5)
+                .addBox(-0.18f, -0.65f, -0.2f, 0.36f, 4.65f, 0.24f, faces)
+                .addBox(-0.48f, -0.48f, -0.32f, 0.96f, 0.96f, 0.24f, faces), PartPose.ZERO);
+        return LayerDefinition.create(mesh, 16, 16).bakeRoot();
+    }
+
+    @Override public int getViewDistance() { return DialDetail.VIEW; }
 
     static final class State extends BlockEntityRenderState {
         Direction facing;
         float fraction;
         String label;
+        boolean far;
+    }
+
+    @Override public boolean shouldRender(T entity, Vec3 camera) {
+        var pos = entity.getBlockPos();
+        double dx = camera.x - pos.getX() - 0.5;
+        double dy = camera.y - pos.getY() - 0.5;
+        double dz = camera.z - pos.getZ() - 0.5;
+        var facing = entity.getBlockState().getValue(entity instanceof ProbeBlockEntity
+                ? ProbeBlock.FACING : net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING);
+        return DialDetail.visible(dx, dy, dz, facing.getStepX(), facing.getStepY(), facing.getStepZ());
     }
 
     @Override public State createRenderState() { return new State(); }
@@ -48,7 +65,10 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T,
                 : ((StorageGauge) entity).needle(partial);
         state.facing = entity.getBlockState().getValue(entity instanceof ProbeBlockEntity
                 ? ProbeBlock.FACING : net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING);
-        state.label = entity instanceof ProbeBlockEntity probe && camera.closerThan(Vec3.atCenterOf(entity.getBlockPos()), 9)
+        var pos = entity.getBlockPos();
+        double distanceSq = camera.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5);
+        state.far = distanceSq >= DialDetail.SOLID * DialDetail.SOLID;
+        state.label = entity instanceof ProbeBlockEntity probe && distanceSq < DialDetail.LEGEND * DialDetail.LEGEND
                 ? probe.legend() : "";
     }
 
@@ -78,7 +98,7 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T,
             poses.popPose();
         }
         poses.mulPose(Axis.ZP.rotationDegrees(240 * state.fraction - 120));
-        collector.submitModelPart(needle, poses, pointer, state.lightCoords, 0, null);
+        collector.submitModelPart(state.far ? distant : needle, poses, pointer, state.lightCoords, 0, null);
         poses.popPose();
     }
 }

@@ -23,6 +23,19 @@ public class LegacyReadingTest {
         assertEquals(0f, Reading.of(0).needle(SPEED), 0f);
     }
 
+    @Test public void sharedSamplesRespectCapacityAndThreshold() {
+        assertSame(Reading.of(0, 1), Reading.of(0L, new BigDecimal("1.000")));
+        assertNotEquals(Reading.of(1), Reading.of(1, 1));
+        assertTrue(Reading.of(-256).alarm(SPEED, 100));
+        assertFalse(Reading.of(new BigDecimal("255.999999999999999999")).alarm(SPEED, 100));
+    }
+
+    @Test public void rendererOmitsRearAndOutOfRangeFacesOnly() {
+        assertTrue(DialDetail.visible(0, 31, 0, 0, 1, 0));
+        assertFalse(DialDetail.visible(0, 31, 0, 0, -1, 0));
+        assertFalse(DialDetail.visible(32, 0, 0, 1, 0, 0));
+    }
+
     @Test public void handlesFullLongCapacity() {
         assertEquals(15, Reading.of(Long.MAX_VALUE, Long.MAX_VALUE).signal(SPEED));
         assertEquals(14, Reading.of(Long.MAX_VALUE - 1, Long.MAX_VALUE).signal(SPEED));

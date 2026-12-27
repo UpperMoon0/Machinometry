@@ -7,6 +7,18 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProbeTest {
+    @Test void cameraCullingCoversAllMountsAndPreservesFarNeedles() {
+        for (int[] face : new int[][]{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}}) {
+            int x = face[0], y = face[1], z = face[2];
+            assertTrue(DialDetail.visible(x, y, z, x, y, z));
+            assertFalse(DialDetail.visible(-x, -y, -z, x, y, z));
+            assertFalse(DialDetail.visible(y, z, x, x, y, z));
+            assertTrue(DialDetail.visible(31*x, 31*y, 31*z, x, y, z));
+            assertFalse(DialDetail.visible(32*x, 32*y, 32*z, x, y, z));
+        }
+        assertTrue(DialDetail.LEGEND < DialDetail.SOLID && DialDetail.SOLID < DialDetail.VIEW);
+    }
+
     final Instrument dial = new Instrument("example:rpm", "RPM", BigDecimal.valueOf(256));
 
     @Test void countUnitsRespectSingularAndTimeSymbols() {
@@ -29,6 +41,18 @@ class ProbeTest {
         assertEquals(14, Reading.of(new BigDecimal("0.9999999999999999999"), 1).signal(dial));
         assertTrue(Reading.of(0).available());
         assertEquals(-1f, Reading.unavailable().needle(dial));
+    }
+
+    @Test void commonReadingsPreserveScaleAndNativePrecision() {
+        assertSame(Reading.of(0, 1), Reading.of(BigInteger.ZERO, new BigDecimal("1.000")));
+        assertSame(Reading.of(1), Reading.of(1L, 0));
+        assertNotEquals(Reading.of(1), Reading.of(1, 1));
+        assertNotEquals(Reading.of(0), Reading.unavailable());
+        assertEquals(new BigDecimal("0.1"), Reading.of(0.1f).value());
+        assertEquals(Long.MIN_VALUE, Reading.of(Long.MIN_VALUE).value().longValueExact());
+        assertThrows(IllegalArgumentException.class, () -> Reading.of(0, -1));
+        assertTrue(Reading.of(-256).alarm(dial, 100));
+        assertFalse(Reading.of(new BigDecimal("255.999999999999999999")).alarm(dial, 100));
     }
 
     @Test void overwriteOldestAndForgetDisconnectedSeries() {

@@ -28,6 +28,7 @@ def write(path, value):
 
 def symbol(name):
     for pattern, icon in [
+        ('disk_depletion', 'clock'),
         ('damage|overstress|saturation|exhaustion|alarm', 'warning'),
         ('input|insertion', 'receive'), ('output|extraction', 'send'),
         ('coolant_level', 'snow'), ('fission|fusion|radioactive|nuclear|antimatter', 'hazard'),
@@ -50,9 +51,9 @@ FITTINGS = {
              'channel_usage coolant_level kinetic_load_meter chemical_tank node_activity',
     'outlet': 'item_extraction extraction matrix_output energy_consumption boiler_heat_gauge '
               'channel_capacity coolant_heating generator_output_meter chemical_flow',
-    'rack': 'fluid_insertion cell_occupancy cpu_usage disk_occupancy qio_types factory_lanes '
+    'rack': 'item_disk_exhaustion fluid_insertion cell_occupancy cpu_usage disk_occupancy qio_types factory_lanes '
             'cable_buffer inventory_gauge boiler_level_gauge network_activity_gauge',
-    'collar': 'fluid_extraction storage_bytes energy_reserve matrix_capacity '
+    'collar': 'fluid_disk_exhaustion fluid_extraction storage_bytes energy_reserve matrix_capacity '
               'fluid_tank_gauge fusion_plasma turbine_rotation gas_tank precision_tachometer grid_nodes',
     'shield': 'network_status storage_types fission_damage nuclear_waste saturation_alarm '
               'controller_status sps_processing press_cycle_gauge machine_activity stress_load_gauge',
@@ -60,9 +61,9 @@ FITTINGS = {
              'stress_capacity_gauge fission_temperature pigment_tank pattern wireless_access',
     'ports': 'fluid_capacity fluid_disk_capacity network_uptime engine_efficiency_meter cable_flow '
              'turbine_production fusion_injection slurry_tank machine_uptime_meter stock_link_indicator',
-    'rails': 'stock item_stock crafting_monitor energy_buffer factory_power infusion_tank '
+    'rails': 'item_disk_depletion stock item_stock crafting_monitor energy_buffer factory_power infusion_tank '
              'boiler_temperature p2p_channels factory_cycles package_logistics_meter',
-    'guard': 'active_jobs completion fluid_stock pattern_index energy_demand antimatter_rate generator_output '
+    'guard': 'fluid_disk_depletion active_jobs completion fluid_stock pattern_index energy_demand antimatter_rate generator_output '
              'railway_cargo_meter pump_pressure_gauge evaporation_rate',
     'pins': 'crafting_progress exhaustion device_counter '
             'radioactive_content pump_flow_meter',
