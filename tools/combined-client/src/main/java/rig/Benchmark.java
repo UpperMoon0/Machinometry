@@ -27,6 +27,7 @@ public final class Benchmark {
     private final Rig rig;
     private long started, frameBase, byteBase, packetBase, startTick, heap;
     private int stage, time;
+    private boolean measuringTick;
     volatile boolean running, done;
 
     Benchmark(Rig rig) { this.rig = rig; }
@@ -39,7 +40,8 @@ public final class Benchmark {
     void frame(RenderFrameEvent.Post event) { frames.incrementAndGet(); }
 
     void pre(ServerTickEvent.Pre event) {
-        if (!running) return;
+        measuringTick = running;
+        if (!measuringTick) return;
         var world = event.getServer().overworld();
         int count = COUNTS[stage / 2];
         boolean instrumented = stage % 2 == 1;
@@ -90,7 +92,9 @@ public final class Benchmark {
     }
 
     void post(ServerTickEvent.Post event) {
-        if (!running) return;
+        // The client can request startup between Pre and Post. Always run setup first.
+        if (!measuringTick) return;
+        measuringTick = false;
         if (time >= 80) samples[time - 80] = System.nanoTime() - startTick;
         if (++time < 180) return;
         var world = event.getServer().overworld();

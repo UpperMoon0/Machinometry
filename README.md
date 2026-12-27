@@ -13,6 +13,10 @@ base instruments work without any add-ons.
 | Tank Gauge | Fluid volume and tank capacity |
 | Energy Gauge | Stored energy and capacity |
 
+![Six working gauges for shaft speed, ME cell occupancy, bytes, crafting CPUs, chemical volume and storage network activity](docs/workshop.png)
+
+*Create, Applied Energistics 2, Mekanism and Refined Storage instruments running together on NeoForge 1.21.1.*
+
 ## Installation
 
 Development builds are available for testing. Choose the same Minecraft

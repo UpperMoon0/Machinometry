@@ -98,7 +98,7 @@ public final class Rig {
                     var be=w.getBlockEntity(center.offset(i-2,0,1));
                     if (be instanceof ProbeBlockEntity probe) System.out.println("RIG "+probes[i]+" "+probe.reading());
                 }
-            } else player.teleportTo(w,0.5,62.88,4.55,180f,0f);
+            } else player.teleportTo(w,1.0,62.88,5.22,180f,0f);
         });
         if (t==200 || t==300) Screenshot.grab(mc.gameDirectory, "panel"+t+".png", mc.getMainRenderTarget(), msg -> System.out.println("RIG "+msg));
         if (t==355) {

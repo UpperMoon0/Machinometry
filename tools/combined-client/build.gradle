@@ -21,7 +21,7 @@ dependencies {
     }
 }
 
-def assets = layout.buildDirectory.file('rig/assets.properties')
+def assets = layout.buildDirectory.file('moddev/minecraft_assets.properties')
 def writeAssetIndex = tasks.register('writeAssetIndex') {
     outputs.file(assets)
     doLast {
@@ -31,7 +31,7 @@ def writeAssetIndex = tasks.register('writeAssetIndex') {
         assets.get().asFile.withOutputStream { properties.store(it, null) }
     }
 }
-tasks.matching { it.name == 'prepareClientRun' }.configureEach {
+tasks.matching { it.name in ['prepareClientRun','prepareGameTestServerRun'] }.configureEach {
     dependsOn writeAssetIndex
     assetProperties.set(assets)
 }
@@ -41,5 +41,16 @@ tasks.matching { it.name == 'runClient' }.configureEach {
     doFirst {
         folder.mkdirs()
         new File(folder, 'options.txt').bytes = options.bytes
+    }
+}
+
+if (providers.gradleProperty('serverInspection').isPresent()) {
+    sourceSets.main.java.setSrcDirs(['src/server/java'])
+    sourceSets.main.resources.setSrcDirs(['src/server/resources'])
+    neoForge.runs {
+        gameTestServer {
+            type = 'gameTestServer'
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'inspection_rig'
+        }
     }
 }

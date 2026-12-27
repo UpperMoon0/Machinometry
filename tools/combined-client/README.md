@@ -32,3 +32,14 @@ Each group of five machines includes an ME energy cell and drive with 1K cell, a
 - Heap MiB measures the entire combined JVM after a GC request at tick 65. It includes loaded chunks, client assets, caches and all upstream mods.
 - Packet count and payload bytes come from re-encoding received probe block entity updates with Minecraft's stream codec. They exclude transport framing, compression, ordinary block state traffic and initial chunk synchronization. Integrated server traffic differs from remote multiplayer.
 - The fixture is a scaling check for a wall of mixed instruments. It does not exercise every adapter, sustained crafting, a production factory or a dedicated GPU. Repeat on an idle host and compare distributions before drawing performance conclusions.
+
+## Dedicated GameTest server
+
+Use the same eleven JARs. The server source set replaces the client inspection mod, so the test cannot rely on client classes or its packet-counting mixin.
+
+```sh
+gradle --max-workers=2 -PserverInspection -PrigLibraries=/absolute/path/to/jars runGameTestServer -x downloadAssets > server.log 2>&1
+grep -F 'All 1 required tests passed' server.log
+```
+
+The server starts the six-machine panel, inserts 4,000 iron ingots and fills half the chemical tank. It checks the six readings and the comparator output, fills the remaining space, checks the alarm and then removes and replaces the tank. Removal must clear both outputs and invalidate the reading. A fresh empty tank must restore an available reading of zero.
