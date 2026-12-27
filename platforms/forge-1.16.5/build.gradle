@@ -1,0 +1,70 @@
+plugins { id 'maven-publish'; id 'java'; id 'net.minecraftforge.gradle' version '6.0.43' }
+group = 'com.nstut'; version = '0.1.0'
+base { archivesName = 'machinometry-forge-1.16.5' }
+java { toolchain.languageVersion = JavaLanguageVersion.of(17); withSourcesJar() }
+sourceSets {
+    main.java.srcDir '../../shared/core/src/main/java'
+    main.java.exclude { file ->
+        file.file.toPath().startsWith(project.file('../../shared/core/src/main/java').toPath()) &&
+            !(file.name in ['History.java', 'InstrumentKind.java', 'RateTracker.java']) && !file.directory
+    }
+    main.resources.srcDirs += ['../../shared/resources']
+    test.java.srcDirs += ['../../shared/core/src/test/java']
+}
+minecraft {
+    mappings channel: 'official', version: '1.16.5'
+    runs { client { workingDirectory project.file('run'); mods { machinometry { source sourceSets.main } } }; server { workingDirectory project.file('run'); mods { machinometry { source sourceSets.main } } } }
+}
+repositories { mavenCentral() }
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.16.5-36.2.42'
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+}
+tasks.named('test') { useJUnitPlatform() }
+compileJava { options.release = 8 }
+jar { manifest.attributes('Implementation-Version': project.version) }
+publishing {
+    publications {
+        mod(MavenPublication) {
+            artifactId = base.archivesName.get()
+            artifact tasks.jar
+            artifact(tasks.sourcesJar)
+        }
+    }
+}
+jar.finalizedBy('reobfJar')
+tasks.withType(PublishToMavenLocal).configureEach { dependsOn 'reobfJar' }
+tasks.withType(PublishToMavenRepository).configureEach { dependsOn 'reobfJar' }
+
+sourceSets.main.resources.srcDir '../../shared/1.20.1'
+
+// Replace post-1.16 ingredients and adapt the 1.16 advancement predicate.
+processResources {
+    exclude 'data/minecraft/tags/blocks/mineable/pickaxe.json'
+    filesMatching('data/machinometry/recipes/*.json') {
+        filter { it.replace('minecraft:copper_ingot', 'minecraft:gold_ingot') }
+    }
+    exclude 'data/machinometry/advancements/recipes/meters.json'
+}
+processResources {
+    filesMatching('assets/machinometry/lang/en_us.json') {
+        filter { line -> line.trim() == '{' ? line + '\n  "machinometry.legacy_flow": "%1$s (10s %2$s, total %3$s)",' : line }
+    }
+}
+tasks.withType(JavaExec).matching { it.name in ['runClient', 'runServer'] }.configureEach {
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(8) }
+}
+if (providers.gradleProperty('smoke').isPresent()) {
+    sourceSets.main.java.srcDir 'src/smoke/java'
+    minecraft.runs.client {
+        workingDirectory project.file('build/smoke')
+        property 'machinometry.smoke', 'true'
+    }
+    minecraft.runs.server {
+        workingDirectory project.file('build/server-smoke')
+        property 'machinometry.smoke', 'true'
+        args 'nogui'
+    }
+    tasks.withType(Jar).configureEach { exclude '**/MeterSmoke*', '**/ClientSmoke*' }
+}

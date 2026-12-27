@@ -1,0 +1,23 @@
+modLoader="javafml"
+loaderVersion="[36,)"
+license="MIT"
+
+[[mods]]
+modId="machinometry"
+version="${file.jarVersion}"
+displayName="Machinometry"
+description="Physical transfer meters and storage gauges for industrial systems."
+
+[[dependencies.machinometry]]
+modId="forge"
+mandatory=true
+versionRange="[36.2.42,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.machinometry]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.16.5]"
+ordering="NONE"
+side="BOTH"

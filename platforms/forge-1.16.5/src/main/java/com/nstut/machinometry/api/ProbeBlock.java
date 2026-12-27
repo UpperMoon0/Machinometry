@@ -1,0 +1,102 @@
+package com.nstut.machinometry.api;
+
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.SoundType;
+import net.minecraft.block.material.Material;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.BlockItemUseContext;
+import net.minecraft.state.*;
+import net.minecraft.state.properties.BlockStateProperties;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.*;
+import net.minecraft.util.math.*;
+import net.minecraft.util.math.shapes.*;
+import net.minecraft.world.*;
+import net.minecraft.world.server.ServerWorld;
+
+public class ProbeBlock extends Block {
+    public static final java.util.List<Block> BLOCKS = new java.util.ArrayList<>();
+    public static final DirectionProperty FACING = BlockStateProperties.FACING;
+    public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
+    public DirectionProperty facing() { return FACING; }
+    final Instrument instrument;
+    final Provider provider;
+    final int interval;
+
+    public ProbeBlock(Instrument instrument, Provider provider) {
+        this(instrument, provider, 10);
+    }
+
+    public ProbeBlock(Instrument instrument, Provider provider, int interval) {
+        super(Properties.of(Material.METAL).strength(2).sound(SoundType.METAL).noOcclusion());
+        if (interval < 1) throw new IllegalArgumentException("Invalid interval");
+        this.instrument = instrument;
+        this.provider = provider;
+        this.interval = interval;
+        registerDefaultState(defaultBlockState().setValue(facing(), Direction.NORTH).setValue(POWERED, false));
+        BLOCKS.add(this);
+    }
+
+    @Override protected void createBlockStateDefinition(StateContainer.Builder<Block, BlockState> builder) {
+        builder.add(facing(), POWERED);
+    }
+
+    @Override public BlockState getStateForPlacement(BlockItemUseContext context) {
+        return defaultBlockState().setValue(facing(), context.getClickedFace());
+    }
+
+    @Override public BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(facing(), rotation.rotate(state.getValue(facing())));
+    }
+
+    @Override public BlockState mirror(BlockState state, Mirror mirror) {
+        return rotate(state, mirror.getRotation(state.getValue(facing())));
+    }
+
+    @Override public VoxelShape getShape(BlockState state, IBlockReader world, BlockPos pos, ISelectionContext context) {
+        return housing(state.getValue(facing()), false);
+    }
+
+    public static VoxelShape housing(Direction face, boolean inline) {
+        if (inline) return face.getAxis() == Direction.Axis.X
+                ? box(0,1,1,16,15,15) : box(1,1,0,15,15,16);
+        switch (face) {
+            case NORTH: return box(1,1,2,15,15,16);
+            case SOUTH: return box(1,1,0,15,15,14);
+            case WEST: return box(2,1,1,16,15,15);
+            case EAST: return box(0,1,1,14,15,15);
+            case DOWN: return box(1,2,1,15,16,15);
+            case UP: return box(1,0,1,15,14,15);
+            default: throw new IllegalStateException();
+        }
+    }
+
+    @Override public boolean hasTileEntity(BlockState state) { return true; }
+
+    @Override public TileEntity createTileEntity(BlockState state, IBlockReader world) {
+        return new ProbeBlockEntity();
+    }
+
+    @Override public ActionResultType use(BlockState state, World level, BlockPos pos, PlayerEntity player,
+            Hand hand, BlockRayTraceResult hit) {
+        if (!player.getItemInHand(hand).isEmpty()) return ActionResultType.PASS;
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof ProbeBlockEntity)
+            ((ProbeBlockEntity) level.getBlockEntity(pos)).inspect(player);
+        return ActionResultType.SUCCESS;
+    }
+
+    @Override public void onRemove(BlockState state, World level, BlockPos pos, BlockState replacement, boolean moving) {
+        super.onRemove(state, level, pos, replacement, moving);
+        if (!level.isClientSide && replacement.getBlock() != this) level.updateNeighbourForOutputSignal(pos, this);
+    }
+
+    @Override public boolean isSignalSource(BlockState state) { return true; }
+    @Override public int getSignal(BlockState state, IBlockReader level, BlockPos pos, Direction side) {
+        return state.getValue(POWERED) ? 15 : 0;
+    }
+    @Override public boolean hasAnalogOutputSignal(BlockState state) { return true; }
+    @Override public int getAnalogOutputSignal(BlockState state, World level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof ProbeBlockEntity ? ((ProbeBlockEntity) level.getBlockEntity(pos)).signal : 0;
+    }
+}

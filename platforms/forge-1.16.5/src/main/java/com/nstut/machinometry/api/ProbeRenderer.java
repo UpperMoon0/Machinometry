@@ -1,0 +1,72 @@
+package com.nstut.machinometry.api;
+
+import com.mojang.blaze3d.matrix.MatrixStack;
+import com.nstut.machinometry.forge.MachinometryForge;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.renderer.IRenderTypeBuffer;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.model.ModelRenderer;
+import net.minecraft.client.renderer.tileentity.TileEntityRenderer;
+import net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.math.vector.Vector3f;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.client.registry.ClientRegistry;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+
+@Mod.EventBusSubscriber(modid = "machinometry", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
+public final class ProbeRenderer<T extends ProbeBlockEntity> extends TileEntityRenderer<T> {
+    private final ModelRenderer needle = new ModelRenderer(16, 16, 7, 5);
+    private final RenderType pointer = RenderType.entitySolid(
+            new ResourceLocation("machinometry", "textures/block/workshop/alert.png"));
+
+    private ProbeRenderer(TileEntityRendererDispatcher dispatcher) {
+        super(dispatcher);
+        needle.addBox(-0.18f, -0.65f, -0.2f, 0.36f, 4.65f, 0.24f);
+        needle.addBox(-0.48f, -0.48f, -0.32f, 0.96f, 0.96f, 0.24f);
+    }
+
+    @SubscribeEvent public static void setup(FMLClientSetupEvent event) {
+        event.enqueueWork(() -> {
+            ClientRegistry.bindTileEntityRenderer(MachinometryForge.TYPE.get(), ProbeRenderer::new);
+        });
+    }
+
+    @Override public void render(T entity, float partial, MatrixStack poses, IRenderTypeBuffer buffers,
+                                 int light, int overlay) {
+        float fraction = entity.needle(partial);
+        if (fraction < 0 || !(entity.getBlockState().getBlock() instanceof ProbeBlock)) return;
+        ProbeBlock block = (ProbeBlock) entity.getBlockState().getBlock();
+        poses.pushPose();
+        poses.translate(0.5, 0.5, 0.5);
+        switch (entity.getBlockState().getValue(block.facing())) {
+            case SOUTH: poses.mulPose(Vector3f.YP.rotationDegrees(180)); break;
+            case EAST: poses.mulPose(Vector3f.YP.rotationDegrees(-90)); break;
+            case WEST: poses.mulPose(Vector3f.YP.rotationDegrees(90)); break;
+            case UP: poses.mulPose(Vector3f.XP.rotationDegrees(90)); break;
+            case DOWN: poses.mulPose(Vector3f.XP.rotationDegrees(-90)); break;
+            default: break;
+        }
+        poses.translate(0, 0, -0.385);
+        Minecraft client = Minecraft.getInstance();
+        if (!entity.legend().isEmpty() && client.player != null
+                && entity.getBlockPos().closerThan(client.player.blockPosition(), 9)) {
+            FontRenderer font = client.font;
+            poses.pushPose();
+            poses.translate(0, -0.169, 0.005);
+            poses.mulPose(Vector3f.YP.rotationDegrees(180));
+            int width = font.width(entity.legend());
+            float size = Math.min(0.010f, 0.43f / Math.max(1, width));
+            poses.scale(size, -size, size);
+            font.drawInBatch(entity.legend(), -width * 0.5f, -4, 0xFFFFEACA, false,
+                    poses.last().pose(), buffers, false, 0, light);
+            poses.popPose();
+        }
+        poses.mulPose(Vector3f.ZP.rotationDegrees(240 * fraction - 120));
+        needle.render(poses, buffers.getBuffer(pointer), light, overlay);
+        poses.popPose();
+    }
+}

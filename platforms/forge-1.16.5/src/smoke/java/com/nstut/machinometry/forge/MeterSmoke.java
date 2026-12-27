@@ -1,0 +1,64 @@
+package com.nstut.machinometry.forge;
+
+import com.nstut.machinometry.api.ProbeBlockEntity;
+import net.minecraft.block.Blocks;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.nbt.CompoundNBT;
+import net.minecraft.util.Direction;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.server.ServerWorld;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.server.ServerLifecycleHooks;
+import net.minecraftforge.items.CapabilityItemHandler;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.registries.ForgeRegistries;
+
+@Mod.EventBusSubscriber(modid = "machinometry")
+public final class MeterSmoke {
+    private static int age;
+    private static BlockPos chest;
+    static volatile boolean passed;
+
+    private static void check(boolean valid, String message) {
+        if (!valid) throw new AssertionError(message);
+    }
+
+    @SubscribeEvent public static void tick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !Boolean.getBoolean("machinometry.smoke") || passed) return;
+        ServerWorld level = ServerLifecycleHooks.getCurrentServer().overworld();
+        if (level == null || (!level.getServer().isDedicatedServer() && level.players().isEmpty())) return;
+        if (chest == null) chest = level.getSharedSpawnPos().offset(3, 4, 0);
+        BlockPos gauge = chest.north();
+        BlockPos flow = chest.south();
+        if (++age == 1) {
+            level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
+            level.setBlockAndUpdate(flow, ForgeRegistries.BLOCKS.getValue(
+                    new ResourceLocation("machinometry:item_flow_meter")).defaultBlockState());
+            level.setBlockAndUpdate(gauge, ForgeRegistries.BLOCKS.getValue(
+                    new ResourceLocation("machinometry:inventory_gauge")).defaultBlockState());
+        } else if (age == 5) {
+            MachinometryForge.FlowMeterBlockEntity meter = (MachinometryForge.FlowMeterBlockEntity) level.getBlockEntity(flow);
+            IItemHandler port = meter.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, Direction.SOUTH)
+                    .orElseThrow(IllegalStateException::new);
+            check(port.insertItem(0, new ItemStack(Items.STONE, 60), true).isEmpty(), "Simulation refused");
+            check(meter.save(new CompoundNBT()).getLong("TotalTransferred") == 0, "Counted simulation");
+            check(port.insertItem(0, new ItemStack(Items.STONE, 60), false).isEmpty(), "Insertion failed");
+            check(port.insertItem(0, new ItemStack(Items.STONE, 10), false).getCount() == 6, "Wrong remainder");
+            check(port.insertItem(0, new ItemStack(Items.STONE, 2), false).getCount() == 2, "Full slot accepted items");
+            check(meter.save(new CompoundNBT()).getLong("TotalTransferred") == 64, "Wrong cumulative count");
+        } else if (age == 35) {
+            ProbeBlockEntity dial = (ProbeBlockEntity) level.getBlockEntity(gauge);
+            check(dial.reading().available() && dial.reading().value().intValueExact() == 64, "Bad inventory reading");
+            level.setBlockAndUpdate(chest, Blocks.AIR.defaultBlockState());
+        } else if (age == 55) {
+            check(!((ProbeBlockEntity) level.getBlockEntity(gauge)).reading().available(), "Stale reading");
+            System.out.println("MACHINOMETRY_FORGE_1165_TRANSFER_PASS");
+            passed = true;
+            if (level.getServer().isDedicatedServer()) level.getServer().halt(false);
+        }
+    }
+}
