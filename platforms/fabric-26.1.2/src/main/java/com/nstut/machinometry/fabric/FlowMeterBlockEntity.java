@@ -105,30 +105,58 @@ final class FlowMeterBlockEntity extends BlockEntity {
                 }
             };
 
-    // Never hand out a raw extractable view that could bypass accounting.
-    private <T> Iterator<StorageView<T>> views(Storage<T> target, boolean input) {
-        if (target == null) return Collections.emptyIterator();
+    // A sided lookup may return a new wrapper on every call. Bind to the actual
+    // endpoint, not wrapper identity. Invalidate retained views on rotation,
+    // replacement or unloading before invoking any downstream code.
+    private <T> Iterator<StorageView<T>> views(Storage<T> target, boolean input, T blank) {
+        if (target == null || level == null || isRemoved()) return Collections.emptyIterator();
+        Level world = level;
+        Direction facing = outputDirection();
+        BlockPos pos = worldPosition.relative(input ? facing : facing.getOpposite());
+        if (!world.hasChunkAt(pos)) return Collections.emptyIterator();
+        BlockEntity endpoint = world.getBlockEntity(pos);
+        BlockState state = world.getBlockState(pos);
         Iterator<StorageView<T>> source = target.iterator();
+
         return new Iterator<>() {
-            @Override public boolean hasNext() { return source.hasNext(); }
+            private boolean valid() {
+                return level == world && !isRemoved() && world.hasChunkAt(worldPosition)
+                        && world.hasChunkAt(pos) && outputDirection() == facing
+                        && world.getBlockEntity(worldPosition) == FlowMeterBlockEntity.this
+                        && world.getBlockEntity(pos) == endpoint
+                        && (endpoint == null ? world.getBlockState(pos) == state : !endpoint.isRemoved());
+            }
+
+            // Validation itself can trigger an external lookup. Always clear
+            // the recursion guard, including when the provider throws.
+            private <V> V guarded(V fallback, java.util.function.Supplier<V> callback) {
+                if (forwarding) return fallback;
+                forwarding = true;
+                try {
+                    return valid() ? callback.get() : fallback;
+                } finally {
+                    forwarding = false;
+                }
+            }
+
+            @Override public boolean hasNext() { return guarded(false, source::hasNext); }
+
             @Override public StorageView<T> next() {
-                StorageView<T> view = source.next();
+                StorageView<T> view = guarded(null, source::next);
+                if (view == null) throw new java.util.NoSuchElementException();
                 return new StorageView<>() {
-                    @Override public boolean isResourceBlank() { return view.isResourceBlank(); }
-                    @Override public T getResource() { return view.getResource(); }
-                    @Override public long getAmount() { return view.getAmount(); }
-                    @Override public long getCapacity() { return view.getCapacity(); }
+                    @Override public boolean isResourceBlank() { return guarded(true, view::isResourceBlank); }
+                    @Override public T getResource() { return guarded(blank, view::getResource); }
+                    @Override public long getAmount() { return guarded(0L, view::getAmount); }
+                    @Override public long getCapacity() { return guarded(0L, view::getCapacity); }
+
                     @Override public long extract(T resource, long maxAmount, TransactionContext transaction) {
-                        if (forwarding) return 0;
-                        forwarding = true;
-                        try {
-                            if (input || isRemoved()) return 0;
+                        if (input) return 0;
+                        return guarded(0L, () -> {
                             long amount = view.extract(resource, maxAmount, transaction);
                             recordOnCommit(transaction, amount);
                             return amount;
-                        } finally {
-                            forwarding = false;
-                        }
+                        });
                     }
                 };
             }
@@ -204,7 +232,7 @@ final class FlowMeterBlockEntity extends BlockEntity {
             forwarding = true;
             try {
                 Storage<ItemVariant> target = itemTarget(inputSide);
-                return views(target, inputSide);
+                return views(target, inputSide, ItemVariant.blank());
             } finally {
                 forwarding = false;
             }
@@ -253,7 +281,7 @@ final class FlowMeterBlockEntity extends BlockEntity {
             forwarding = true;
             try {
                 Storage<FluidVariant> target = fluidTarget(inputSide);
-                return views(target, inputSide);
+                return views(target, inputSide, FluidVariant.blank());
             } finally {
                 forwarding = false;
             }

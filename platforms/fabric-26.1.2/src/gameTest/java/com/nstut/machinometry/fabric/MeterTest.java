@@ -3,7 +3,12 @@ package com.nstut.machinometry.fabric;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
+import java.util.Iterator;
+import java.util.NoSuchElementException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -46,6 +51,114 @@ public final class MeterTest {
             tx.commit();
         }
         test.assertTrue(entity.readout().contains("total 7 items"), "Rejected transfer counted");
+        test.succeed();
+    }
+
+    @GameTest(maxTicks = 100)
+    public void retainedViews(GameTestHelper test) {
+        var meter = new BlockPos(2, 2, 2);
+        var barrel = meter.west();
+        test.setBlock(barrel, Blocks.BARREL);
+        test.setBlock(meter, FabricContent.ITEM_FLOW_METER.defaultBlockState()
+                .setValue(HorizontalDirectionalBlock.FACING, Direction.EAST));
+        var inventory = test.getBlockEntity(barrel, BarrelBlockEntity.class);
+        inventory.setItem(0, new net.minecraft.world.item.ItemStack(Items.IRON_INGOT, 7));
+        var entity = test.getBlockEntity(meter, FlowMeterBlockEntity.class);
+        var port = entity.itemStorage(Direction.EAST);
+        var iron = ItemVariant.of(Items.IRON_INGOT);
+        var view = port.iterator().next();
+        try (var tx = Transaction.openOuter()) {
+            test.assertTrue(view.extract(iron, 2, tx) == 2, "Live view rejected extraction");
+        }
+        test.assertTrue(view.getAmount() == 7 && entity.readout().contains("total 0 items"), "Rollback leaked");
+        try (var tx = Transaction.openOuter()) {
+            test.assertTrue(view.extract(iron, 2, tx) == 2, "Live view failed after rollback");
+            tx.commit();
+        }
+        var cursor = port.iterator();
+        var retained = cursor.next();
+        test.assertTrue(retained.getAmount() == 5, "Wrong view contents");
+        test.setBlock(barrel, Blocks.AIR);
+        test.assertTrue(!cursor.hasNext() && retained.isResourceBlank() && retained.getResource().isBlank()
+                && retained.getAmount() == 0 && retained.getCapacity() == 0, "Removed source still visible");
+        try {
+            cursor.next();
+            throw new AssertionError("Stale iterator advanced");
+        } catch (NoSuchElementException expected) {
+            // An invalidated iterator behaves like an exhausted iterator.
+        }
+        test.setBlock(barrel, Blocks.BARREL);
+        var replacement = test.getBlockEntity(barrel, BarrelBlockEntity.class);
+        replacement.setItem(0, new net.minecraft.world.item.ItemStack(Items.IRON_INGOT, 9));
+        try (var tx = Transaction.openOuter()) {
+            test.assertTrue(retained.extract(iron, 5, tx) == 0, "Extracted from detached storage");
+            tx.commit();
+        }
+        var fresh = port.iterator().next();
+        test.assertTrue(fresh.getAmount() == 9 && entity.readout().contains("total 2 items"),
+                "Stale transfer counted or new target inaccessible");
+        test.setBlock(meter, Blocks.AIR);
+        try (var tx = Transaction.openOuter()) {
+            test.assertTrue(fresh.extract(iron, 1, tx) == 0, "Removed meter forwarded extraction");
+            tx.commit();
+        }
+        test.assertTrue(replacement.getItem(0).getCount() == 9, "Removed meter changed inventory");
+        test.succeed();
+    }
+
+    // Re-enter the port from every deferred callback, as a looping pipe can do.
+    private static final class Loop implements Storage<ItemVariant>, StorageView<ItemVariant> {
+        private final Storage<ItemVariant> port;
+        private Loop(Storage<ItemVariant> port) { this.port = port; }
+        static void install() {} // Trigger registration once, including when a test reruns.
+        static {
+            ItemStorage.SIDED.registerForBlocks((world, pos, state, block, side) -> {
+                var adjacent = pos.east();
+                if (!world.hasChunkAt(adjacent)
+                        || !(world.getBlockEntity(adjacent) instanceof FlowMeterBlockEntity entity)) return null;
+                var port = entity.itemStorage(Direction.EAST);
+                return port == null ? null : new Loop(port);
+            }, Blocks.SMOOTH_BASALT);
+        }
+        private void check() {
+            if (port.iterator().hasNext()) throw new AssertionError("Recursive forwarding");
+        }
+        @Override public Iterator<StorageView<ItemVariant>> iterator() {
+            return new Iterator<>() {
+                boolean ready = true;
+                @Override public boolean hasNext() { check(); return ready; }
+                @Override public StorageView<ItemVariant> next() {
+                    check();
+                    if (!ready) throw new NoSuchElementException();
+                    ready = false;
+                    return Loop.this;
+                }
+            };
+        }
+        @Override public boolean isResourceBlank() { check(); return false; }
+        @Override public ItemVariant getResource() { check(); return ItemVariant.of(Items.IRON_INGOT); }
+        @Override public long getAmount() { check(); return 1; }
+        @Override public long getCapacity() { check(); return 2; }
+        @Override public long insert(ItemVariant item, long max, TransactionContext tx) { return 0; }
+        @Override public long extract(ItemVariant item, long max, TransactionContext tx) { check(); return 0; }
+    }
+
+    @GameTest(maxTicks = 100)
+    public void recursiveViews(GameTestHelper test) {
+        var meter = new BlockPos(2, 2, 2);
+        test.setBlock(meter.west(), Blocks.SMOOTH_BASALT);
+        test.setBlock(meter, FabricContent.ITEM_FLOW_METER.defaultBlockState()
+                .setValue(HorizontalDirectionalBlock.FACING, Direction.EAST));
+        Loop.install();
+        var port = test.getBlockEntity(meter, FlowMeterBlockEntity.class).itemStorage(Direction.EAST);
+        var cursor = port.iterator();
+        test.assertTrue(cursor.hasNext(), "Missing loop fixture");
+        var view = cursor.next();
+        test.assertTrue(!view.isResourceBlank() && !view.getResource().isBlank()
+                && view.getAmount() == 1 && view.getCapacity() == 2, "Guard hid valid data");
+        try (var tx = Transaction.openOuter()) {
+            test.assertTrue(view.extract(view.getResource(), 1, tx) == 0, "Loop extracted items");
+        }
         test.succeed();
     }
 }
