@@ -14,8 +14,8 @@ repositories { mavenCentral() }
 minecraft {
     mappings channel: 'stable', version: '39-1.12'
     runs {
-        client { workingDirectory project.file('run') }
-        server { workingDirectory project.file('run'); args 'nogui' }
+        client { forceExit false; workingDirectory project.file('run') }
+        server { forceExit false; workingDirectory project.file('run'); args 'nogui' }
     }
 }
 dependencies { minecraft 'net.minecraftforge:forge:1.12.2-14.23.5.2864' }
@@ -96,3 +96,5 @@ tasks.withType(JavaExec).matching { it.name in ["runClient", "runServer"] }.conf
     }
 }
 dependencies { testImplementation 'junit:junit:4.13.2' }
+
+jar { exclude '**/*Smoke*' }

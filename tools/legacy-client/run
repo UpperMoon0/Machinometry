@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Use the platform's own ForgeGradle classpath and mapped access transformers.
+set -euo pipefail
+module=$(cd "${1:?Pass the path to platforms/forge-1.12.2}" && pwd)
+shift
+test -d "$module/src/smoke/java"
+: "${JAVA_HOME:?Set JAVA_HOME to a Java 8 JDK}"
+: "${DISPLAY:?Supply an X display or start Xvfb}"
+umask 077
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+sh "$module/gradlew" -p "$module" --no-daemon -Psmoke runClient -x downloadAssets "$@" 2>&1 | tee "$log"
+grep -Eq '(MACHINOMETRY_.*1122.*_PASS|AE2_1122_DRIVE_PASS)' "$log"
