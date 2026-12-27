@@ -238,60 +238,158 @@ public final class MachinometryForge {
         }
 
         private <T> T neighbor(Capability<T> capability, Direction direction) {
-            if (level == null) return null;
-            BlockEntity blockEntity = level.getBlockEntity(worldPosition.relative(direction));
-            if (blockEntity == null || blockEntity == this) return null;
+            BlockPos adjacent = worldPosition.relative(direction);
+            if (level == null || isRemoved() || !level.hasChunkAt(adjacent)) return null;
+            BlockEntity blockEntity = level.getBlockEntity(adjacent);
+            if (blockEntity == null || blockEntity instanceof FlowMeterBlockEntity) return null;
             return blockEntity.getCapability(capability, direction.getOpposite()).orElse(null);
         }
+
+        // Server-thread capability forwarding can re-enter via an intervening pipe.
+        private boolean forwarding;
 
         private final class ItemProxy implements IItemHandler {
             private final boolean inputSide;
             private ItemProxy(boolean inputSide) { this.inputSide = inputSide; }
             private IItemHandler target() { return neighbor(ForgeCapabilities.ITEM_HANDLER, inputSide ? outputDirection() : inputDirection()); }
-            @Override public int getSlots() { IItemHandler h = target(); return h == null ? 0 : h.getSlots(); }
-            @Override public net.minecraft.world.item.ItemStack getStackInSlot(int slot) { IItemHandler h = target(); return h == null || slot < 0 || slot >= h.getSlots() ? net.minecraft.world.item.ItemStack.EMPTY : h.getStackInSlot(slot); }
+            @Override public int getSlots() {
+                if (forwarding) return 0;
+                forwarding = true;
+                try {
+                    IItemHandler h = target(); return h == null ? 0 : h.getSlots();
+                } finally {
+                    forwarding = false;
+                }
+            }
+            @Override public net.minecraft.world.item.ItemStack getStackInSlot(int slot) {
+                if (forwarding) return net.minecraft.world.item.ItemStack.EMPTY;
+                forwarding = true;
+                try {
+                    IItemHandler h = target(); return h == null || slot < 0 || slot >= h.getSlots() ? net.minecraft.world.item.ItemStack.EMPTY : h.getStackInSlot(slot);
+                } finally {
+                    forwarding = false;
+                }
+            }
             @Override public net.minecraft.world.item.ItemStack insertItem(int slot, net.minecraft.world.item.ItemStack stack, boolean simulate) {
-                if (!inputSide) return stack;
-                IItemHandler h = target();
-                if (h == null || slot < 0 || slot >= h.getSlots()) return stack;
-                net.minecraft.world.item.ItemStack remainder = h.insertItem(slot, stack, simulate);
-                if (!simulate) record(stack.getCount() - remainder.getCount());
-                return remainder;
+                if (forwarding) return stack;
+                forwarding = true;
+                try {
+                    if (!inputSide) return stack;
+                    IItemHandler h = target();
+                    if (h == null || slot < 0 || slot >= h.getSlots()) return stack;
+                    net.minecraft.world.item.ItemStack remainder = h.insertItem(slot, stack, simulate);
+                    if (!simulate) record(stack.getCount() - remainder.getCount());
+                    return remainder;
+                } finally {
+                    forwarding = false;
+                }
             }
             @Override public net.minecraft.world.item.ItemStack extractItem(int slot, int amount, boolean simulate) {
-                if (inputSide) return net.minecraft.world.item.ItemStack.EMPTY;
-                IItemHandler h = target();
-                if (h == null || slot < 0 || slot >= h.getSlots()) return net.minecraft.world.item.ItemStack.EMPTY;
-                net.minecraft.world.item.ItemStack extracted = h.extractItem(slot, amount, simulate);
-                if (!simulate) record(extracted.getCount());
-                return extracted;
+                if (forwarding) return net.minecraft.world.item.ItemStack.EMPTY;
+                forwarding = true;
+                try {
+                    if (inputSide) return net.minecraft.world.item.ItemStack.EMPTY;
+                    IItemHandler h = target();
+                    if (h == null || slot < 0 || slot >= h.getSlots()) return net.minecraft.world.item.ItemStack.EMPTY;
+                    net.minecraft.world.item.ItemStack extracted = h.extractItem(slot, amount, simulate);
+                    if (!simulate) record(extracted.getCount());
+                    return extracted;
+                } finally {
+                    forwarding = false;
+                }
             }
-            @Override public int getSlotLimit(int slot) { IItemHandler h = target(); return h == null || slot < 0 || slot >= h.getSlots() ? 0 : h.getSlotLimit(slot); }
-            @Override public boolean isItemValid(int slot, net.minecraft.world.item.ItemStack stack) { IItemHandler h = target(); return inputSide && h != null && slot >= 0 && slot < h.getSlots() && h.isItemValid(slot, stack); }
+            @Override public int getSlotLimit(int slot) {
+                if (forwarding) return 0;
+                forwarding = true;
+                try {
+                    IItemHandler h = target(); return h == null || slot < 0 || slot >= h.getSlots() ? 0 : h.getSlotLimit(slot);
+                } finally {
+                    forwarding = false;
+                }
+            }
+            @Override public boolean isItemValid(int slot, net.minecraft.world.item.ItemStack stack) {
+                if (forwarding) return false;
+                forwarding = true;
+                try {
+                    IItemHandler h = target(); return inputSide && h != null && slot >= 0 && slot < h.getSlots() && h.isItemValid(slot, stack);
+                } finally {
+                    forwarding = false;
+                }
+            }
         }
 
         private final class FluidProxy implements IFluidHandler {
             private final boolean inputSide;
             private FluidProxy(boolean inputSide) { this.inputSide = inputSide; }
             private IFluidHandler target() { return neighbor(ForgeCapabilities.FLUID_HANDLER, inputSide ? outputDirection() : inputDirection()); }
-            @Override public int getTanks() { IFluidHandler h = target(); return h == null ? 0 : h.getTanks(); }
-            @Override public @NotNull FluidStack getFluidInTank(int tank) { IFluidHandler h = target(); return h == null || tank < 0 || tank >= h.getTanks() ? FluidStack.EMPTY : h.getFluidInTank(tank); }
-            @Override public int getTankCapacity(int tank) { IFluidHandler h = target(); return h == null || tank < 0 || tank >= h.getTanks() ? 0 : h.getTankCapacity(tank); }
-            @Override public boolean isFluidValid(int tank, @NotNull FluidStack stack) { IFluidHandler h = target(); return inputSide && h != null && tank >= 0 && tank < h.getTanks() && h.isFluidValid(tank, stack); }
+            @Override public int getTanks() {
+                if (forwarding) return 0;
+                forwarding = true;
+                try {
+                    IFluidHandler h = target(); return h == null ? 0 : h.getTanks();
+                } finally {
+                    forwarding = false;
+                }
+            }
+            @Override public @NotNull FluidStack getFluidInTank(int tank) {
+                if (forwarding) return FluidStack.EMPTY;
+                forwarding = true;
+                try {
+                    IFluidHandler h = target(); return h == null || tank < 0 || tank >= h.getTanks() ? FluidStack.EMPTY : h.getFluidInTank(tank);
+                } finally {
+                    forwarding = false;
+                }
+            }
+            @Override public int getTankCapacity(int tank) {
+                if (forwarding) return 0;
+                forwarding = true;
+                try {
+                    IFluidHandler h = target(); return h == null || tank < 0 || tank >= h.getTanks() ? 0 : h.getTankCapacity(tank);
+                } finally {
+                    forwarding = false;
+                }
+            }
+            @Override public boolean isFluidValid(int tank, @NotNull FluidStack stack) {
+                if (forwarding) return false;
+                forwarding = true;
+                try {
+                    IFluidHandler h = target(); return inputSide && h != null && tank >= 0 && tank < h.getTanks() && h.isFluidValid(tank, stack);
+                } finally {
+                    forwarding = false;
+                }
+            }
             @Override public int fill(FluidStack resource, FluidAction action) {
-                if (!inputSide) return 0;
-                IFluidHandler h = target(); if (h == null) return 0;
-                int moved = h.fill(resource, action); if (action.execute()) record(moved); return moved;
+                if (forwarding) return 0;
+                forwarding = true;
+                try {
+                    if (!inputSide) return 0;
+                    IFluidHandler h = target(); if (h == null) return 0;
+                    int moved = h.fill(resource, action); if (action.execute()) record(moved); return moved;
+                } finally {
+                    forwarding = false;
+                }
             }
             @Override public @NotNull FluidStack drain(FluidStack resource, FluidAction action) {
-                if (inputSide) return FluidStack.EMPTY;
-                IFluidHandler h = target(); if (h == null) return FluidStack.EMPTY;
-                FluidStack moved = h.drain(resource, action); if (action.execute()) record(moved.getAmount()); return moved;
+                if (forwarding) return FluidStack.EMPTY;
+                forwarding = true;
+                try {
+                    if (inputSide) return FluidStack.EMPTY;
+                    IFluidHandler h = target(); if (h == null) return FluidStack.EMPTY;
+                    FluidStack moved = h.drain(resource, action); if (action.execute()) record(moved.getAmount()); return moved;
+                } finally {
+                    forwarding = false;
+                }
             }
             @Override public @NotNull FluidStack drain(int maxDrain, FluidAction action) {
-                if (inputSide) return FluidStack.EMPTY;
-                IFluidHandler h = target(); if (h == null) return FluidStack.EMPTY;
-                FluidStack moved = h.drain(maxDrain, action); if (action.execute()) record(moved.getAmount()); return moved;
+                if (forwarding) return FluidStack.EMPTY;
+                forwarding = true;
+                try {
+                    if (inputSide) return FluidStack.EMPTY;
+                    IFluidHandler h = target(); if (h == null) return FluidStack.EMPTY;
+                    FluidStack moved = h.drain(maxDrain, action); if (action.execute()) record(moved.getAmount()); return moved;
+                } finally {
+                    forwarding = false;
+                }
             }
         }
 
@@ -300,19 +398,63 @@ public final class MachinometryForge {
             private EnergyProxy(boolean inputSide) { this.inputSide = inputSide; }
             private IEnergyStorage target() { return neighbor(ForgeCapabilities.ENERGY, inputSide ? outputDirection() : inputDirection()); }
             @Override public int receiveEnergy(int maxReceive, boolean simulate) {
-                if (!inputSide) return 0;
-                IEnergyStorage h = target(); if (h == null) return 0;
-                int moved = h.receiveEnergy(maxReceive, simulate); if (!simulate) record(moved); return moved;
+                if (forwarding) return 0;
+                forwarding = true;
+                try {
+                    if (!inputSide) return 0;
+                    IEnergyStorage h = target(); if (h == null) return 0;
+                    int moved = h.receiveEnergy(maxReceive, simulate); if (!simulate) record(moved); return moved;
+                } finally {
+                    forwarding = false;
+                }
             }
             @Override public int extractEnergy(int maxExtract, boolean simulate) {
-                if (inputSide) return 0;
-                IEnergyStorage h = target(); if (h == null) return 0;
-                int moved = h.extractEnergy(maxExtract, simulate); if (!simulate) record(moved); return moved;
+                if (forwarding) return 0;
+                forwarding = true;
+                try {
+                    if (inputSide) return 0;
+                    IEnergyStorage h = target(); if (h == null) return 0;
+                    int moved = h.extractEnergy(maxExtract, simulate); if (!simulate) record(moved); return moved;
+                } finally {
+                    forwarding = false;
+                }
             }
-            @Override public int getEnergyStored() { IEnergyStorage h = target(); return h == null ? 0 : h.getEnergyStored(); }
-            @Override public int getMaxEnergyStored() { IEnergyStorage h = target(); return h == null ? 0 : h.getMaxEnergyStored(); }
-            @Override public boolean canExtract() { IEnergyStorage h = target(); return !inputSide && h != null && h.canExtract(); }
-            @Override public boolean canReceive() { IEnergyStorage h = target(); return inputSide && h != null && h.canReceive(); }
+            @Override public int getEnergyStored() {
+                if (forwarding) return 0;
+                forwarding = true;
+                try {
+                    IEnergyStorage h = target(); return h == null ? 0 : h.getEnergyStored();
+                } finally {
+                    forwarding = false;
+                }
+            }
+            @Override public int getMaxEnergyStored() {
+                if (forwarding) return 0;
+                forwarding = true;
+                try {
+                    IEnergyStorage h = target(); return h == null ? 0 : h.getMaxEnergyStored();
+                } finally {
+                    forwarding = false;
+                }
+            }
+            @Override public boolean canExtract() {
+                if (forwarding) return false;
+                forwarding = true;
+                try {
+                    IEnergyStorage h = target(); return !inputSide && h != null && h.canExtract();
+                } finally {
+                    forwarding = false;
+                }
+            }
+            @Override public boolean canReceive() {
+                if (forwarding) return false;
+                forwarding = true;
+                try {
+                    IEnergyStorage h = target(); return inputSide && h != null && h.canReceive();
+                } finally {
+                    forwarding = false;
+                }
+            }
         }
     }
 
@@ -340,7 +482,7 @@ public final class MachinometryForge {
         public String readout() { return MeasurementFormatter.gauge(kind(), reading); }
 
         private GaugeReading sample() {
-            if (level == null) return GaugeReading.unavailable();
+            if (level == null || !level.hasChunkAt(worldPosition.relative(targetDirection()))) return GaugeReading.unavailable();
             BlockEntity target = level.getBlockEntity(worldPosition.relative(targetDirection()));
             if (target == null) return GaugeReading.unavailable();
             return switch (kind()) {

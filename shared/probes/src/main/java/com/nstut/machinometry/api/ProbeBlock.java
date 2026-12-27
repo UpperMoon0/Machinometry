@@ -68,6 +68,11 @@ public class ProbeBlock extends ProbeBase implements EntityBlock {
         return (world, pos, current, entity) -> ((ProbeBlockEntity) entity).tick(this, current);
     }
 
+    @Override public void onRemove(BlockState state, Level level, BlockPos pos, BlockState replacement, boolean moving) {
+        super.onRemove(state, level, pos, replacement, moving);
+        if (!level.isClientSide && !replacement.is(this)) level.updateNeighbourForOutputSignal(pos, this);
+    }
+
     @Override public boolean isSignalSource(BlockState state) { return true; }
     @Override public int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction side) {
         return state.getValue(POWERED) ? 15 : 0;

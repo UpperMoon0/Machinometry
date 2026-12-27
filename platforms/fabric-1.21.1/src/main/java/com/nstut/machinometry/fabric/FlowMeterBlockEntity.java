@@ -119,10 +119,16 @@ final class FlowMeterBlockEntity extends BlockEntity {
                     @Override public long getAmount() { return view.getAmount(); }
                     @Override public long getCapacity() { return view.getCapacity(); }
                     @Override public long extract(T resource, long maxAmount, TransactionContext transaction) {
-                        if (input || isRemoved()) return 0;
-                        long amount = view.extract(resource, maxAmount, transaction);
-                        recordOnCommit(transaction, amount);
-                        return amount;
+                        if (forwarding) return 0;
+                        forwarding = true;
+                        try {
+                            if (input || isRemoved()) return 0;
+                            long amount = view.extract(resource, maxAmount, transaction);
+                            recordOnCommit(transaction, amount);
+                            return amount;
+                        } finally {
+                            forwarding = false;
+                        }
                     }
                 };
             }
@@ -153,34 +159,55 @@ final class FlowMeterBlockEntity extends BlockEntity {
         return EnergyStorage.SIDED.find(level, worldPosition.relative(direction), direction.getOpposite());
     }
 
+    // Server-thread capability forwarding can re-enter via an intervening pipe.
+    private boolean forwarding;
+
     private final class ItemProxy implements Storage<ItemVariant> {
         private final boolean inputSide;
         private ItemProxy(boolean inputSide) { this.inputSide = inputSide; }
 
         @Override
         public long insert(ItemVariant resource, long maxAmount, TransactionContext transaction) {
-            if (!inputSide) return 0;
-            Storage<ItemVariant> target = itemTarget(true);
-            if (target == null) return 0;
-            long moved = target.insert(resource, maxAmount, transaction);
-            recordOnCommit(transaction, moved);
-            return moved;
+            if (forwarding) return 0;
+            forwarding = true;
+            try {
+                if (!inputSide) return 0;
+                Storage<ItemVariant> target = itemTarget(true);
+                if (target == null) return 0;
+                long moved = target.insert(resource, maxAmount, transaction);
+                recordOnCommit(transaction, moved);
+                return moved;
+            } finally {
+                forwarding = false;
+            }
         }
 
         @Override
         public long extract(ItemVariant resource, long maxAmount, TransactionContext transaction) {
-            if (inputSide) return 0;
-            Storage<ItemVariant> target = itemTarget(false);
-            if (target == null) return 0;
-            long moved = target.extract(resource, maxAmount, transaction);
-            recordOnCommit(transaction, moved);
-            return moved;
+            if (forwarding) return 0;
+            forwarding = true;
+            try {
+                if (inputSide) return 0;
+                Storage<ItemVariant> target = itemTarget(false);
+                if (target == null) return 0;
+                long moved = target.extract(resource, maxAmount, transaction);
+                recordOnCommit(transaction, moved);
+                return moved;
+            } finally {
+                forwarding = false;
+            }
         }
 
         @Override
         public Iterator<StorageView<ItemVariant>> iterator() {
-            Storage<ItemVariant> target = itemTarget(inputSide);
-            return views(target, inputSide);
+            if (forwarding) return Collections.emptyIterator();
+            forwarding = true;
+            try {
+                Storage<ItemVariant> target = itemTarget(inputSide);
+                return views(target, inputSide);
+            } finally {
+                forwarding = false;
+            }
         }
     }
 
@@ -190,28 +217,46 @@ final class FlowMeterBlockEntity extends BlockEntity {
 
         @Override
         public long insert(FluidVariant resource, long maxAmount, TransactionContext transaction) {
-            if (!inputSide) return 0;
-            Storage<FluidVariant> target = fluidTarget(true);
-            if (target == null) return 0;
-            long moved = target.insert(resource, maxAmount, transaction);
-            recordOnCommit(transaction, moved);
-            return moved;
+            if (forwarding) return 0;
+            forwarding = true;
+            try {
+                if (!inputSide) return 0;
+                Storage<FluidVariant> target = fluidTarget(true);
+                if (target == null) return 0;
+                long moved = target.insert(resource, maxAmount, transaction);
+                recordOnCommit(transaction, moved);
+                return moved;
+            } finally {
+                forwarding = false;
+            }
         }
 
         @Override
         public long extract(FluidVariant resource, long maxAmount, TransactionContext transaction) {
-            if (inputSide) return 0;
-            Storage<FluidVariant> target = fluidTarget(false);
-            if (target == null) return 0;
-            long moved = target.extract(resource, maxAmount, transaction);
-            recordOnCommit(transaction, moved);
-            return moved;
+            if (forwarding) return 0;
+            forwarding = true;
+            try {
+                if (inputSide) return 0;
+                Storage<FluidVariant> target = fluidTarget(false);
+                if (target == null) return 0;
+                long moved = target.extract(resource, maxAmount, transaction);
+                recordOnCommit(transaction, moved);
+                return moved;
+            } finally {
+                forwarding = false;
+            }
         }
 
         @Override
         public Iterator<StorageView<FluidVariant>> iterator() {
-            Storage<FluidVariant> target = fluidTarget(inputSide);
-            return views(target, inputSide);
+            if (forwarding) return Collections.emptyIterator();
+            forwarding = true;
+            try {
+                Storage<FluidVariant> target = fluidTarget(inputSide);
+                return views(target, inputSide);
+            } finally {
+                forwarding = false;
+            }
         }
     }
 
@@ -221,27 +266,71 @@ final class FlowMeterBlockEntity extends BlockEntity {
 
         @Override
         public long insert(long maxAmount, TransactionContext transaction) {
-            if (!inputSide) return 0;
-            EnergyStorage target = energyTarget(true);
-            if (target == null) return 0;
-            long moved = target.insert(maxAmount, transaction);
-            recordOnCommit(transaction, moved);
-            return moved;
+            if (forwarding) return 0;
+            forwarding = true;
+            try {
+                if (!inputSide) return 0;
+                EnergyStorage target = energyTarget(true);
+                if (target == null) return 0;
+                long moved = target.insert(maxAmount, transaction);
+                recordOnCommit(transaction, moved);
+                return moved;
+            } finally {
+                forwarding = false;
+            }
         }
 
         @Override
         public long extract(long maxAmount, TransactionContext transaction) {
-            if (inputSide) return 0;
-            EnergyStorage target = energyTarget(false);
-            if (target == null) return 0;
-            long moved = target.extract(maxAmount, transaction);
-            recordOnCommit(transaction, moved);
-            return moved;
+            if (forwarding) return 0;
+            forwarding = true;
+            try {
+                if (inputSide) return 0;
+                EnergyStorage target = energyTarget(false);
+                if (target == null) return 0;
+                long moved = target.extract(maxAmount, transaction);
+                recordOnCommit(transaction, moved);
+                return moved;
+            } finally {
+                forwarding = false;
+            }
         }
 
-        @Override public long getAmount() { EnergyStorage target = energyTarget(inputSide); return target == null ? 0 : target.getAmount(); }
-        @Override public long getCapacity() { EnergyStorage target = energyTarget(inputSide); return target == null ? 0 : target.getCapacity(); }
-        @Override public boolean supportsInsertion() { EnergyStorage target = energyTarget(true); return inputSide && target != null && target.supportsInsertion(); }
-        @Override public boolean supportsExtraction() { EnergyStorage target = energyTarget(false); return !inputSide && target != null && target.supportsExtraction(); }
+        @Override public long getAmount() {
+            if (forwarding) return 0;
+            forwarding = true;
+            try {
+                EnergyStorage target = energyTarget(inputSide); return target == null ? 0 : target.getAmount();
+            } finally {
+                forwarding = false;
+            }
+        }
+        @Override public long getCapacity() {
+            if (forwarding) return 0;
+            forwarding = true;
+            try {
+                EnergyStorage target = energyTarget(inputSide); return target == null ? 0 : target.getCapacity();
+            } finally {
+                forwarding = false;
+            }
+        }
+        @Override public boolean supportsInsertion() {
+            if (forwarding) return false;
+            forwarding = true;
+            try {
+                EnergyStorage target = energyTarget(true); return inputSide && target != null && target.supportsInsertion();
+            } finally {
+                forwarding = false;
+            }
+        }
+        @Override public boolean supportsExtraction() {
+            if (forwarding) return false;
+            forwarding = true;
+            try {
+                EnergyStorage target = energyTarget(false); return !inputSide && target != null && target.supportsExtraction();
+            } finally {
+                forwarding = false;
+            }
+        }
     }
 }

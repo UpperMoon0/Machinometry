@@ -1,6 +1,8 @@
 package com.nstut.machinometry.api;
 
+import java.lang.ref.WeakReference;
 import java.math.BigDecimal;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -13,6 +15,8 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class ProbeBlockEntity extends ProbeData {
     private Reading current = Reading.unavailable();
     private final History history = new History(60);
+    private WeakReference<BlockEntity> lastTarget = new WeakReference<>(null);
+    private Direction lastFace;
     private int threshold = 100;
     int signal;
     float previous = -1;
@@ -31,7 +35,14 @@ public final class ProbeBlockEntity extends ProbeData {
         if (Math.floorMod(server.getGameTime() + worldPosition.hashCode(), block.interval) != 0) return;
         Direction face = state.getValue(ProbeBlock.FACING);
         BlockPos target = worldPosition.relative(face.getOpposite());
-        Reading next = server.hasChunkAt(target)
+        boolean loaded = server.hasChunkAt(target);
+        BlockEntity machine = loaded ? server.getBlockEntity(target) : null;
+        if (lastFace != face || lastTarget.get() != machine) {
+            history.add(Reading.unavailable());
+            lastFace = face;
+            lastTarget = new WeakReference<>(machine);
+        }
+        Reading next = loaded
                 ? block.provider.sample(server, target, face) : Reading.unavailable();
         history.add(next);
         boolean changed = !current.equals(next);
