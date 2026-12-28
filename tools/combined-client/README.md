@@ -60,3 +60,9 @@ a full tank and active alarm, an unavailable reading after removal and a
 valid zero on the replacement. The host waits for each observation before
 changing the world. Marker files carry no readings. Both process logs are
 under `build/network-check`. The ordinary benchmark opens no TCP listener.
+
+The combined server test also links a second chemical dial. It rejects a
+mismatched dial and a chain, checks comparator and alarm outputs, removes and
+restores the machine and verifies that replacing the source breaks the link.
+The network test waits for the remote client to observe matching values and
+alarm states on both dials at every transition, including unavailable and zero.

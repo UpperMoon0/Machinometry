@@ -19,6 +19,9 @@ public class ProbeBlockEntity extends TileEntity implements ITickable {
     private final History history = new History(60);
     private WeakReference<TileEntity> lastTarget = new WeakReference<>(null);
     private EnumFacing lastFace;
+    private String identity = "";
+    private String sourceId = "";
+    private BlockPos sourcePos;
     private int threshold = 100;
     private String legend = "";
     String legend() { return legend; }
@@ -43,16 +46,24 @@ public class ProbeBlockEntity extends TileEntity implements ITickable {
         WorldServer server = (WorldServer) world;
         if (Math.floorMod(server.getTotalWorldTime() + pos.hashCode(), block.interval) != 0) return;
         EnumFacing face = state.getValue(ProbeBlock.FACING);
-        BlockPos target = pos.offset(face.getOpposite());
-        boolean loaded = server.isBlockLoaded(target);
+        BlockPos target = sourcePos != null ? sourcePos : pos.offset(face.getOpposite());
+        boolean loaded = (sourcePos == null || inRange(target)) && server.isBlockLoaded(target);
         TileEntity machine = loaded ? server.getTileEntity(target) : null;
         if (lastFace != face || lastTarget.get() != machine) {
             history.add(Reading.unavailable());
             lastFace = face;
             lastTarget = new WeakReference<>(machine);
         }
-        Reading next = loaded
-                ? sample(block, server, target, face) : Reading.unavailable();
+        Reading next;
+        if (sourcePos != null) {
+            ProbeBlockEntity source = machine instanceof ProbeBlockEntity ? (ProbeBlockEntity) machine : null;
+            next = source != null && source.sourcePos == null && sourceId.equals(source.identity)
+                    && instrument().id().equals(source.instrument().id())
+                    ? source.reading() : Reading.unavailable();
+        } else {
+            next = loaded
+                    ? sample(block, server, target, face) : Reading.unavailable();
+        }
         history.add(next);
         boolean changed = !current.equals(next);
         boolean alarm = next.alarm(block.instrument, threshold);
@@ -82,13 +93,59 @@ public class ProbeBlockEntity extends TileEntity implements ITickable {
         return new TextComponentString(amount + " " + instrument().unitFor(current.capacity().signum() > 0 ? current.capacity() : current.value()));
     }
 
+    /** Bind a receiver to one installed local instrument. Never traverse a chain. */
+    public boolean mirrorFrom(ProbeBlockEntity source) {
+        if (source == null || world == null || world.isRemote || source.world != world
+                || source.sourcePos != null || sourcePos != null) return false;
+        BlockPos p = source.pos;
+        if (!inRange(p) || !world.isBlockLoaded(p) || world.getTileEntity(p) != source
+                || !world.isBlockLoaded(pos) || world.getTileEntity(pos) != this
+                || instrument().id().startsWith("machinometry:")
+                || !instrument().id().equals(source.instrument().id())) return false;
+        if (source.identity.isEmpty()) {
+            source.identity = java.util.UUID.randomUUID().toString();
+            source.markDirty();
+        }
+        identity = "";
+        sourceId = source.identity;
+        sourcePos = p;
+        history.add(Reading.unavailable());
+        markDirty();
+        return true;
+    }
+
+    private boolean inRange(BlockPos p) {
+        return PanelLink.withinRange((long) p.getX() - pos.getX(),
+                (long) p.getY() - pos.getY(), (long) p.getZ() - pos.getZ());
+    }
+
     public void inspect(EntityPlayer player) {
+        if (player.getHeldItemMainhand().getItem() == net.minecraft.init.Items.COMPASS
+                && player.capabilities.allowEdit && !instrument().id().startsWith("machinometry:")) {
+            String key;
+            if (sourcePos != null) {
+                PanelLink.cancel(player);
+                sourcePos = null;
+                sourceId = "";
+                history.add(Reading.unavailable());
+                markDirty();
+                key = "machinometry.local";
+            } else {
+                ProbeBlockEntity first = (ProbeBlockEntity) PanelLink.select(player, this, world.getTotalWorldTime());
+                if (first == null) key = "machinometry.select";
+                else if (first == this) key = "machinometry.cancel";
+                else key = mirrorFrom(first) ? "machinometry.link" : "machinometry.reject";
+            }
+            player.sendStatusMessage(new TextComponentTranslation(key), true);
+            return;
+        }
         if (player.isSneaking()) {
             threshold = (threshold + 10) % 110;
             markDirty();
         }
         player.sendStatusMessage(new TextComponentTranslation("machinometry.inspect", display(),
-                history.size() == 0 ? "—" : history.mean().toPlainString(), threshold), true);
+                history.size() == 0 ? "—" : history.summary(), threshold,
+                sourcePos == null ? "" : " @ " + sourcePos.getX() + ", " + sourcePos.getY() + ", " + sourcePos.getZ()), true);
     }
 
     @Override public NBTTagCompound writeToNBT(NBTTagCompound tag) {
@@ -129,9 +186,22 @@ public class ProbeBlockEntity extends TileEntity implements ITickable {
         return previous + (target - previous) * t * t * (3 - 2 * t);
     }
 
-    void saveConfig(NBTTagCompound tag) { tag.setInteger("Threshold", threshold); }
+    void saveConfig(NBTTagCompound tag) {
+        tag.setInteger("Threshold", threshold);
+        if (!identity.isEmpty()) tag.setString("PanelId", identity);
+        if (sourcePos != null) {
+            tag.setString("SourceId", sourceId);
+            tag.setInteger("SourceX", sourcePos.getX());
+            tag.setInteger("SourceY", sourcePos.getY());
+            tag.setInteger("SourceZ", sourcePos.getZ());
+        }
+    }
     void read(NBTTagCompound tag) {
         if (tag.hasKey("Threshold")) threshold = Math.max(0, Math.min(100, tag.getInteger("Threshold")));
+        identity = tag.getString("PanelId");
+        sourceId = tag.getString("SourceId");
+        sourcePos = sourceId.isEmpty() ? null : new BlockPos(tag.getInteger("SourceX"),
+                tag.getInteger("SourceY"), tag.getInteger("SourceZ"));
         if (world != null && world.isRemote && tag.hasKey("Available")) {
             powered = tag.getBoolean("Powered");
             previous = needle(0);

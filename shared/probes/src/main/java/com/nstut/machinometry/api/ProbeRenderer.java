@@ -35,9 +35,12 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T>
         // model pixel wide and let the box builder compute its matching UV.
         float width = faces.size() == 1 ? 1.0f : 0.36f;
         MeshDefinition mesh = new MeshDefinition();
-        mesh.getRoot().addOrReplaceChild("needle", CubeListBuilder.create().texOffs(7, 5)
-                .addBox(-width / 2, -0.65f, -0.2f, width, 4.65f, 0.24f, faces)
-                .addBox(-0.48f, -0.48f, -0.32f, 0.96f, 0.96f, 0.24f, faces), PartPose.ZERO);
+        // At distance the shaft covers the pivot. A second overlapping quad
+        // would double the vertex count without changing the silhouette.
+        var boxes = CubeListBuilder.create().texOffs(7, 5)
+                .addBox(-width / 2, -0.65f, -0.2f, width, 4.65f, 0.24f, faces);
+        if (faces.size() > 1) boxes.addBox(-0.48f, -0.48f, -0.32f, 0.96f, 0.96f, 0.24f, faces);
+        mesh.getRoot().addOrReplaceChild("needle", boxes, PartPose.ZERO);
         return LayerDefinition.create(mesh, 16, 16).bakeRoot();
     }
 
@@ -87,8 +90,8 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T>
             poses.popPose();
         }
         poses.mulPose(Axis.ZP.rotationDegrees(240 * fraction - 120));
-        // Keep animation at all distances. Beyond twelve blocks only the two
-        // front surfaces of the shaft and pivot contribute visible detail.
+        // Keep animation at all distances. Beyond twelve blocks one front quad
+        // represents the entire moving assembly.
         var model = distanceSq < DialDetail.SOLID * DialDetail.SOLID ? needle : distant;
         model.render(poses, pointer.sprite().wrap(buffers.getBuffer(Sheets.solidBlockSheet())), light, overlay);
         poses.popPose();

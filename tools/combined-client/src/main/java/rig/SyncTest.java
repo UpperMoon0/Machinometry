@@ -55,6 +55,12 @@ final class SyncTest {
         if (!(mc.level.getBlockEntity(pos) instanceof ProbeBlockEntity meter)) return;
         var reading = meter.reading();
         boolean powered = mc.level.getBlockState(pos).getValue(ProbeBlock.POWERED);
+        // The receiver may sample one interval later. Require both client
+        // block entities to converge before acknowledging each transition.
+        var remote = pos.above(2);
+        if (!(mc.level.getBlockEntity(remote) instanceof ProbeBlockEntity panel)
+                || !reading.equals(panel.reading())
+                || powered != mc.level.getBlockState(remote).getValue(ProbeBlock.POWERED)) return;
         if (phase == 0) {
             for (int i = 0; i < EXPECTED.length; i++) {
                 var be = mc.level.getBlockEntity(center.offset(i - 2, 0, 1));
@@ -83,6 +89,13 @@ final class SyncTest {
         var server = mc.getSingleplayerServer();
         server.execute(() -> {
             if (tick == 220) {
+                var level = server.overworld();
+                var source = rig.center.offset(2, 0, 1);
+                var remote = source.above(2);
+                level.setBlockAndUpdate(remote, level.getBlockState(source));
+                var receiver = (ProbeBlockEntity) level.getBlockEntity(remote);
+                if (!receiver.mirrorFrom((ProbeBlockEntity) level.getBlockEntity(source)))
+                    throw new AssertionError("Failed to bind remote panel");
                 try {
                     // Test identities are local to this disposable world. Never bind a public interface.
                     server.setUsesAuthentication(false);

@@ -65,3 +65,16 @@ Use an add-on dial to see a recent mean. Sneak and use an empty hand to
 cycle its alarm threshold. A setting of zero disables the alarm.
 
 [Integration API](docs/integrations.md) · [NsTut Discord](https://discord.gg/4vD9WuT2As)
+
+## Remote panels
+
+Use a compass on a local integration instrument, then on a second instrument of
+the same type within 64 blocks and one minute (1,200 ticks). Use the compass
+on the source again to cancel, or on a receiver to return it to local sampling.
+A receiver copies the last reading on its own sampling interval. It has its
+own alarm, comparator and history. Inspection shows the source coordinates
+and the mean followed by the minimum and maximum of up to 60 valid samples.
+
+Keep both instruments loaded in the same dimension. A missing source gives
+no reading. Replacing the source requires a new link. Receivers cannot be
+chained. The six standalone instruments retain their local behavior.

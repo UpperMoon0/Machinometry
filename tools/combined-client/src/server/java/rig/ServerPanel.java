@@ -51,6 +51,15 @@ public final class ServerPanel {
         drive.getInternalInventory().setItemDirect(0, AEItems.ITEM_CELL_1K.stack());
         var tank = origin.east(4);
         var dial = tank.south();
+        var remote = tank.north();
+        var spare = remote.west();
+        test.setBlock(remote, block(instruments[4]));
+        test.setBlock(spare, block(instruments[4]));
+        ProbeBlockEntity receiver = test.getBlockEntity(remote);
+        ProbeBlockEntity second = test.getBlockEntity(spare);
+        test.assertTrue(!receiver.mirrorFrom(test.getBlockEntity(origin.south())), "Accepted different units");
+        test.assertTrue(receiver.mirrorFrom(test.getBlockEntity(dial)), "Receiver rejected matching probe");
+        test.assertTrue(!second.mirrorFrom(receiver), "Allowed a chain");
         test.runAfterDelay(80, () -> {
             var node = GridHelper.getExposedNode(world, test.absolutePos(origin.east(2)), Direction.SOUTH);
             test.assertTrue(node != null && node.isActive(), "ME grid did not start");
@@ -67,16 +76,20 @@ public final class ServerPanel {
                         instruments[i] + " returned " + probe.reading());
             }
             outputs(test, dial, 7, false);
+            outputs(test, remote, 7, false);
             fill(test, tank);
         });
         test.runAfterDelay(160, () -> {
             outputs(test, dial, 15, true);
+            outputs(test, remote, 15, true);
             test.setBlock(tank, Blocks.AIR);
         });
         test.runAfterDelay(190, () -> {
             ProbeBlockEntity probe = test.getBlockEntity(dial);
             test.assertTrue(!probe.reading().available(), "Removed tank retained a reading");
             outputs(test, dial, 0, false);
+            outputs(test, remote, 0, false);
+            test.assertTrue(!receiver.reading().available(), "Remote retained missing tank");
             test.setBlock(tank, block(machines[4]));
         });
         test.runAfterDelay(220, () -> {
@@ -84,6 +97,12 @@ public final class ServerPanel {
             test.assertTrue(probe.reading().available() && probe.reading().value().signum() == 0,
                     "Empty replacement tank should report zero");
             outputs(test, dial, 0, false);
+            test.assertTrue(receiver.reading().available(), "Remote missed restored tank");
+            test.setBlock(dial, Blocks.AIR);
+            test.setBlock(dial, block(instruments[4]).defaultBlockState().setValue(ProbeBlock.FACING, Direction.SOUTH));
+        });
+        test.runAfterDelay(250, () -> {
+            test.assertTrue(!receiver.reading().available(), "Replaced source silently reclaimed its receivers");
             test.succeed();
         });
     }

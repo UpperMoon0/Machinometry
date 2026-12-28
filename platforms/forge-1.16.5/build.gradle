@@ -6,7 +6,7 @@ sourceSets {
     main.java.srcDir '../../shared/core/src/main/java'
     main.java.exclude { file ->
         file.file.toPath().startsWith(project.file('../../shared/core/src/main/java').toPath()) &&
-            !(file.name in ['DialDetail.java', 'History.java', 'InstrumentKind.java', 'RateTracker.java']) && !file.directory
+            !(file.name in ['DialDetail.java', 'History.java', 'PanelLink.java', 'InstrumentKind.java', 'RateTracker.java']) && !file.directory
     }
     main.resources.srcDirs += ['../../shared/resources']
     test.java.srcDirs += ['../../shared/core/src/test/java']

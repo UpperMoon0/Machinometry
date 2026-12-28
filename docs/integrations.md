@@ -46,3 +46,16 @@ The 26.1.2 and 26.2 modules use Java 25 and their own Gradle 9 wrappers.
 The two 26.x releases share the probe implementation and loader adapters.
 Run each module separately. Runtime tests use the smoke property on legacy
 Forge and gameTests on 26.x. Omit these properties for distribution.
+
+## Linking panels
+
+Call `receiver.mirrorFrom(source)` on the server thread after both integration
+probes have been placed. It returns false for an unloaded or detached probe,
+a different instrument ID, an existing receiver, a cross-dimension link, a
+self-link, or a distance above 64 blocks. The association survives save/load.
+The source keeps a private installation ID. Replacing a source or turning it
+into a receiver invalidates its old links. Rebind through the compass.
+
+A receiver reads the last immutable sample on its normal staggered schedule.
+It never invokes the target adapter or loads a source chunk. Treat the value
+as a copy for display or automation. Do not sum a receiver with its source.

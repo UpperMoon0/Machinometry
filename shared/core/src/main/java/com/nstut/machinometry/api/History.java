@@ -26,6 +26,21 @@ public final class History {
 
     public int size() { return count; }
 
+    /** Compute extrema on inspection only. */
+    public String summary() {
+        if (count == 0) return "—";
+        BigDecimal low = samples[0], high = samples[0];
+        for (int i = 1; i < count; i++) {
+            low = low.min(samples[i]);
+            high = high.max(samples[i]);
+        }
+        return compact(mean()) + " [" + compact(low) + "…" + compact(high) + "]";
+    }
+
+    private static String compact(BigDecimal value) {
+        return value.round(new MathContext(5)).stripTrailingZeros().toPlainString();
+    }
+
     public BigDecimal mean() {
         if (count == 0) throw new IllegalStateException("Empty history");
         BigDecimal sum = BigDecimal.ZERO;
