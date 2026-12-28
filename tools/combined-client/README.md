@@ -39,7 +39,7 @@ Use the same eleven JARs. The server source set replaces the client inspection m
 
 ```sh
 gradle --max-workers=2 -PserverInspection -PrigLibraries=/absolute/path/to/jars runGameTestServer -x downloadAssets > server.log 2>&1
-grep -F 'All 1 required tests passed' server.log
+grep -E 'All [1-9][0-9]* required tests passed' server.log
 ```
 
 The server starts the six-machine panel, inserts 4,000 iron ingots and fills half the chemical tank. It checks the six readings and the comparator output, fills the remaining space, checks the alarm and then removes and replaces the tank. Removal must clear both outputs and invalidate the reading. A fresh empty tank must restore an available reading of zero.
@@ -133,6 +133,15 @@ the server rule after closing, opens the gauge again and verifies that Cancel
 discards a new edit. It also checks that NeoForge text shadows remain disabled on all four fields.
 In `focus.png` check that the empty Full scale input has a clear caret with no placeholder. Inspect `sides.png`, `controls.png`, `controls-light.png` and the expanded Mode menu in
 `modes.png` under `run-controls/screenshots`.
+
+The same run copies the settings onto an east-facing gauge. Inspect
+`relative.png` and `absolute.png`. The first paste should enable east and up.
+The second should enable north and up without recopying the source. Finally,
+`binary.png` should show a state selector for the Overstress Trip Relay.
+
+The server catalogue tests check all six orientations of every installed
+instrument and reject stale Configurator menus. The receiver test uses six
+redstone lamps and waits for their scheduled updates between masks.
 
 ### Inline meter inspection
 

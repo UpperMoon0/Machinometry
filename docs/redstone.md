@@ -36,6 +36,16 @@ Mount a Chemical Tank Gauge on a public tank. Put a lamp immediately north of th
 
 On a 64,000 mB tank the lamp comes on at 51,200 mB. It stays on down to 48,000 mB and turns off below that. The gap prevents flickering near the trip point. Select a face away from machinery to avoid switching its redstone input. The directions stay fixed even when a gauge faces up or down.
 
+## Copy orientation
+
+![Relative and Absolute choices on the Gauge Configurator](configurator.png)
+
+On the OpenUI screen select a mode or scroll over the two choices. **Apply** saves the choice on this tool. **Cancel** leaves it unchanged. Without OpenUI, choose the repeater for Relative or the compass for Absolute. On Forge 1.12.2 and 1.16.5, right-clicking air switches modes immediately.
+
+For an on/off instrument choose the state that should trigger the alarm. For example, the Overstress Trip Relay offers **Overstressed** and **Normal**. An existing custom numeric condition appears as **Saved rule**. Selecting a state and applying it replaces that custom condition. The pulse duration is editable only in Pulse mode.
+
+![State-based trigger on the Overstress Trip Relay](binary.png)
+
 ## Output sides
 
 All six faces are selected by default. Under **Output sides**, check the world directions that should send power. Each column pairs opposite faces. Use **Clear all** to start with no outputs or **Select all** to restore all six. **Apply** saves the sides and the alarm rule together. **Cancel** discards both. Hover over a field or a menu option for help.

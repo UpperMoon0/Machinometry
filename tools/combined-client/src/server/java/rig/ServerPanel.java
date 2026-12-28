@@ -84,7 +84,8 @@ public final class ServerPanel {
         var hand = InteractionHand.OFF_HAND;
         var stack = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("machinometry:gauge_configurator")));
         actor.setItemInHand(hand, stack);
-        var sky = test.absolutePos(new BlockPos(3, 3, 3));
+        // The GameTest barrier roof would turn an air click into a block hit.
+        var sky = test.absolutePos(new BlockPos(3, 20, 3));
         actor.setPos(sky.getX() + .5, sky.getY(), sky.getZ() + .5);
         actor.setXRot(-90);
         actor.gameMode.useItem(actor, test.getLevel(), stack, hand);
@@ -103,6 +104,34 @@ public final class ServerPanel {
         menu.clicked(11, 0, net.minecraft.world.inventory.ClickType.PICKUP, actor);
         test.assertTrue(ItemStack.isSameItemSameComponents(stack, replacement), "Changed a replacement tool");
         test.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 600)
+    public static void receiverMasks(GameTestHelper test) {
+        var level = test.getLevel();
+        var pos = test.absolutePos(new BlockPos(3, 3, 3));
+        var faces = new Direction[]{Direction.NORTH, Direction.EAST, Direction.SOUTH,
+                Direction.WEST, Direction.UP, Direction.DOWN};
+        level.setBlockAndUpdate(pos, block("machinometry:item_flow_meter").defaultBlockState());
+        var meter = (com.nstut.machinometry.core.RedstoneControl.Target) level.getBlockEntity(pos);
+        for (var face : faces) level.setBlockAndUpdate(pos.relative(face), Blocks.REDSTONE_LAMP.defaultBlockState());
+        for (int i = 0; i < 64; i++) {
+            int mask = i;
+            int start = 10 + 8 * mask;
+            test.runAfterDelay(start, () -> meter.control().configure(">=0 "
+                    + com.nstut.machinometry.core.RedstoneControl.sideName(mask)));
+            // Leave time for the meter tick and the vanilla lamp's four-tick off delay.
+            test.runAfterDelay(start + 7, () -> {
+                for (int side = 0; side < faces.length; side++) {
+                    var lamp = level.getBlockState(pos.relative(faces[side]));
+                    test.assertTrue(lamp.getValue(BlockStateProperties.LIT) == ((mask & (1 << side)) != 0),
+                            "Lamp mismatch for mask " + mask + " on " + faces[side]);
+                }
+                test.assertTrue(level.getBlockState(pos).getAnalogOutputSignal(level, pos) == 0,
+                        "Output mask affected comparator " + mask);
+                if (mask == 63) test.succeed();
+            });
+        }
     }
 
     @GameTest(template = "empty", timeoutTicks = 200)

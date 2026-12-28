@@ -189,7 +189,29 @@ public final class RedstoneInspection {
                 player.setXRot(-90);
                 if (tick == 255) player.gameMode.useItem(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND);
             }).join();
-            if (tick == 290) mc.stop();
+        }
+        if (tick == 295) server.submit(() -> {
+            var player = server.getPlayerList().getPlayers().getFirst();
+            var level = player.serverLevel();
+            level.setBlockAndUpdate(target, BuiltInRegistries.BLOCK.get(
+                    ResourceLocation.parse("machinometry_create:overstress_indicator")).defaultBlockState());
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            player.gameMode.useItemOn(player, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(target.getCenter(), Direction.NORTH, target, false));
+        }).join();
+        if (tick == 315 || tick == 322) {
+            if (!(mc.screen instanceof UiScreen ui)) throw new AssertionError("Expected binary alarm screen");
+            var all = new ArrayList<UIComponent>();
+            collect(ui.uiRuntime().root(), all);
+            if (all.stream().filter(TextField.class::isInstance).count() != 1)
+                throw new AssertionError("Binary state editor exposed numeric threshold controls");
+            if (tick == 315) Screenshot.grab(mc.gameDirectory, "binary.png", mc.getMainRenderTarget(),
+                    message -> System.out.println("RIG " + message));
+            else click(ui, all, "Cancel");
+        }
+        if (tick == 330) {
+            if (mc.screen != null) throw new AssertionError("Binary menu did not close");
+            mc.stop();
         }
     }
 

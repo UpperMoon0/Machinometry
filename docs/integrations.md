@@ -6,6 +6,30 @@ unit and positive nominal scale. Its Provider samples a loaded adjacent target
 on the logical server. The side points from the target to the display. Do
 not request chunks, insert nodes or mutate machines during a sample.
 
+Declare the mounting and scope when creating the instrument. For example, a clamp
+can read emissions for an entire transmitter network. An output direction
+describes what is counted independently of the redstone face mask.
+
+```java
+new MeasurementProfile("clamp", "network", "rate", "output", 0, false)
+        .register(instrument);
+Housing.register(instrument, HousingModels.boxes(instrument.id()));
+```
+
+The last two profile arguments specify the observation window in ticks
+(zero when no fixed window is declared) and whether the value is estimated.
+The block's sampling interval is independent of the observation window.
+Use `Reading.warmingUp()` for an incomplete observation period. A lost
+target or denied read must still return `Reading.unavailable()`. Both clear
+the series and use the configured missing-reading rule. The [snapshot fields](computers.md#reading-a-snapshot)
+expose the difference without reading the target again.
+
+Register the housing before constructing the block. After editing north-facing
+models, run `python3 tools/generate_housings.py . ../Machinometry-Create` from
+the foundation checkout with the relevant repository paths. Add `--check` to
+verify the tables without writing them. Collision boxes exclude clamp details
+that extend into the neighboring machine.
+
 A Reading preserves the signed value. Reading.of(value, capacity) uses the
 reported capacity as the scale. When no capacity is known, Reading.of(value)
 uses the nominal scale. Missing or ambiguous data returns Reading.unavailable().
@@ -47,3 +71,11 @@ Forge and gameTests on 26.x. Omit these properties for distribution.
 ## Display sources
 
 Machinometry: Create registers the instruments with Create 6. A Display Link reads the gauge’s latest sample without ticking the machine or moving resources. Keep the gauge attached to the machine. Old pairing data is ignored when loading a world.
+
+## Checking packaged catalogues
+
+Run `python3 tools/check_catalogue.py platforms/*/build/libs/*[0-9].jar ../Machinometry-*/platforms/*/build/libs/*[0-9].jar`
+with a current JDK on PATH. This checks the packaged class and translation
+entries for each loader. It includes enum entries for older chemical architectures
+that may be inactive on a particular version. The combined server tests check
+the actual registered IDs, all six poses and all 64 redstone output masks.

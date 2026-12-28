@@ -18,7 +18,7 @@ EXPECTED = {
 def check(log):
     seen = {}
     for key, value, capacity in re.findall(
-        r"RIG (\S+) Reading\[value=([^,]+), capacity=([^,]+), available=true\]", log
+        r"RIG (\S+) Reading\[value=([^,]+), capacity=([^,]+), available=true(?:, warming=false)?\]", log
     ):
         seen[key] = Decimal(value), Decimal(capacity)
     if seen != EXPECTED or "RIG inserted 4000" not in log:
