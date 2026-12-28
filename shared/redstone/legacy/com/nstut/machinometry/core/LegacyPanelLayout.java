@@ -44,7 +44,7 @@ final class LegacyPanelLayout {
                                 .height(18).width(24),
                         Ui.confirmButton(done, close).height(18).width(62)).gap(4).height(18),
                 pair(0, 4), pair(1, 5), pair(2, 3),
-                adjust(10), adjust(19), adjust(16), adjust(25),
+                adjust(ui, 10), adjust(ui, 19), adjust(ui, 16), adjust(ui, 25),
                 pair(13, 7),
                 Ui.row(Ui.text(() -> label.apply(6)).flex(),
                         Ui.destructiveButton(() -> label.apply(8), () -> press.accept(8)).height(18).width(106)).gap(3).height(18)
@@ -104,11 +104,39 @@ final class LegacyPanelLayout {
         return Ui.row(button(first), button(second)).gap(4).height(18);
     }
 
-    private UIComponent adjust(int index) {
+    private UIComponent indicator(UiRuntime ui, int index) {
+        if (index == 25) return item(index); // Clock for pulse duration.
+        return IconWidget.custom(16, g -> {
+            int ink = ui.theme().colors().primary();
+            switch (index) {
+                case 10: // Reading crossing a dashed threshold.
+                    for (int x = 1; x < 15; x += 4) g.fill(x, 7, x + 2, 9, ink);
+                    g.fill(1, 12, 8, 14, ink);
+                    g.fill(7, 2, 9, 14, ink);
+                    g.fill(9, 2, 15, 4, ink);
+                    break;
+                case 19: // Two distinct switching limits.
+                    g.fill(1, 2, 15, 4, ink);
+                    g.fill(1, 12, 15, 14, ink);
+                    g.fill(7, 5, 9, 11, ink);
+                    g.fill(5, 5, 11, 6, ink);
+                    g.fill(5, 10, 11, 11, ink);
+                    break;
+                case 16: // Graduated ruler for full scale.
+                    g.fill(1, 4, 15, 6, ink);
+                    g.fill(1, 11, 15, 13, ink);
+                    for (int x = 1; x <= 13; x += 3)
+                        g.fill(x, 6, x + 2, x == 1 || x == 13 ? 11 : x == 7 ? 10 : 8, ink);
+                    break;
+            }
+        }).width(16);
+    }
+
+    private UIComponent adjust(UiRuntime ui, int index) {
         UIComponent value = index == 16 ? button(index)
                 : Ui.text(() -> label.apply(index)).flex();
         return Ui.row(Ui.button("-", () -> press.accept(index - 1)).height(18).width(28),
-                item(index), value, Ui.button("+", () -> press.accept(index + 1)).height(18).width(28)).gap(6).height(18);
+                indicator(ui, index), value, Ui.button("+", () -> press.accept(index + 1)).height(18).width(28)).gap(6).height(18);
     }
 
     static void draw(LegacyGuiGraphics graphics, UiRuntime ui, int x, int y, int mx, int my, float partial) {

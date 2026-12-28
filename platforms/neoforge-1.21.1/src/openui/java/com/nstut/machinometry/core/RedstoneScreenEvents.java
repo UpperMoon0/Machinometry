@@ -14,7 +14,8 @@ public final class RedstoneScreenEvents {
         if (!(event.getNewScreen() instanceof ContainerScreen chest) || !ModList.get().isLoaded("openui_mc")) return;
         // Replace the pending screen before it is installed. Closing an
         // already visible chest would also close the server's menu.
-        var replacement = OpenUiBridge.replacement(chest);
+        // NeoForge passes an explicit shadow flag, bypassing OpenUI's vanilla drawString override.
+        var replacement = OpenUiBridge.replacement(chest, field -> field.setTextShadow(false));
         if (replacement != null) event.setNewScreen(replacement);
     }
 }

@@ -50,11 +50,20 @@ public final class RedstoneInspection {
             player.gameMode.useItemOn(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND,
                     new BlockHitResult(target.getCenter(), Direction.SOUTH, target, false));
         });
-        if (tick == 120 || tick == 133 || tick == 150 || tick == 199 || tick == 205) {
+        if (tick == 120 || tick == 133 || tick == 143 || tick == 149 || tick == 150 || tick == 199 || tick == 205) {
             if (!(mc.screen instanceof UiScreen ui)) throw new AssertionError("Expected OpenUI, got " + mc.screen);
             var all = new ArrayList<UIComponent>();
             collect(ui.uiRuntime().root(), all);
             var fields = all.stream().filter(TextField.class::isInstance).map(TextField.class::cast).toList();
+            if (fields.size() != 4 || fields.stream().anyMatch(field -> field.getEditBox().getTextShadow()))
+                throw new AssertionError("Expected four shadow-free numeric fields");
+            if (tick == 143 || tick == 149) {
+                var modes = all.stream().filter(Select.class::isInstance).map(Select.class::cast)
+                        .filter(select -> "level".equals(select.getValue())).findFirst().orElseThrow();
+                if (tick == 143) modes.openDropdown();
+                else modes.closeDropdown();
+                return;
+            }
             if (tick == 120) {
                 fields.get(0).setValue("80");
                 fields.get(1).setValue("5");
@@ -82,6 +91,8 @@ public final class RedstoneInspection {
             ui.mouseClicked(x, y, 0);
             ui.mouseReleased(x, y, 0);
         }
+        if (tick == 147) Screenshot.grab(mc.gameDirectory, "modes.png", mc.getMainRenderTarget(),
+                message -> System.out.println("RIG " + message));
         if (tick == 127 || tick == 141) Screenshot.grab(mc.gameDirectory, tick == 141 ? "controls-light.png" : "controls.png", mc.getMainRenderTarget(),
                 message -> System.out.println("RIG " + message));
         if (tick == 170 || tick == 225) {

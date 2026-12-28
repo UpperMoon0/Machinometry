@@ -123,4 +123,6 @@ and selects Apply. Start with the default dark theme in a fresh test directory.
 The test checks that the next panel opens in light mode and switches back to
 dark before cancelling. It checks
 the server rule after closing, opens the gauge again and verifies that Cancel
-discards a new edit. Inspect `controls.png` and `controls-light.png` in `run-controls/screenshots`.
+discards a new edit. It also checks that NeoForge text shadows remain disabled on all four fields.
+Inspect `controls.png`, `controls-light.png` and the expanded Mode menu in
+`modes.png` under `run-controls/screenshots`.

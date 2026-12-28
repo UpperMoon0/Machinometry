@@ -8,7 +8,7 @@ Use the **sun or moon** in the header to switch between light and dark mode. Mac
 | --- | --- |
 | ![Chemical Tank Gauge in dark mode](controls.png) | ![Chemical Tank Gauge in light mode](controls-light.png) |
 
-On modern OpenUI screens, the item beside the title identifies the instrument. The signal diagrams in **Mode** show how the alarm behaves. Level follows the condition, Pulse sends a short signal, and Latch holds power until reset.
+On modern OpenUI screens, the item beside the title identifies the instrument. In **Mode**, a rising step means Level follows the condition. A short spike means Pulse sends a timed signal. A closed padlock means Latch holds power until reset. These symbols describe the rule, even when the alarm is off.
 
 On Create, Mekanism, AE2, Refined Storage and standalone instruments, the same settings control the comparator and alarm. On 1.20.1 and newer, enter the exact numbers and select **Apply**. **Cancel** discards the draft. **Reset latch** immediately clears a latch or cancels a pulse and closes the panel. Leave Full scale blank for automatic scaling. Pulse ticks only affects pulse mode.
 

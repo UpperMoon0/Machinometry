@@ -2,6 +2,9 @@ package com.nstut.machinometry.core;
 
 import com.nstut.openui.api.UIComponent;
 import com.nstut.openui.controls.IconWidget;
+import com.nstut.openui.controls.TextField;
+import net.minecraft.client.gui.components.EditBox;
+import java.util.function.Consumer;
 import com.nstut.openui.layout.Alignment;
 import com.nstut.openui.theme.Theme;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -23,6 +26,7 @@ public final class RedstoneScreen extends UiScreen {
     private static final Path LIGHT = Path.of("config", "machinometry-light.flag");
     private static boolean light = Files.exists(LIGHT);
     private final ItemStack gauge;
+    private final Consumer<EditBox> configureField;
     private final ChestMenu menu;
     private final Component instrument;
     private final String unit;
@@ -31,7 +35,12 @@ public final class RedstoneScreen extends UiScreen {
     private final Signal<String> error = Signals.of("");
 
     public RedstoneScreen(ChestMenu menu, Component title) {
+        this(menu, title, field -> {});
+    }
+
+    RedstoneScreen(ChestMenu menu, Component title, Consumer<EditBox> configureField) {
         super(title);
+        this.configureField = configureField;
         this.menu = menu;
         Object[] args = ((TranslatableContents) title.getContents()).getArgs();
         RedstoneControl control = RedstoneControl.probe();
@@ -101,23 +110,51 @@ public final class RedstoneScreen extends UiScreen {
         return button.width(24).height(22);
     }
 
-    private IconWidget waveform(String name) {
+    private TextField number(Signal<String> value, int length) {
+        TextField field = Ui.textField(value).maxLength(length);
+        configureField.accept(field.getEditBox());
+        return field;
+    }
+
+    private IconWidget modeIcon(String name) {
         return IconWidget.custom(12, g -> {
+            // The selected dropdown row is deep blue even in the light theme.
+            if (light) {
+                g.fill(-1, 1, 13, 11, 0xFFF0F1F5);
+                g.fill(0, 0, 12, 12, 0xFFF0F1F5);
+            }
             int color = light ? 0xFF2054AD : 0xFF62E6C4;
-            int end = switch (name) { case "pulse" -> 6; case "latch" -> 12; default -> 9; };
-            g.fill(0, 9, 4, 11, color);
-            g.fill(2, 2, 4, 9, color);
-            g.fill(4, 2, end, 4, color);
-            if (end < 12) {
-                g.fill(end - 1, 2, end + 1, 11, color);
-                g.fill(end + 1, 9, 12, 11, color);
+            switch (name) {
+                case "level" -> {
+                    // Sustained output, with no fixed falling edge.
+                    g.fill(0, 9, 4, 11, color);
+                    g.fill(2, 2, 4, 9, color);
+                    g.fill(4, 2, 12, 4, color);
+                }
+                case "pulse" -> {
+                    g.fill(0, 9, 4, 11, color);
+                    g.fill(2, 2, 4, 9, color);
+                    g.fill(4, 2, 8, 4, color);
+                    g.fill(7, 2, 9, 11, color);
+                    g.fill(9, 9, 12, 11, color);
+                }
+                case "latch" -> {
+                    // A closed lock denotes a signal held until reset.
+                    g.fill(4, 0, 8, 2, color);
+                    g.fill(3, 1, 5, 5, color);
+                    g.fill(7, 1, 9, 5, color);
+                    g.fill(1, 5, 11, 7, color);
+                    g.fill(1, 7, 5, 10, color);
+                    g.fill(7, 7, 11, 10, color);
+                    g.fill(1, 10, 11, 12, color);
+                }
             }
         });
     }
 
     @Override public boolean isPauseScreen() { return false; }
     @Override protected int uiWidth() { return Math.min(396, width - 12); }
-    @Override protected int uiHeight() { return Math.min(252, height - 8); }
+    @Override protected int uiHeight() { return Math.min(242, height - 8); }
     @Override protected int uiLeft() { return (width - uiWidth()) / 2; }
     @Override protected int uiTop() { return (height - uiHeight()) / 2; }
 
@@ -132,7 +169,7 @@ public final class RedstoneScreen extends UiScreen {
     private UIComponent options(Signal<String> value, String... names) {
         var select = Ui.select(value);
         for (String name : names) {
-            if (value == mode) select.option(msg(name), name, waveform(name));
+            if (value == mode) select.option(msg(name), name, modeIcon(name));
             else select.option(msg(name), name);
         }
         return select;
@@ -145,24 +182,23 @@ public final class RedstoneScreen extends UiScreen {
     }
 
     @Override protected UIComponent buildUI() {
-        int gap = uiHeight() < 246 ? 3 : 5;
+        int gap = uiHeight() < 240 ? 3 : 5;
         var comparison = Ui.select(op);
         for (int i = 0; i < PanelEdit.OPS.length; i++) comparison.option(msg("op" + i), PanelEdit.OPS[i]);
         var measure = Ui.select(units).option(msg("percent"), "%").option(msg("native", unit), "native");
         var header = Ui.row(Ui.icon(gauge), Ui.heading(instrument).nowrap().ellipsis().flex(),
                 Ui.text(msg("alarm")), Ui.toggle(enabled), themeButton()).gap(7).align(Alignment.CENTER);
-        var condition = Ui.row(field("condition", comparison), field("threshold", Ui.textField(threshold).maxLength(32)),
+        var condition = Ui.row(field("condition", comparison), field("threshold", number(threshold, 32)),
                 field("units", measure)).gap(8);
         var output = Ui.row(field("side", options(side, PanelEdit.SIDES)), field("mode", options(mode, PanelEdit.MODES)),
                 field("missing", options(missing, PanelEdit.MISSING))).gap(8);
-        var tuning = Ui.row(field("hysteresis", Ui.textField(band).maxLength(32)),
-                field("scale", Ui.textField(scale).maxLength(32).placeholder(msg("auto").getString())),
-                field("duration", Ui.textField(duration).maxLength(4))).gap(8);
+        var tuning = Ui.row(field("hysteresis", number(band, 32)),
+                field("scale", number(scale, 32).placeholder(msg("auto").getString())),
+                field("duration", number(duration, 4))).gap(8);
         var footer = Ui.row(Ui.button(msg("reset"), this::reset), Ui.spacer().flex(),
                 Ui.button(msg("cancel"), this::onClose), Ui.confirmButton(msg("apply"), this::apply).width(74)).gap(5);
         return Ui.card(Ui.column(header, Ui.divider(), condition, output, tuning,
-                Ui.card(Ui.column(Ui.row(Ui.icon(new ItemStack(Items.REDSTONE_TORCH)),
-                        Ui.heading(msg("output"))).gap(3).align(Alignment.CENTER),
+                Ui.card(Ui.column(Ui.heading(msg("output")),
                         Ui.text(this::summary).nowrap().ellipsis(),
                         Ui.text(() -> msg("explain_" + mode.get(), duration.get())).nowrap().ellipsis())
                         .gap(3)).padding(6).outlined(true),
