@@ -16,15 +16,21 @@ final class InlineRenderer<T extends InlineMeter> implements BlockEntityRenderer
 
     @Override public void render(T entity, float partial, PoseStack poses,
             MultiBufferSource buffers, int light, int overlay) {
+        var client = net.minecraft.client.Minecraft.getInstance();
+        var camera = client.gameRenderer.getMainCamera().getPosition();
+        boolean scene = entity.getLevel() != client.level;
+        double dx = camera.x - entity.getBlockPos().getX() - .5;
+        double dz = camera.z - entity.getBlockPos().getZ() - .5;
         Direction output = entity.getBlockState().getValue(ProbeBlock.FACING);
         String label = entity.displayRate();
         int tint = entity.displayColor();
         Direction side = output.getAxis().isVertical() ? Direction.EAST : output.getClockWise();
         for (int i = 0; i < 2; i++, side = side.getOpposite()) {
+            if (!scene && !DialDetail.sideVisible(dx, dz, side.getStepX(), side.getStepZ())) continue;
             poses.pushPose();
             poses.translate(0.5, 0.5, 0.5);
             poses.mulPose(Axis.YP.rotationDegrees(-side.toYRot()));
-            poses.translate(0, 0, 0.446);
+            poses.translate(0, 0, DialDetail.SIDE_DEPTH);
             String arrow = output == Direction.UP ? "↑" : output == Direction.DOWN ? "↓" : i == 0 ? "→" : "←";
             for (int row = 0; row < 2; row++) {
                 String text = row == 0 ? label : arrow;

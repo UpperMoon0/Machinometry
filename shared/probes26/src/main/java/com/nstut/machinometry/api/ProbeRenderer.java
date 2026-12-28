@@ -87,16 +87,7 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T,
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
         if (state.fraction < 0 && state.plate == null) return;
         poses.pushPose();
-        poses.translate(0.5, 0.5, 0.5);
-        switch (state.facing) {
-            case SOUTH -> poses.mulPose(Axis.YP.rotationDegrees(180));
-            case EAST -> poses.mulPose(Axis.YP.rotationDegrees(-90));
-            case WEST -> poses.mulPose(Axis.YP.rotationDegrees(90));
-            case UP -> poses.mulPose(Axis.XP.rotationDegrees(90));
-            case DOWN -> poses.mulPose(Axis.XP.rotationDegrees(-90));
-            default -> {}
-        }
-        poses.translate(0, 0, -0.385);
+        DialPose.apply(poses, state.facing, state.far, state.fraction);
         if (state.fraction < 0) {
             int vertical = state.facing.getStepY();
             if (vertical != 0) poses.mulPose(Axis.ZP.rotationDegrees(
@@ -129,7 +120,7 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T,
                     0xFFFFEACA, 0, 0);
             poses.popPose();
         }
-        poses.mulPose(Axis.ZP.rotationDegrees(240 * state.fraction - 120));
+        if (!state.far) poses.mulPose(Axis.ZP.rotationDegrees(240 * state.fraction - 120));
         collector.submitModelPart(state.far ? distant : needle, poses, pointer, state.lightCoords, 0, null);
         poses.popPose();
     }

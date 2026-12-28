@@ -53,6 +53,7 @@ public final class ComputerReadings {
             if (!loaded && !reading.available()) out.put("status", "unloaded");
         }
         out.put("samples", history.size());
+        out.put("historyCapacity", history.capacity());
         out.put("threshold", threshold);
         if (reading.available()) {
             decimal(out, "value", reading.value());
@@ -77,7 +78,13 @@ public final class ComputerReadings {
 
     public static Map<String, Object> storage(InstrumentKind kind, String unit, boolean available,
             long amount, long capacity, int signal, long sampleTick) {
+        return storage(kind, unit, available, amount, capacity, signal, sampleTick, true);
+    }
+
+    public static Map<String, Object> storage(InstrumentKind kind, String unit, boolean available,
+            long amount, long capacity, int signal, long sampleTick, boolean loaded) {
         Map<String, Object> out = header("machinometry:" + kind.id(), "gauge", unit, available);
+        if (!available && !loaded && sampleTick != Long.MIN_VALUE) out.put("status", "unloaded");
         out.put("sampleIntervalTicks", 5);
         if (sampleTick != Long.MIN_VALUE) out.put("sampleTick", sampleTick);
         if (available) {

@@ -56,6 +56,34 @@ class ProbeTest {
         assertEquals("—", h.summary());
     }
 
+    @Test void distantTransformsPreserveTheSweepAndStayWithinASubpixel() {
+        assertEquals(0, DialDetail.step(0));
+        assertEquals(DialDetail.STEPS / 2, DialDetail.step(.5f));
+        assertEquals(DialDetail.STEPS, DialDetail.step(1));
+        double focalLength = 1080 / Math.tan(Math.toRadians(35));
+        double projectedRadius = Math.hypot(4, .5) / 16 * focalLength / (DialDetail.SOLID - .5);
+        int last = 0;
+        for (int i = 0; i <= 16384; i++) {
+            float fraction = i / 16384f;
+            int step = DialDetail.step(fraction);
+            assertTrue(step >= last && step <= DialDetail.STEPS);
+            double angleError = Math.toRadians(240 * Math.abs(fraction - (double) step / DialDetail.STEPS));
+            assertTrue(projectedRadius * angleError < .09);
+            last = step;
+        }
+    }
+
+    @Test void inlineTextIsOnlyVisibleFromOutsideItsOwnPanel() {
+        for (int[] axis : new int[][]{{1,0},{-1,0},{0,1},{0,-1}}) {
+            int x = axis[0], z = axis[1];
+            assertTrue(DialDetail.sideVisible(x, z, x, z));
+            assertFalse(DialDetail.sideVisible(x, z, -x, -z));
+            assertFalse(DialDetail.sideVisible(z, x, x, z));
+            assertFalse(DialDetail.sideVisible(.446 * x, .446 * z, x, z));
+            assertTrue(DialDetail.sideVisible(.447 * x, .447 * z, x, z));
+        }
+    }
+
     @Test void cameraCullingCoversAllMountsAndPreservesFarNeedles() {
         for (int[] face : new int[][]{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}}) {
             int x = face[0], y = face[1], z = face[2];

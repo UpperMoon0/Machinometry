@@ -13,17 +13,23 @@ public final class MeasurementProfile {
     static {
         for (InstrumentKind kind : InstrumentKind.values()) {
             TYPES.put("machinometry:" + kind.id(), kind.isFlowMeter()
-                ? new MeasurementProfile("inline", "boundary", "rate", "forward", 0, false)
+                ? new MeasurementProfile("inline", "boundary", "rate", "forward", 0, false, "digital", true)
                 : DEFAULT);
         }
     }
 
     private final String mount, scope, type, direction;
     private final int window;
-    private final boolean estimated;
+    private final boolean estimated, selectableWindow;
+    private final String displayStyle;
 
     public MeasurementProfile(String mount, String scope, String type, String direction, int window, boolean estimated) {
-        if (window < 0 || mount.isEmpty() || scope.isEmpty() || type.isEmpty() || direction.isEmpty())
+        this(mount, scope, type, direction, window, estimated, "needle", false);
+    }
+
+    public MeasurementProfile(String mount, String scope, String type, String direction, int window,
+                              boolean estimated, String displayStyle, boolean selectableWindow) {
+        if (displayStyle.isEmpty() || window < 0 || mount.isEmpty() || scope.isEmpty() || type.isEmpty() || direction.isEmpty())
             throw new IllegalArgumentException("Incomplete measurement profile");
         this.mount = mount;
         this.scope = scope;
@@ -31,6 +37,8 @@ public final class MeasurementProfile {
         this.direction = direction;
         this.window = window;
         this.estimated = estimated;
+        this.displayStyle = displayStyle;
+        this.selectableWindow = selectableWindow;
     }
 
     public void register(Instrument instrument) {
@@ -45,7 +53,12 @@ public final class MeasurementProfile {
     public int windowTicks() { return window; }
     public boolean estimated() { return estimated; }
 
+    public String displayStyle() { return displayStyle; }
+    public boolean selectableWindow() { return selectableWindow; }
+
     void describe(Map<String, Object> out) {
+        out.put("displayStyle", displayStyle);
+        out.put("selectableWindow", selectableWindow);
         out.put("mount", mount);
         out.put("scope", scope);
         out.put("measurement", type);

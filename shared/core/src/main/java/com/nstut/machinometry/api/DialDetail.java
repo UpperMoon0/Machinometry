@@ -4,6 +4,20 @@ import java.math.MathContext;
 
 /** Dial lettering, scale and visibility shared by every renderer. */
 final class DialDetail {
+    // At 12 blocks, half a step moves the tip less than 0.09 physical pixels
+    // on a 2160p display with a 70-degree vertical field of view.
+    static final int STEPS = 1024;
+    static int step(float fraction) {
+        return Math.max(0, Math.min(STEPS, Math.round(fraction * STEPS)));
+    }
+
+    // A solid meter has two opposite side panels. A viewer can see at most
+    // one, and neither when looking straight through the transport axis.
+    static final double SIDE_DEPTH = .446;
+    static boolean sideVisible(double x, double z, int nx, int nz) {
+        return x * nx + z * nz > SIDE_DEPTH;
+    }
+
     static final int VIEW = 32;
     static final int LEGEND = 9;
     static final int SOLID = 12;

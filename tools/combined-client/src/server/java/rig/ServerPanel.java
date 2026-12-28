@@ -185,7 +185,14 @@ public final class ServerPanel {
             var snapshot = ComputerReadings.read(level.getBlockEntity(pos));
             for (var key : java.util.List.of("mount", "scope", "direction", "measurement", "estimated", "displayUnit"))
                 test.assertTrue(snapshot.containsKey(key), "Missing " + key + " on " + id);
-            if ("flow".equals(snapshot.get("kind"))) {
+            boolean inline = "flow".equals(snapshot.get("kind"));
+            test.assertTrue((inline ? "digital" : "needle").equals(snapshot.get("displayStyle"))
+                    && Boolean.valueOf(inline).equals(snapshot.get("selectableWindow")), "Display contract " + id);
+            if (!id.getNamespace().equals("machinometry")) {
+                test.assertTrue(snapshot.get("historyCapacity") instanceof Integer capacity && capacity > 0
+                        && Integer.valueOf(0).equals(snapshot.get("samples")), "Initial history " + id);
+            }
+            if (inline) {
                 var facing = state.getValue(ProbeBlock.FACING);
                 test.assertTrue(facing.toString().equals(snapshot.get("outputFace"))
                         && facing.getOpposite().toString().equals(snapshot.get("inputFace")), "Ports " + id);

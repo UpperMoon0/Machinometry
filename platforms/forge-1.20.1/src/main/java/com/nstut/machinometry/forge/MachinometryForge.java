@@ -535,12 +535,13 @@ public final class MachinometryForge {
     public static final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge implements ControlledInstrument {
         @Override public java.util.Map<String, Object> computerReading() {
             return control.annotate(com.nstut.machinometry.api.ComputerReadings.storage(kind(), MeasurementFormatter.unit(kind().unit()),
-                reading.available(), reading.amount(), reading.capacity(), control.signal(), sampleTick));
+                reading.available(), reading.amount(), reading.capacity(), control.signal(), sampleTick, targetLoaded));
         }
 
         private final RedstoneControl control = RedstoneControl.gauge();
         private GaugeReading reading = GaugeReading.unavailable();
         private int sampleDelay;
+        private boolean targetLoaded;
         private long sampleTick = Long.MIN_VALUE;
 
         @Override public RedstoneControl control() { return control; }
@@ -585,8 +586,11 @@ public final class MachinometryForge {
         public String readout() { return MeasurementFormatter.gauge(kind(), reading); }
 
         private GaugeReading sample() {
-            if (level == null || !level.hasChunkAt(worldPosition.relative(targetDirection()))) return GaugeReading.unavailable();
-            BlockEntity target = level.getBlockEntity(worldPosition.relative(targetDirection()));
+            if (level == null) return GaugeReading.unavailable();
+            BlockPos targetPos = worldPosition.relative(targetDirection());
+            targetLoaded = level.hasChunkAt(targetPos);
+            if (!targetLoaded) return GaugeReading.unavailable();
+            BlockEntity target = level.getBlockEntity(targetPos);
             if (target == null) return GaugeReading.unavailable();
             return switch (kind()) {
                 case INVENTORY_GAUGE -> target.getCapability(ForgeCapabilities.ITEM_HANDLER, targetSide()).map(handler -> {

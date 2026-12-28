@@ -31,8 +31,15 @@ def check(jar):
             assert b'/api/MeasurementProfile' in code and b'/api/Housing' in code, jar
             # Inspect each adapter independently. Legacy catalogues differ from modern ones.
             enum = catalogue[:-6].replace('/', '.')
-            fields = subprocess.check_output(['javap', '-public', '-classpath', str(jar), enum], text=True)
+            fields = subprocess.check_output(['javap', '-p', '-c', '-classpath', str(jar), enum], text=True)
             constants = re.findall(r'public static final ' + re.escape(enum) + r' ([A-Z0-9_]+);', fields)
+            # A reference somewhere in the class does not prove that every
+            # constant declares its own profile. Check each enum initializer.
+            assert '/api/MeasurementProfile.register:' in fields, jar
+            init = fields.split('static {};', 1)[1]
+            for constant in constants:
+                before, marker, init = init.partition('// Field ' + constant + ':')
+                assert marker and before.count('/api/MeasurementProfile."<init>":') == 1, (jar, constant)
             ids = [name.lower() for name in constants]
         assert ids, jar
         for name in ids:

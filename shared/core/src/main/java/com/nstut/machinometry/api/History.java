@@ -24,6 +24,7 @@ public final class History {
         count = Math.min(count + 1, samples.length);
     }
 
+    public int capacity() { return samples.length; }
     public int size() { return count; }
 
     /** Compute extrema on inspection only. */

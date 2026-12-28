@@ -14,6 +14,10 @@ class ComputerReadingsTest {
         assertNull(ComputerReadings.read(null));
         var absent = ComputerReadings.probe(dial, Reading.unavailable(), history, 80);
         assertEquals(false, absent.get("available"));
+        assertEquals("needle", absent.get("displayStyle"));
+        assertEquals(false, absent.get("selectableWindow"));
+        assertEquals(3, absent.get("historyCapacity"));
+        assertEquals(0, absent.get("samples"));
         assertFalse(absent.containsKey("value"));
         var zero = ComputerReadings.probe(dial, Reading.of(0), history, 80);
         assertEquals(true, zero.get("available"));
@@ -46,6 +50,9 @@ class ComputerReadingsTest {
         tracker.tick();
         var flow = ComputerReadings.flow(InstrumentKind.FLUID_FLOW, tracker, true);
         assertEquals("droplets", flow.get("unit"));
+        assertEquals("digital", flow.get("displayStyle"));
+        assertEquals(true, flow.get("selectableWindow"));
+        assertFalse(flow.containsKey("historyCapacity"));
         assertEquals(Long.toString(Long.MAX_VALUE), flow.get("totalExact"));
         assertEquals(flow.get("peakExact"), flow.get("valueExact"));
         assertEquals("mB", ComputerReadings.flow(InstrumentKind.FLUID_FLOW, tracker, false).get("unit"));
@@ -89,5 +96,15 @@ class ComputerReadingsTest {
             assertEquals(22L, out.get("sampleTick"));
             assertEquals("9", out.get("valueExact"));
         }
+    }
+
+    @Test void unsampledStorageIsNotAnUnloadedChunkOrAnEmptyTank() {
+        var tank = InstrumentKind.TANK_GAUGE;
+        assertEquals("unavailable", ComputerReadings.storage(tank, "mB", false, 0, 0, 0, Long.MIN_VALUE, false).get("status"));
+        var missing = ComputerReadings.storage(tank, "mB", false, 0, 0, 0, 42, false);
+        assertEquals("unloaded", missing.get("status"));
+        assertFalse(missing.containsKey("value"));
+        assertEquals("unavailable", ComputerReadings.storage(tank, "mB", false, 0, 0, 0, 47, true).get("status"));
+        assertEquals("0", ComputerReadings.storage(tank, "mB", true, 0, 1000, 0, 52, true).get("valueExact"));
     }
 }

@@ -105,7 +105,11 @@ public final class MeterTest {
         test.assertTrue(old.equals(b.control.save()), "Read-only paste succeeded");
         player.getAbilities().mayBuild = true;
         click.accept(dst);
-        test.assertTrue(!old.equals(b.control.save()) && a.control.save().equals(b.control.save()), "Paste lost settings");
+        // Pitch from north to up. The dial front follows north -> up, its top follows up -> south.
+        var expected = com.nstut.machinometry.core.RedstoneControl.flow("ITEM_FLOW", true);
+        expected.configure(">=5 h=1 window=1s up,south pulse=8 missing=hold");
+        test.assertTrue(expected.save().equals(b.control.save()), "Unexpected relative paste " + b.control.save());
+        test.assertTrue(!a.control.save().equals(b.control.save()), "The output mask did not rotate");
         test.assertTrue(b.getBlockState().getValue(com.nstut.machinometry.api.ProbeBlock.FACING) == Direction.UP,
                 "Copy changed the destination orientation");
         test.succeed();

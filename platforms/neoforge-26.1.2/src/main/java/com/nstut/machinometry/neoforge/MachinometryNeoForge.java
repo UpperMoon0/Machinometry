@@ -395,12 +395,13 @@ public final class MachinometryNeoForge {
     public static final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge implements ControlledInstrument {
         @Override public java.util.Map<String, Object> computerReading() {
             return control.annotate(com.nstut.machinometry.api.ComputerReadings.storage(kind(), MeasurementFormatter.unit(kind().unit()),
-                reading.available(), reading.amount(), reading.capacity(), control.signal(), sampleTick));
+                reading.available(), reading.amount(), reading.capacity(), control.signal(), sampleTick, targetLoaded));
         }
 
         private final RedstoneControl control = RedstoneControl.gauge();
         private GaugeReading reading = GaugeReading.unavailable();
         private int sampleDelay;
+        private boolean targetLoaded;
         private long sampleTick = Long.MIN_VALUE;
 
         @Override public RedstoneControl control() { return control; }
@@ -445,9 +446,10 @@ public final class MachinometryNeoForge {
         public String readout() { return MeasurementFormatter.gauge(kind(), reading); }
 
         private GaugeReading sample() {
-            if (level == null || !level.hasChunkAt(worldPosition.relative(targetDirection()))) return GaugeReading.unavailable();
+            if (level == null) return GaugeReading.unavailable();
             BlockPos target = worldPosition.relative(targetDirection());
-            if (!level.hasChunkAt(target)) return GaugeReading.unavailable();
+            targetLoaded = level.hasChunkAt(target);
+            if (!targetLoaded) return GaugeReading.unavailable();
             return switch (kind()) {
                 case INVENTORY_GAUGE -> contents(level.getCapability(Capabilities.Item.BLOCK, target, targetSide()));
                 case TANK_GAUGE -> contents(level.getCapability(Capabilities.Fluid.BLOCK, target, targetSide()));

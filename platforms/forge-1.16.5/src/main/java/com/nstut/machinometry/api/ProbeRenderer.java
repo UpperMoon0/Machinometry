@@ -53,6 +53,7 @@ public final class ProbeRenderer<T extends ProbeBlockEntity> extends TileEntityR
             net.minecraft.util.Direction side = face.getStepY() != 0 ? net.minecraft.util.Direction.EAST : face.getClockWise();
             String label = entity.legend().isEmpty() ? "..." : entity.legend();
             for (int i = 0; i < 2; i++, side = side.getOpposite()) {
+                if (!scene && !DialDetail.sideVisible(dx, dz, side.getStepX(), side.getStepZ())) continue;
                 String arrow = face.getStepY() > 0 ? "↑" : face.getStepY() < 0 ? "↓" : i == 0 ? "→" : "←";
                 String text = label + " " + arrow;
                 int width = client.font.width(text);
@@ -60,7 +61,7 @@ public final class ProbeRenderer<T extends ProbeBlockEntity> extends TileEntityR
                 poses.pushPose();
                 poses.translate(.5, .5, .5);
                 poses.mulPose(Vector3f.YP.rotationDegrees(-side.toYRot()));
-                poses.translate(0, 0, .446);
+                poses.translate(0, 0, DialDetail.SIDE_DEPTH);
                 poses.scale(size, -size, size);
                 client.font.drawInBatch(text, -width * .5f, -4, entity.rateColor(), false,
                         poses.last().pose(), buffers, false, 0, light);

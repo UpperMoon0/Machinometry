@@ -45,6 +45,7 @@ public final class ProbeRenderer extends TileEntitySpecialRenderer<ProbeBlockEnt
             net.minecraft.util.EnumFacing side = face.getYOffset() != 0 ? net.minecraft.util.EnumFacing.EAST : face.rotateY();
             String label = entity.legend().isEmpty() ? "..." : entity.legend();
             for (int i = 0; i < 2; i++, side = side.getOpposite()) {
+                if (!DialDetail.sideVisible(dx, dz, side.getXOffset(), side.getZOffset())) continue;
                 String arrow = face == net.minecraft.util.EnumFacing.UP ? "↑" : face == net.minecraft.util.EnumFacing.DOWN ? "↓" : i == 0 ? "→" : "←";
                 String text = label + " " + arrow;
                 int width = Minecraft.getMinecraft().fontRenderer.getStringWidth(text);
@@ -52,7 +53,7 @@ public final class ProbeRenderer extends TileEntitySpecialRenderer<ProbeBlockEnt
                 GlStateManager.pushMatrix();
                 GlStateManager.translate(x + .5, y + .5, z + .5);
                 GlStateManager.rotate(-side.getHorizontalAngle(), 0, 1, 0);
-                GlStateManager.translate(0, 0, .446);
+                GlStateManager.translate(0, 0, DialDetail.SIDE_DEPTH);
                 GlStateManager.scale(size, -size, size);
                 GlStateManager.disableLighting();
                 Minecraft.getMinecraft().fontRenderer.drawString(text, -width / 2, -4, entity.rateColor());
@@ -62,6 +63,7 @@ public final class ProbeRenderer extends TileEntitySpecialRenderer<ProbeBlockEnt
             return;
         }
         if (!DialDetail.visible(dx, dy, dz, face.getXOffset(), face.getYOffset(), face.getZOffset())) return;
+        if (fraction < 0 && dx * dx + dy * dy + dz * dz >= DialDetail.LEGEND * DialDetail.LEGEND) return;
         GlStateManager.pushMatrix();
         GlStateManager.translate(x + 0.5, y + 0.5, z + 0.5);
         switch (face) {

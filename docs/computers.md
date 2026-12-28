@@ -49,12 +49,14 @@ Use `isAvailable()` for a quick check, or read `getReading()` once and use its `
 | `id`, `kind`, `unit` | Instrument identifier, reading type and native unit |
 | `available` | False if the instrument has no valid reading. A disconnected peripheral can return only this field |
 | `displayValueExact`, `displayValue`, `displayUnit` | Selected inline rate and unit when the window is complete |
-| `status` | `available`, `warming_up` for incomplete observation windows, `unloaded` for an unloaded probe target, or `unavailable` |
+| `status` | `available`, `warming_up` for incomplete observation windows, `unloaded` for an unloaded probe or storage target, or `unavailable` |
 | `sampleTick`, `sampleIntervalTicks` | Game tick of the latest sample and polling interval when known. Inline meters publish the previous completed tick. |
 | `windowTicks` | Observation window when specified. Inline rates use 1, 20 or 200 ticks. |
 | `measurement`, `estimated` | Quantity type and whether the provider reports an estimate |
 | `direction`, `inputFace`, `outputFace` | Measurement direction. The two world faces on inline meters describe transport independently of redstone. |
 | `minimumExact`, `maximumExact` | Smallest and largest readings in the current probe history, up to 60 valid samples. A lost or replaced target starts a new series. |
+| `displayStyle` | `needle` for a dial or `digital` for a numerical readout |
+| `selectableWindow` | Whether the player can select 1, 20 or 200 ticks on the instrument. Computer access remains read-only. |
 | `mount`, `scope` | A clamp can observe an entire network. Inline meters observe their own transfer boundary. A zero does not prove a receiver is connected. |
 | `value`, `valueExact` | Numeric reading and lossless decimal text. For inline flow meters this is the last completed tick |
 | `capacity`, `capacityExact` | Reported capacity when known and positive |
@@ -62,7 +64,7 @@ Use `isAvailable()` for a quick check, or read `getReading()` once and use its `
 | `signal` | Comparator strength for a gauge or flow meter |
 | `threshold` | Legacy whole percentage on integration probes. Read `redstone` for the exact comparison and units. |
 | `redstone`, `alarm`, `latched` | Redstone settings, current alarm output and stored latch state on every instrument |
-| `samples`, `mean` | Recent uninterrupted probe history, when present |
+| `samples`, `historyCapacity`, `mean` | Recent uninterrupted probe history, when present |
 | `total`, `totalExact` | Committed lifetime amount on an inline meter |
 | `peak`, `peakExact` | Largest tick amount since the inline meter loaded |
 | `rate1s`, `rate10s` | Inline transfer amounts per second over the last 20 and 200 ticks, using the available samples during startup |

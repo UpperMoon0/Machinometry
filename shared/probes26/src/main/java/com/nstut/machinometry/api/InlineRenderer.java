@@ -21,12 +21,17 @@ final class InlineRenderer<T extends InlineMeter> implements BlockEntityRenderer
         Direction output;
         String label;
         int color;
+        boolean scene;
+        double dx, dz;
     }
     @Override public State createRenderState() { return new State(); }
 
     @Override public void extractRenderState(T entity, State state, float partial, net.minecraft.world.phys.Vec3 camera,
             ModelFeatureRenderer.CrumblingOverlay overlay) {
         BlockEntityRenderer.super.extractRenderState(entity, state, partial, camera, overlay);
+        state.scene = entity.getLevel() != net.minecraft.client.Minecraft.getInstance().level;
+        state.dx = camera.x - entity.getBlockPos().getX() - .5;
+        state.dz = camera.z - entity.getBlockPos().getZ() - .5;
         state.output = entity.getBlockState().getValue(ProbeBlock.FACING);
         state.label = entity.displayRate();
         state.color = entity.displayColor();
@@ -38,10 +43,11 @@ final class InlineRenderer<T extends InlineMeter> implements BlockEntityRenderer
         int tint = state.color;
         Direction side = output.getAxis().isVertical() ? Direction.EAST : output.getClockWise();
         for (int i = 0; i < 2; i++, side = side.getOpposite()) {
+            if (!state.scene && !DialDetail.sideVisible(state.dx, state.dz, side.getStepX(), side.getStepZ())) continue;
             poses.pushPose();
             poses.translate(0.5, 0.5, 0.5);
             poses.mulPose(Axis.YP.rotationDegrees(-side.toYRot()));
-            poses.translate(0, 0, 0.446);
+            poses.translate(0, 0, DialDetail.SIDE_DEPTH);
             String arrow = output == Direction.UP ? "↑" : output == Direction.DOWN ? "↓" : i == 0 ? "→" : "←";
             for (int row = 0; row < 2; row++) {
                 String text = row == 0 ? label : arrow;

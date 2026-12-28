@@ -67,19 +67,11 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T>
                 ? 0 : camera.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5);
         if (fraction < 0 && distanceSq >= DialDetail.LEGEND * DialDetail.LEGEND) return;
         poses.pushPose();
-        poses.translate(0.5, 0.5, 0.5);
-        var facing = ProbeBlock.FACING;
-        switch (entity.getBlockState().getValue(facing)) {
-            case SOUTH -> poses.mulPose(Axis.YP.rotationDegrees(180));
-            case EAST -> poses.mulPose(Axis.YP.rotationDegrees(-90));
-            case WEST -> poses.mulPose(Axis.YP.rotationDegrees(90));
-            case UP -> poses.mulPose(Axis.XP.rotationDegrees(90));
-            case DOWN -> poses.mulPose(Axis.XP.rotationDegrees(-90));
-            default -> {}
-        }
-        poses.translate(0, 0, -0.385);
+        Direction facing = entity.getBlockState().getValue(ProbeBlock.FACING);
+        boolean far = distanceSq >= DialDetail.SOLID * DialDetail.SOLID;
+        DialPose.apply(poses, facing, far, fraction);
         if (fraction < 0) {
-            int vertical = entity.getBlockState().getValue(facing).getStepY();
+            int vertical = facing.getStepY();
             if (vertical != 0) poses.mulPose(Axis.ZP.rotationDegrees(
                     DialDetail.plateRotation(net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getYRot(), vertical)));
             String[] words = DialDetail.nameplate(entity instanceof ProbeBlockEntity probe && probe.reading().warming()
@@ -110,10 +102,10 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T>
                     poses.last().pose(), buffers, net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, light);
             poses.popPose();
         }
-        poses.mulPose(Axis.ZP.rotationDegrees(240 * fraction - 120));
+        if (!far) poses.mulPose(Axis.ZP.rotationDegrees(240 * fraction - 120));
         // Keep animation at all distances. Beyond twelve blocks one front quad
         // represents the entire moving assembly.
-        var model = distanceSq < DialDetail.SOLID * DialDetail.SOLID ? needle : distant;
+        var model = far ? distant : needle;
         model.render(poses, pointer.sprite().wrap(buffers.getBuffer(Sheets.solidBlockSheet())), light, overlay);
         poses.popPose();
     }

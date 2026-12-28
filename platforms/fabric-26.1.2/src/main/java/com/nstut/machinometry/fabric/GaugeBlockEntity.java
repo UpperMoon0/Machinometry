@@ -20,12 +20,13 @@ final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge imp
 
     @Override public java.util.Map<String, Object> computerReading() {
         return control.annotate(com.nstut.machinometry.api.ComputerReadings.storage(kind(), MeasurementFormatter.fabricUnit(kind()),
-            reading.available(), reading.amount(), reading.capacity(), control.signal(), sampleTick));
+            reading.available(), reading.amount(), reading.capacity(), control.signal(), sampleTick, targetLoaded));
     }
 
     final RedstoneControl control = RedstoneControl.gauge();
     private GaugeReading reading = GaugeReading.unavailable();
     private int sampleDelay;
+    private boolean targetLoaded;
     private long sampleTick = Long.MIN_VALUE;
 
     GaugeBlockEntity(BlockPos pos, BlockState state) {
@@ -76,7 +77,8 @@ final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge imp
     private GaugeReading sample() {
         if (level == null) return GaugeReading.unavailable();
         BlockPos targetPos = worldPosition.relative(targetDirection());
-        if (!level.hasChunkAt(targetPos)) return GaugeReading.unavailable();
+        targetLoaded = level.hasChunkAt(targetPos);
+        if (!targetLoaded) return GaugeReading.unavailable();
         return switch (kind()) {
             case INVENTORY_GAUGE -> reading(ItemStorage.SIDED.find(level, targetPos, targetSide()));
             case TANK_GAUGE -> reading(FluidStorage.SIDED.find(level, targetPos, targetSide()));
