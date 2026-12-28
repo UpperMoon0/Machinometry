@@ -96,7 +96,7 @@ final class GuideInspection {
                     if (id.getNamespace().equals("machinometry") && id.getPath().endsWith("_flow_meter")) {
                         String expected = switch (id.getPath()) {
                             case "energy_flow_meter" -> "500 FE/s";
-                            case "item_flow_meter" -> "32 items/s";
+                            case "item_flow_meter" -> "3 items/s";
                             case "fluid_flow_meter" -> "500 mB/s";
                             default -> throw new AssertionError("Missing flow example for " + id);
                         };

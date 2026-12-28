@@ -124,7 +124,7 @@
   "machinometry.ponder.machinometry_energy_gauge.text_3": "Example reading — 500000 / 1000000 FE",
   "machinometry.ponder.machinometry_fluid_flow_meter.text_3": "Example reading — 500 mB/s",
   "machinometry.ponder.machinometry_inventory_gauge.text_3": "Example reading — 864 / 1728 items",
-  "machinometry.ponder.machinometry_item_flow_meter.text_3": "Example reading — 32 items/s",
+  "machinometry.ponder.machinometry_item_flow_meter.text_3": "Example reading — 3 items/s",
   "machinometry.ponder.machinometry_mekanism_antimatter_rate.text_3": "Example reading — 10 mB/s",
   "machinometry.ponder.machinometry_mekanism_antimatter_stock.text_3": "Example reading — 500 mB",
   "machinometry.ponder.machinometry_mekanism_boiler_rate.text_3": "Example reading — 50000 mB/t",

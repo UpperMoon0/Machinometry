@@ -46,7 +46,8 @@ final class WorkshopReading {
             case "inventory_gauge": return new WorkshopReading(Reading.of(864, 1728), "items");
             case "tank_gauge": return new WorkshopReading(Reading.of(8 * bucket, 16 * bucket), fluid);
             case "energy_gauge": return new WorkshopReading(Reading.of(500000, 1000000), energy);
-            case "item_flow_meter": return new WorkshopReading(Reading.of(32), "items/s");
+            // A hopper can deliver on ticks 0, 8 and 16 in one 20-tick window.
+            case "item_flow_meter": return new WorkshopReading(Reading.of(3), "items/s");
             case "fluid_flow_meter": return new WorkshopReading(Reading.of(bucket / 2), fluid + "/s");
             case "energy_flow_meter": return new WorkshopReading(Reading.of(500), energy + "/s");
             default: throw new IllegalArgumentException(id);
