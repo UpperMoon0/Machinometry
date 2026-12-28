@@ -17,6 +17,7 @@ public final class ProbeBlockEntity extends ProbeData {
     private final History history = new History(60);
     private WeakReference<BlockEntity> lastTarget = new WeakReference<>(null);
     private Direction lastFace;
+    private long lastLocalPoll = Long.MIN_VALUE;
     private String identity = "";
     private String sourceId = "";
     private BlockPos sourcePos;
@@ -38,7 +39,8 @@ public final class ProbeBlockEntity extends ProbeData {
 
     void tick(ProbeBlock block, BlockState state) {
         ServerLevel server = (ServerLevel) level;
-        if (Math.floorMod(server.getGameTime() + worldPosition.hashCode(), block.interval) != 0) return;
+        long now = server.getGameTime();
+        if (Math.floorMod(now + worldPosition.hashCode(), block.interval) != 0) return;
         Direction face = state.getValue(ProbeBlock.FACING);
         BlockPos target = sourcePos != null ? sourcePos : worldPosition.relative(face.getOpposite());
         boolean loaded = (sourcePos == null || inRange(target)) && server.hasChunkAt(target);
@@ -52,11 +54,13 @@ public final class ProbeBlockEntity extends ProbeData {
         if (sourcePos != null) {
             ProbeBlockEntity source = machine instanceof ProbeBlockEntity ? (ProbeBlockEntity) machine : null;
             next = source != null && source.sourcePos == null && sourceId.equals(source.identity)
+                    && PanelLink.fresh(source.lastLocalPoll, now, block.interval)
                     && instrument().id().equals(source.instrument().id())
                     ? source.reading() : Reading.unavailable();
         } else {
             next = loaded
                     ? block.provider.sample(server, target, face) : Reading.unavailable();
+            lastLocalPoll = now;
         }
         history.add(next);
         boolean changed = !current.equals(next);
@@ -95,6 +99,7 @@ public final class ProbeBlockEntity extends ProbeData {
             source.identity = java.util.UUID.randomUUID().toString();
             source.setChanged();
         }
+        lastLocalPoll = Long.MIN_VALUE;
         identity = "";
         sourceId = source.identity;
         sourcePos = p;
@@ -114,6 +119,7 @@ public final class ProbeBlockEntity extends ProbeData {
             String key;
             if (sourcePos != null) {
                 PanelLink.cancel(player);
+                lastLocalPoll = Long.MIN_VALUE;
                 sourcePos = null;
                 sourceId = "";
                 history.add(Reading.unavailable());
@@ -170,6 +176,7 @@ public final class ProbeBlockEntity extends ProbeData {
     }
     void read(net.minecraft.world.level.storage.ValueInput tag) {
         threshold = Math.clamp(tag.getIntOr("Threshold", threshold), 0, 100);
+        lastLocalPoll = Long.MIN_VALUE;
         identity = tag.getStringOr("PanelId", "");
         sourceId = tag.getStringOr("SourceId", "");
         sourcePos = sourceId.isEmpty() ? null : new BlockPos(tag.getIntOr("SourceX", 0),

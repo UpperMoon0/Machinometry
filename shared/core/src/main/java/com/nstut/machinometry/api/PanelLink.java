@@ -29,6 +29,12 @@ final class PanelLink {
 
     static void cancel(Object player) { pending.remove(player); }
 
+    // A chunk may be loaded without ticking. Allow both possible tick
+    // orders when source and receiver are due on the same server tick.
+    static boolean fresh(long sampled, long now, int interval) {
+        return sampled != Long.MIN_VALUE && sampled <= now && now - sampled >= 0 && now - sampled <= interval;
+    }
+
     static boolean withinRange(long x, long y, long z) {
         return x >= -64 && x <= 64 && y >= -64 && y <= 64 && z >= -64 && z <= 64
                 && x*x + y*y + z*z <= 4096 && (x != 0 || y != 0 || z != 0);

@@ -19,6 +19,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickable {
     private final History history = new History(60);
     private WeakReference<TileEntity> lastTarget = new WeakReference<>(null);
     private EnumFacing lastFace;
+    private long lastLocalPoll = Long.MIN_VALUE;
     private String identity = "";
     private String sourceId = "";
     private BlockPos sourcePos;
@@ -44,7 +45,8 @@ public class ProbeBlockEntity extends TileEntity implements ITickable {
 
     void tick(ProbeBlock block, IBlockState state) {
         WorldServer server = (WorldServer) world;
-        if (Math.floorMod(server.getTotalWorldTime() + pos.hashCode(), block.interval) != 0) return;
+        long now = server.getTotalWorldTime();
+        if (Math.floorMod(now + pos.hashCode(), block.interval) != 0) return;
         EnumFacing face = state.getValue(ProbeBlock.FACING);
         BlockPos target = sourcePos != null ? sourcePos : pos.offset(face.getOpposite());
         boolean loaded = (sourcePos == null || inRange(target)) && server.isBlockLoaded(target);
@@ -58,11 +60,13 @@ public class ProbeBlockEntity extends TileEntity implements ITickable {
         if (sourcePos != null) {
             ProbeBlockEntity source = machine instanceof ProbeBlockEntity ? (ProbeBlockEntity) machine : null;
             next = source != null && source.sourcePos == null && sourceId.equals(source.identity)
+                    && PanelLink.fresh(source.lastLocalPoll, now, block.interval)
                     && instrument().id().equals(source.instrument().id())
                     ? source.reading() : Reading.unavailable();
         } else {
             next = loaded
                     ? sample(block, server, target, face) : Reading.unavailable();
+            lastLocalPoll = now;
         }
         history.add(next);
         boolean changed = !current.equals(next);
@@ -106,6 +110,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickable {
             source.identity = java.util.UUID.randomUUID().toString();
             source.markDirty();
         }
+        lastLocalPoll = Long.MIN_VALUE;
         identity = "";
         sourceId = source.identity;
         sourcePos = p;
@@ -125,6 +130,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickable {
             String key;
             if (sourcePos != null) {
                 PanelLink.cancel(player);
+                lastLocalPoll = Long.MIN_VALUE;
                 sourcePos = null;
                 sourceId = "";
                 history.add(Reading.unavailable());
@@ -198,6 +204,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickable {
     }
     void read(NBTTagCompound tag) {
         if (tag.hasKey("Threshold")) threshold = Math.max(0, Math.min(100, tag.getInteger("Threshold")));
+        lastLocalPoll = Long.MIN_VALUE;
         identity = tag.getString("PanelId");
         sourceId = tag.getString("SourceId");
         sourcePos = sourceId.isEmpty() ? null : new BlockPos(tag.getInteger("SourceX"),

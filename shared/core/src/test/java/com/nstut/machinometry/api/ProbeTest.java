@@ -7,6 +7,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProbeTest {
+    @Test void loadedButUntickedSourcesExpire() {
+        assertFalse(PanelLink.fresh(Long.MIN_VALUE, 0, 10));
+        assertTrue(PanelLink.fresh(30, 30, 10));
+        assertTrue(PanelLink.fresh(30, 40, 10));
+        assertFalse(PanelLink.fresh(30, 41, 10));
+        assertFalse(PanelLink.fresh(30, 29, 10));
+    }
+
     @Test void selectionExpiresAndDoesNotLeakAcrossPlayers() {
         Object a = new Object(), b = new Object(), source = new Object(), other = new Object();
         assertNull(PanelLink.select(a, source, 10));
