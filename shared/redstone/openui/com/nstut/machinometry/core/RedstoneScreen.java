@@ -110,7 +110,7 @@ public final class RedstoneScreen extends UiScreen {
                 System.getLogger("Machinometry").log(System.Logger.Level.WARNING, "Cannot save client theme", ex);
             }
         });
-        return button.ghost().width(24).height(22);
+        return button.outline().width(24).height(22);
     }
 
     private TextField number(Signal<String> value, int length) {
@@ -220,7 +220,7 @@ public final class RedstoneScreen extends UiScreen {
     private UIComponent face(int index) {
         int bit = 1 << index;
         var label = msg(RedstoneControl.sideName(bit));
-        var button = Ui.button(label, () -> selectFaces(selectedMask ^ bit)).ghost();
+        var button = Ui.button(label, () -> selectFaces(selectedMask ^ bit)).outline();
         faces[index] = button;
         // The check stays visible independently of hover and keyboard focus.
         var check = IconWidget.custom(12, g -> {
@@ -241,9 +241,9 @@ public final class RedstoneScreen extends UiScreen {
 
     private UIComponent outputs() {
         var header = Ui.row(Ui.heading(msg("side")).tooltip(tip("side")),
-                Ui.text(() -> msg("count", Integer.bitCount(selectedMask))).flex().tooltip(tip("side")),
-                Ui.button(msg("all"), () -> selectFaces(63)).ghost().height(18).tooltip(tip("all")),
-                Ui.button(msg("clear"), () -> selectFaces(0)).ghost().height(18).tooltip(tip("clear")))
+                Ui.text(() -> msg("count", Integer.bitCount(selectedMask))).tooltip(tip("side")), Ui.spacer().flex(),
+                Ui.button(msg("all"), () -> selectFaces(63)).outline().height(18).tooltip(tip("all")),
+                Ui.button(msg("clear"), () -> selectFaces(0)).outline().height(18).tooltip(tip("clear")))
                 .gap(6).align(Alignment.CENTER);
         var first = Ui.row(face(0), face(3), face(4)).gap(5);
         var second = Ui.row(face(2), face(1), face(5)).gap(5);
@@ -276,8 +276,8 @@ public final class RedstoneScreen extends UiScreen {
                 field("scale", number(scale, 32).placeholder(msg("auto").getString()))).gap(uiWidth() < 372 ? 4 : 6);
         var preview = Ui.row(Ui.icon(new ItemStack(Items.COMPARATOR)),
                 Ui.text(this::summary).nowrap().ellipsis().flex()).gap(5).align(Alignment.CENTER).tooltip(tip("output"));
-        var footer = Ui.row(Ui.button(msg("reset"), this::reset).ghost().height(18).tooltip(tip("reset")), Ui.spacer().flex(),
-                Ui.button(msg("cancel"), this::onClose).ghost().height(18).tooltip(tip("cancel")),
+        var footer = Ui.row(Ui.button(msg("reset"), this::reset).outline().height(18).tooltip(tip("reset")), Ui.spacer().flex(),
+                Ui.button(msg("cancel"), this::onClose).outline().height(18).tooltip(tip("cancel")),
                 Ui.confirmButton(msg("apply"), this::apply).width(74).height(18).tooltip(tip("apply"))).gap(5);
         return Ui.card(Ui.column(header, Ui.divider(), condition, response, Ui.divider(), outputs(),
                 Ui.divider(), preview, footer).gap(gap)).padding(8).outlined(true);

@@ -83,7 +83,9 @@ Watch the needle as the amount changes. A comparator reports the fill level.
 A hidden needle means there is no usable reading. Check the machine's side
 configuration and make sure the target chunk is loaded.
 
-![Item, energy and fluid flow meters. Red marks input and white marks output.](docs/ports.png)
+![Item, energy and fluid flow meters. Blue marks input and orange marks output.](docs/ports.png)
+
+The blue arrow enters a tray on the input face. The orange arrow leaves a tray on the output face.
 
 Flow meters never initiate transfers or store resources. A machine or pipe
 can push into the rear or pull from the front. Two passive inventories with
@@ -96,7 +98,7 @@ red when the alarm is active.
 
 ![Horizontal and vertical meters showing 32 items, 500 mB and 500 FE per tick. Arrows point toward the receiving blocks.](docs/inline-meters.png)
 
-To build a vertical line, place the meter on top of the source. The white output points up. Put a chest above it and let the source push into the red input below. A rejected or simulated insertion adds nothing to the count.
+To build a vertical line, place the meter on top of the source. The orange output faces up. Put a chest above it and let the source push into the blue input below. A rejected or simulated insertion adds nothing to the count.
 A partly accepted stack adds only the accepted items. Changes inside the
 chest do not count as transfers through the meter.
 

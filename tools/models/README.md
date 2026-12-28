@@ -60,3 +60,15 @@ the recessed steel. The other motifs retain the sheet’s interior detail.
 A twelve-pixel back plate includes the whole stencil. Keep emblems off
 narrow faces and hidden channels. Changing texture filtering on the
 Minecraft atlas would also affect neighbouring sprites.
+
+## Colour and readability
+
+Keep high-contrast grain off the dial. The AE2 readout uses LCD glass with
+fluix on the rim. PackScale derives the casing colours from the native V6
+tile luminance around each material's midtone. This preserves pixel positions
+and limits the contrast of large ribs and bands. Each column of FINISH belongs
+to one integration. Keep alarm red separate from the unpowered materials.
+
+The fixed tray on each flow meter is the direction reference. Blue enters
+the tray and orange leaves it. Keep the same tray when rotating or mounting
+the meter vertically. The long-side display shows the direction in the world.

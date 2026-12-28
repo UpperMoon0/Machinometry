@@ -46,6 +46,19 @@ def verify(repo):
         if art.name == 'machinometry':
             for face, pitch in [('up', 270), ('down', 90)]:
                 assert variants.get('facing='+face) == dict(variants['facing=north'], x=pitch), f
+            if f.stem.endswith('_flow_meter'):
+                # FACING is the output. Check the flange assignments and every
+                # transform so a horizontal rotation cannot invert the symbols.
+                for face, pitch, yaw in [('north',0,0), ('east',0,90), ('south',0,180),
+                                         ('west',0,270), ('up',270,0), ('down',90,0)]:
+                    placed = variants['facing='+face]
+                    assert (placed['x'], placed['y']) == (pitch,yaw), (f,face)
+                    meter = load(placed['model'])
+                    for side,edge,z,role in [('north','from',0,'send'), ('south','to',16,'receive')]:
+                        outer = [part['faces'][side]['texture'] for part in meter['elements']
+                                 if part[edge][2] == z and side in part['faces']]
+                        assert outer == ['#'+role], (f,face,side)
+                        assert meter['textures'][role].endswith('/'+role)
         for key, state in variants.items():
             count += 1
             if state['model'] in checked:

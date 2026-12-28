@@ -589,6 +589,9 @@ def compile_mod(repo):
                             str(folder/(tile+'.png')), *[str(n) for xy in MARKS for n in xy]], check=True)
         else:
             shutil.copyfile(TILES/(tile+'.png'),folder/(tile+'.png'))
+    if not base:
+        subprocess.run(['java', str(TILES.parent/'PackScale.java'), str(TILES), face,
+                        '--materials', str(folder), *sorted(used.difference(EMBLEMS, {face}))], check=True)
 
 
 if __name__ == '__main__':

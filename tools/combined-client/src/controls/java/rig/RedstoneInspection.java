@@ -62,6 +62,12 @@ public final class RedstoneInspection {
             if (!(mc.screen instanceof UiScreen ui)) throw new AssertionError("Expected OpenUI, got " + mc.screen);
             var all = new ArrayList<UIComponent>();
             collect(ui.uiRuntime().root(), all);
+            if (tick == 105) {
+                for (var child : all) {
+                    if (child instanceof ButtonWidget button && button.getVariant() == ButtonWidget.Variant.GHOST)
+                        throw new AssertionError("Button has no resting outline: " + button.getLabel().getString());
+                }
+            }
             String sideAction = switch (tick) {
                 case 105 -> "Select all";
                 case 108 -> "Clear all";
