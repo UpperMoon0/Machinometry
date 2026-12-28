@@ -7,6 +7,19 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProbeTest {
+    @Test void idleNamesFitTheGlassAndFollowFloorAndCeilingViews() {
+        assertArrayEquals(new String[]{"Precision", "Tachometer"}, DialDetail.nameplate("Precision Tachometer"));
+        assertArrayEquals(new String[]{"回転計"}, DialDetail.nameplate("回転計"));
+        assertArrayEquals(new String[]{"Ten-Second", "Reserve Gauge"}, DialDetail.nameplate("Ten-Second Reserve Gauge"));
+        for (int turn = -2; turn <= 2; turn++) {
+            for (int offset : new int[]{-44, 0, 44}) {
+                int yaw = 90 * turn + offset;
+                assertEquals(90f * turn, DialDetail.plateRotation(yaw, 1));
+                assertEquals((float) (-90 * turn), DialDetail.plateRotation(yaw, -1), 0.001f);
+            }
+        }
+    }
+
     @Test void loadedButUntickedSourcesExpire() {
         assertFalse(PanelLink.fresh(Long.MIN_VALUE, 0, 10));
         assertTrue(PanelLink.fresh(30, 30, 10));

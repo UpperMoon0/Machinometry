@@ -35,3 +35,17 @@ The Create housing steps around a brass ring. Mekanism uses a vented case
 with light pipes. AE2 uses paired quartz sockets with a crystal bridge.
 Refined Storage uses ceramic panels and stacked rails. Each alarm swaps
 only the relay window, keeping the scale and pointer legible.
+
+## Identification and mounting
+
+The casting table groups instruments by mechanism. A winding, sight glass,
+relay, sliding rack or bearing can be seen in profile. Front cutouts, ceramic
+keys and coloured inlays distinguish meters on a panel where the backs are
+hidden. The verifier compares front surfaces separately from the full model.
+
+Run the Create repository's `tools/mounts.py` to generate the multipart
+blockstates. The workshop compiler preserves them and emits both axes of the
+shaft bearing and pipe clamp. The pickup sits behind the dial in the same
+space as the existing native line. It has no inventory or kinetic connection
+of its own. The shaft aperture is ten pixels across to clear the diagonal
+of a rotating six-pixel shaft. The pipe pads meet the eight-pixel tube.

@@ -50,6 +50,7 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T,
         Direction facing;
         float fraction;
         String label;
+        String[] plate;
         boolean far;
     }
 
@@ -75,12 +76,14 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T,
         var pos = entity.getBlockPos();
         double distanceSq = camera.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5);
         state.far = distanceSq >= DialDetail.SOLID * DialDetail.SOLID;
+        state.plate = state.fraction < 0 && distanceSq < DialDetail.LEGEND * DialDetail.LEGEND
+                ? DialDetail.nameplate(entity.getBlockState().getBlock().getName().getString()) : null;
         state.label = entity instanceof ProbeBlockEntity probe && distanceSq < DialDetail.LEGEND * DialDetail.LEGEND
                 ? probe.legend() : "";
     }
 
     @Override public void submit(State state, PoseStack poses, SubmitNodeCollector collector, CameraRenderState camera) {
-        if (state.fraction < 0) return;
+        if (state.fraction < 0 && state.plate == null) return;
         poses.pushPose();
         poses.translate(0.5, 0.5, 0.5);
         switch (state.facing) {
@@ -92,6 +95,26 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T,
             default -> {}
         }
         poses.translate(0, 0, -0.385);
+        if (state.fraction < 0) {
+            int vertical = state.facing.getStepY();
+            if (vertical != 0) poses.mulPose(Axis.ZP.rotationDegrees(
+                    DialDetail.plateRotation(camera.yRot, vertical)));
+            String[] words = state.plate;
+            for (int i = 0; i < words.length; i++) {
+                poses.pushPose();
+                poses.translate(0, words.length == 1 ? 0 : 0.068 - i * 0.136, 0);
+                poses.mulPose(Axis.YP.rotationDegrees(180));
+                int width = font.width(words[i]);
+                float size = Math.min(0.013f, 0.46f / Math.max(1, width));
+                poses.scale(size, -size, size);
+                collector.submitText(poses, -width * 0.5f, -4, net.minecraft.network.chat.Component.literal(words[i])
+                        .getVisualOrderText(), false, net.minecraft.client.gui.Font.DisplayMode.NORMAL, state.lightCoords,
+                        0xFFFFEACA, 0, 0);
+                poses.popPose();
+            }
+            poses.popPose();
+            return;
+        }
         if (!state.label.isEmpty()) {
             poses.pushPose();
             poses.translate(0, -0.169, 0.005);

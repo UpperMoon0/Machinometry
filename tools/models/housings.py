@@ -89,23 +89,153 @@ PARTS = {'create': ('andesite','walnut','andesite'),
          'refined_storage': ('titanium','lcd','azure')}
 
 
-def front(box, family):
-    for low, high, inset, rim in RIMS[family]:
-        def band(x, end):
-            box('Dial rim', [x,low,2], [end,high,4], rim, north='face')
-        if low == (14 if family == 'create' else 1):
-            start = 6
-            band(inset, start)
-            box('Relay window', [start,low,2], [16-start,high,4], 'lamp')
-            band(16-start, 16-inset)
+# Functional castings. The cut-outs and enamel keys face the viewer, including
+# on floor and ceiling installations where side emblems cannot be seen.
+CASTINGS = {
+    'race': 'precision_tachometer turbine_rotation network_uptime',
+    'bridge': 'stress_load_gauge factory_power matrix_input energy_consumption channel_usage energy_demand insertion item_insertion chemical_consumption',
+    'arch': 'energy_gauge stress_capacity_gauge matrix_capacity item_capacity item_disk_capacity channel_capacity energy_reserve energy_buffer',
+    'trip': 'overstress_indicator cpu_alarm crafting_errors fission_damage saturation saturation_alarm radioactive_content nuclear_waste',
+    'coil': 'generator_output_meter generator_output matrix_output energy_supply cable_flow turbine_production extraction item_extraction chemical_production',
+    'cradle': 'kinetic_load_meter matrix_output_fe cable_buffer engine_efficiency_meter coolant_heating',
+    'clockwork': 'machine_uptime_meter press_cycle_gauge factory_cycles completion crafting_progress miner_remaining exhaustion item_disk_depletion fluid_disk_depletion',
+    'rail': 'belt_throughput_meter railway_cargo_meter external_item_storage p2p_channels stock_link_indicator grid_nodes device_counter',
+    'rack': 'inventory_gauge network_activity_gauge cell_occupancy disk_occupancy factory_lanes crafter_slots storage_types qio_types backlog crafting_backlog',
+    'piston': 'mechanical_processing_meter boiler_level_gauge cpu_usage sps_processing active_jobs crafting_monitor',
+    'tube': 'pump_flow_meter chemical_flow fluid_insertion fluid_extraction fusion_injection evaporation_rate boiler_rate antimatter_rate',
+    'valve': 'pump_pressure_gauge chemical_tank infusion_tank gas_tank slurry_tank pigment_tank fluid_capacity fluid_disk_capacity',
+    'vessel': 'tank_gauge boiler_water_gauge fluid_tank_gauge coolant_level fluid_stock fluid_disk_exhaustion',
+    'radiator': 'boiler_heat_gauge boiler_temperature fission_temperature fusion_plasma fission_burn',
+    'cabinet': 'package_logistics_meter pattern pattern_index crafting_memory storage_bytes qio_storage antimatter_stock stock item_stock selected_item_stock item_disk_exhaustion',
+    'beacon': 'factory_status_gauge machine_activity controller_status network_status node_activity wireless_access wireless_range',
+}
+CAST = {name: style for style,names in CASTINGS.items() for name in names.split()}
+
+# Inset at the foot, bottom corners, side, upper corners and crown.
+OUTLINES = {
+    'bridge': (1,1,2,2,2), 'arch': (1,1,1,3,5), 'trip': (5,3,1,1,1),
+    'coil': (3,2,1,2,3), 'cradle': (2,2,2,1,1), 'clockwork': (4,2,1,2,4),
+    'rail': (1,1,2,1,1), 'rack': (2,1,1,1,2), 'piston': (2,2,1,3,3),
+    'tube': (4,2,1,2,4), 'valve': (1,2,2,2,1), 'vessel': (3,1,1,1,3),
+    'radiator': (1,2,1,2,1), 'cabinet': (1,1,1,1,1), 'beacon': (3,2,2,2,3)
+}
+
+
+def accent(name, family):
+    # Coloured inlays identify the measured medium even with the needle hidden.
+    for pattern, tile in [
+        ('^chemical_flow$|^stock$|^crafting_progress$', 'ready'),
+        ('^fluid_tank_gauge$|^fluid_disk_exhaustion$', 'steel'),
+        ('^tank_gauge|evaporation_rate|pressure|coolant|fluid|boiler_water', 'cyan'),
+        ('^generator_output$|crafter_slots|storage_types|active_jobs|stock_link|factory_lanes|controller_status|selected_item_stock|chemical_tank|fusion_injection', 'teal'),
+        ('^energy_reserve$|matrix_output_fe|cable_flow|completion|crafting_memory|^stock$|radioactive_content|boiler_temperature|^energy_gauge$', 'gilt'),
+        ('^inventory_gauge$|disk_occupancy|^network_status$|boiler_rate|^exhaustion$|saturation|^matrix_output$', 'ivory'),
+        ('fission_burn|^pump_flow_meter$|fluid_tank_gauge|railway_cargo_meter|channel_usage', 'iron'),
+        ('fusion_plasma|^cpu_usage$|^pattern$|^qio_types$|infusion_tank', 'violet'),
+        ('pigment_tank|cable_buffer|^network_activity_gauge$|nuclear_waste|^cell_occupancy$', 'lime'),
+        ('damage|alarm|overstress|crafting_errors|saturation|heat|burn|temperature|plasma|kinetic_load|consumption|stress_load|press_cycle', 'copper'),
+        ('pigment|infusion|antimatter|pattern|crafting_memory|factory_status', 'violet'),
+        ('slurry|pressure|energy_demand|external|railway|backlog|stock_link', 'iron'),
+        ('water|fluid|coolant|pump_flow|chemical_flow|channel|p2p|wireless', 'cyan'),
+        ('nuclear|radioactive|gas_tank|chemical_tank|capacity|reserve|uptime|supply|chemical_production', 'ready'),
+        ('generator|power|energy|matrix_output|machine_activity|cable|network_activity', 'gilt'),
+        ('package|belt|item_stock|insertion|extraction|progress|processing|cycles', 'ivory')]:
+        if re.search(pattern, name):
+            return tile
+    return 'copper' if family == 'machinometry' else FINISH['machinometry_'+family][1]
+
+
+def front(box, family, name):
+    style = CAST[name]
+    if style == 'race':
+        bands = RIMS[family]
+    else:
+        foot, base, side, upper, crown = OUTLINES[style]
+        bands = [(1,2,foot,'steel'),(2,4,base,'body'),(4,12,side,'trim'),
+                 (12,14,upper,'body'),(14,15,crown,'steel')]
+    for low, high, inset, rim in bands:
+        def band(x, end, surface='face', label='Dial rim'):
+            if end > x:
+                box(label, [x,low,2], [end,high,4], rim if surface=='face' else surface, north=surface)
+        if low in (1,14):
+            alarm = low == (14 if family == 'create' else 1)
+            if style == 'race':
+                band(inset,6)
+                band(6,10,'lamp' if alarm else 'face')
+                band(10,16-inset)
+                continue
+            key = 'accent' if not alarm else ('trim' if style in ('arch','coil','tube') else 'steel')
+            band(inset, 6, key, 'Scale key')
+            band(6,10,'lamp' if alarm else ('vent' if style in ('trip','rail','rack','radiator') else 'trim'),
+                 'Relay window' if alarm else 'Index plate')
+            band(10,16-inset,key,'Scale key')
+        elif low in (2,12):
+            # Preserve every graduation on the upper arc. Recess the corners.
+            stop = 4 if low==12 else (6 if style in ('bridge','cabinet','rail','rack','valve') else 4)
+            material = 'accent' if (low==12) == (style in ('trip','arch','beacon','piston','coil','radiator')) else rim
+            # Directional meters have a ceramic key on the corresponding port.
+            port = 'ivory' if low == 2 else material
+            left = port if 'extraction' in name else material
+            right = port if 'insertion' in name else material
+            band(inset,stop,left,'Corner block')
+            band(stop,16-stop)
+            band(16-stop,16-inset,right,'Corner block')
+        elif low == 4 and inset == 1:
+            edge = 'accent' if style in ('tube','coil','vessel','radiator','trip') else 'body'
+            band(1,2,edge,'Left channel')
+            band(2,14)
+            band(14,15,edge,'Right channel')
         else:
-            band(inset, 16-inset)
+            band(inset,16-inset)
 
 
-def housing(name, base, family):
+def mechanism(box, name):
+    style = CAST[name]
+    # Interchangeable rear mechanisms stop at the common mounting plane.
+    if style in ('race','clockwork','coil','cradle'):
+        box('Bearing barrel',[4,4,5],[12,12,14],'body',up='symbol')
+        for z in (5,11):
+            for y in (2,12):
+                box('Bearing strap',[4,y,z],[12,y+2,z+3],'trim')
+            for x in (2,12):
+                box('End bell',[x,3,z],[x+2,13,z+3],'steel')
+        for x in (1,12):
+            box('Axle',[x,6,8],[x+3,10,11],'accent')
+        if style=='coil':
+            for z in (8,10):
+                for y in (2,12):
+                    box('Winding',[4,y,z],[12,y+2,z+1],'accent')
+        if style=='cradle':
+            for x in (1,13):
+                box('Load shoe',[x,1,5],[x+2,3,14],'accent')
+    elif style in ('tube','vessel','valve','radiator'):
+        box('Manifold',[5,3,5],[11,13,14],'steel',up='symbol')
+        for x in (2,11):
+            box('Sight glass',[x,4,7],[x+3,12,11],'accent')
+            for y in (2,12):
+                box('Gland',[x,y,6],[x+3,y+2,12],'trim')
+        for z in ((5,8,11,13) if style=='radiator' else (5,13)):
+            for y in (1,13):
+                box('Fin',[5,y,z],[11,y+2,z+1],'body')
+    elif style in ('rack','rail','cabinet','piston'):
+        box('Cassette',[3,3,5],[13,13,14],'body',up='symbol')
+        for x in (1,13):
+            for y in ((3,6,9,12) if style=='rack' else (3,11)):
+                box('Guide rail',[x,y,5],[x+2,y+1,14],'trim',up='accent')
+            if style=='piston':
+                box('Ram',[x,5,7],[x+2,10,11],'steel')
+        for y in (1,13):
+            box('Rail cover',[2,y,5],[14,y+2,7],'accent')
+    else:
+        box('Relay',[3,3,5],[13,13,14],'body',west='symbol',east='symbol',up='symbol')
+        for x in (1,13):
+            for z in ((5,8,11) if style=='trip' else (5,12)):
+                box('Retaining clamp',[x,2,z],[x+2,14,z+2],'trim' if style=='arch' else 'steel')
+        for y in (1,13):
+            box('Terminal strip',[4,y,6],[12,y+2,13],'accent' if style=='beacon' else 'vent')
 
-    elements = []
-    icon = symbol(name)
+
+def box_writer(elements):
     def box(label, a, b, material, **skins):
         faces = {}
         for side, axes in [('north',(0,1)), ('south',(0,1)), ('east',(2,1)),
@@ -119,22 +249,61 @@ def housing(name, base, family):
             faces[side] = dict(texture='#'+surface, uv=[u,v,u+width,v+height])
         elements.append({'name':label,'from':a,'to':b,'faces':faces})
 
+    return box
+
+
+def collar(pipe, vertical):
+    """A two-piece bearing in the neighbouring block around an undisturbed native line."""
+    elements = []
+    box = box_writer(elements)
+
+    def rail(name, x, y, z, w, h, d, tile):
+        if vertical:
+            x, y, w, h = y, x, h, w
+        box(name, [x,y,z], [x+w,y+h,z+d], tile)
+
+    # A 6px square shaft rotating about its centre needs >8.48px clearance.
+    # The saddle stops at the tangent, leaving both axial openings unobstructed.
+    rim = 'trim' if pipe else 'body'
+    thickness = 3 if pipe else 2
+    rail('Sensor neck',5,5,16,6,6,1,'body')
+    rail('Outer shoe',5,3,17,6,10,thickness,rim)
+    rail('Inner shoe',5,3,31-thickness,6,10,thickness,rim)
+    if pipe:
+        for y in (3,12):
+            rail('Compression pad',6,y,20,4,1,8,'body')
+    for y in (1,13):
+        rail('Split hoop',6,y,18,4,2,12,'body' if pipe else 'trim')
+        for z in (18,28):
+            for x in (5,10):
+                rail('Lock nut',x,y,z,1,2,2,'steel')
+    return cull_interior(elements)
+
+
+def housing(name, base, family):
+    elements = []
+    box = box_writer(elements)
+    icon = symbol(name)
     inline = base and name.endswith('_flow_meter')
     if inline:
         box('Outfeed flange',[1,1,0],[15,15,2],'trim',north='send')
         box('Intake flange',[1,1,14],[15,15,16],'steel',south='receive')
         box('Meter chamber',[2,2,2],[14,14,14],'body',west='receive',east='send',up='symbol')
+        if name == 'fluid_flow_meter':
+            for x in (1,14):
+                box('Flow sight',[x,5,5],[x+1,11,11],'accent')
+        elif name == 'energy_flow_meter':
+            for x in (1,14):
+                for z in (5,7,9):
+                    box('Bus bar',[x,3,z],[x+1,13,z+1],'accent')
+        else:
+            for y in (1,14):
+                box('Feed guide',[3,y,3],[13,y+1,13],'accent')
         for z in (3,11):
             box('Retaining band',[1,3,z],[2,13,z+2],'trim')
             box('Retaining band',[14,3,z],[15,13,z+2],'trim')
         return elements
-    if base:
-        box('Bezel',[1,3,2],[15,15,4],'trim',north='face')
-        for x in (1,10):
-            box('Lower bezel',[x,1,2],[x+5,3,4],'trim',north='face')
-        box('Pilot light',[6,1,2],[10,3,4],'lamp')
-    else:
-        front(box, family)
+    front(box, family, name)
     box('Shoulder',[2,2,4],[14,14,5],'steel')
     hardware = next((k for k,v in FITTINGS.items() if name in v.split()), 'plain')
     if hardware in ('inlet', 'outlet', 'ports', 'collar'):
@@ -151,40 +320,13 @@ def housing(name, base, family):
                 box('Lock',[x,y,4],[x+1,y+3,5],'steel' if hardware=='shield' else 'trim')
     if hardware in ('shield','crown','guard','ports'):
         box('Latch',[4,1,4],[12,2,5],'vent' if hardware=='guard' else 'trim')
+    if not base:
+        mechanism(box, name)
+        box('Mounting plate',[2,2,14],[14,14,16],'steel',south='symbol')
+        return elements
     box('Movement',[3,3,5],[13,13,14],'body',west='symbol',east='symbol',up='symbol')
     box('Mounting plate',[2,2,14],[14,14,16],'steel',south='symbol')
-    if family == 'create':
-        for z in (5,12):
-            for y in (2,13):
-                box('Brass collar',[2,y,z],[14,y+1,z+2],'trim')
-            for x in (2,13):
-                box('Stave',[x,3,z],[x+1,13,z+2],'steel')
-        for x in (1,13):
-            box('Winding hub',[x,6,7],[x+2,10,11],'trim')
-    elif family == 'mekanism':
-        for x in (1,13):
-            box('Heat sink',[x,4,6],[x+2,12,13],'vent')
-            box('Light pipe',[x,5,5],[x+2,11,6],'trim')
-        for y in (1,13):
-            for z in (6,9,12):
-                box('Cooling rib',[4,y,z],[12,y+2,z+1],'steel')
-    elif family == 'ae2':
-        for x in (1,13):
-            for y in (2,10):
-                box('Quartz socket',[x,y,5],[x+2,y+4,13],'body')
-            box('Fluix link',[x+int(x==1),6,5],[x+1+int(x==1),10,14],'vent')
-            box('Crystal',[x+int(x==13),7,7],[x+1+int(x==13),9,10],'trim')
-        for y in (2,13):
-            box('Bus',[3,y,6],[13,y+1,9],'trim')
-    elif family == 'refined_storage':
-        for y in (1,13):
-            box('Ceramic cover',[1,y,5],[15,y+2,12],'body')
-        for x in (2,13):
-            box('Backplane',[x,3,5],[x+1,13,13],'steel')
-        for x in (1,14):
-            for y in (4,7,10):
-                box('Drive rail',[x,y,5],[x+1,y+2,12],'body',up='trim')
-    elif icon in ('heat','snow','bolt','hazard','warning'):
+    if icon in ('heat','snow','bolt','hazard','warning'):
         # Top/bottom cooling fins with an unobstructed diagnostic window.
         n = 2 + sum(name.encode()) % 3
         for z in range(6,6+2*n,2):
@@ -247,8 +389,9 @@ def compile_mod(repo):
         name = state.stem
         roles = dict(paint='iron' if base else 'enamel', hot='alert', particle=body, body=body, trim=trim, face=face, lamp='ready',
                      steel='steel', iron='iron', vent='vent', symbol=symbol(name),
-                     send='send', receive='receive')
+                     send='send', receive='receive', ivory='ivory')
         family = namespace.removeprefix('machinometry_')
+        roles['accent'] = accent(name, family)
         if not base:
             roles['steel'], roles['vent'], roles['lamp'] = PARTS[family]
         elements = cull_interior(housing(name, base, family))
@@ -268,7 +411,19 @@ def compile_mod(repo):
             for on in ([False] if base else [False,True]):
                 key='facing='+direction+('' if base else ',powered='+str(on).lower())
                 variants[key]=dict(model=prefix+name+('_alarm' if on else ''),x=x,y=y)
-        write(state,dict(variants=variants))
+        # The Create adapter owns the extra neighbour-dependent collar states.
+        if namespace != 'machinometry_create' or not state.exists() or 'multipart' not in json.loads(state.read_text()):
+            write(state,dict(variants=variants))
+    if namespace == 'machinometry_create':
+        for pipe in (False, True):
+            casting = 'copper' if pipe else 'andesite'
+            used.update([casting, 'gilt', 'iron'])
+            for vertical in (False, True):
+                file = ('pipe' if pipe else 'shaft') + '_clamp' + ('_vertical' if vertical else '') + '.json'
+                write(assets/'models/block'/file, dict(parent='minecraft:block/block',
+                      textures={key:prefix+'workshop/'+value for key,value in
+                                dict(body=casting, trim='gilt', steel='iron', particle=casting).items()},
+                      elements=collar(pipe, vertical)))
     folder=textures/'workshop'
     folder.mkdir(exist_ok=True)
     for tile in sorted(used):

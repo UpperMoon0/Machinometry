@@ -89,6 +89,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity 
             server.setBlockAndUpdate(worldPosition, state.setValue(ProbeBlock.POWERED, alarm));
         }
         if (!initialized || changed) {
+            if (!initialized) block.onFirstSample(server, worldPosition);
             int output = next.signal(block.instrument);
             if (!initialized || signal != output) {
                 signal = output;

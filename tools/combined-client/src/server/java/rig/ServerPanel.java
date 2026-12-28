@@ -33,6 +33,32 @@ public final class ServerPanel {
         return BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id));
     }
 
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void refitLegacyShaftGauge(GameTestHelper test) {
+        var level = test.getLevel();
+        var shaft = test.absolutePos(new BlockPos(3, 2, 3));
+        var meter = shaft.south();
+        var plain = block("machinometry_create:precision_tachometer").defaultBlockState()
+                .setValue(ProbeBlock.FACING, Direction.SOUTH);
+        var axis = net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS;
+        level.setBlockAndUpdate(shaft, block("create:shaft").defaultBlockState().setValue(axis, Direction.Axis.X));
+        level.setBlockAndUpdate(meter, plain);
+        test.runAfterDelay(15, () -> {
+            var fitted = level.getBlockState(meter);
+            test.assertTrue(!fitted.equals(plain), "Missing initial bearing");
+            // Emulate a saved pre-collar block after the placement tick has already passed.
+            level.setBlock(meter, plain, Block.UPDATE_CLIENTS);
+            level.removeBlockEntity(meter);
+            level.setBlockEntity(new ProbeBlockEntity(meter, plain));
+            test.assertTrue(level.getBlockState(meter).equals(plain), "Expected a plain pre-upgrade dial");
+            test.runAfterDelay(15, () -> {
+                test.assertTrue(level.getBlockState(meter).equals(fitted), "First reading did not refit bearing");
+                test.assertTrue(level.getBlockState(shaft).getValue(axis) == Direction.Axis.X, "Replaced shaft");
+                test.succeed();
+            });
+        });
+    }
+
     @GameTest(template = "empty", timeoutTicks = 320)
     public static void combined(GameTestHelper test) {
         var world = test.getLevel();

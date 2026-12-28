@@ -42,6 +42,9 @@ public class ProbeBlock extends Block {
         builder.add(facing(), POWERED);
     }
 
+    /** Called once on the first scheduled sample of each loaded probe. Do not load neighbouring chunks. */
+    public void onFirstSample(ServerWorld level, BlockPos pos) {}
+
     @Override public BlockState getStateForPlacement(BlockItemUseContext context) {
         return defaultBlockState().setValue(facing(), context.getClickedFace());
     }

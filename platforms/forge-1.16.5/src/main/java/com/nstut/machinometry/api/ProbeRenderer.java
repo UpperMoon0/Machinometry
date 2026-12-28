@@ -39,7 +39,7 @@ public final class ProbeRenderer<T extends ProbeBlockEntity> extends TileEntityR
     @Override public void render(T entity, float partial, MatrixStack poses, IRenderTypeBuffer buffers,
                                  int light, int overlay) {
         float fraction = entity.needle(partial);
-        if (fraction < 0 || !(entity.getBlockState().getBlock() instanceof ProbeBlock)) return;
+        if (!(entity.getBlockState().getBlock() instanceof ProbeBlock)) return;
         ProbeBlock block = (ProbeBlock) entity.getBlockState().getBlock();
         Minecraft client = Minecraft.getInstance();
         net.minecraft.util.math.vector.Vector3d camera = client.gameRenderer.getMainCamera().getPosition();
@@ -48,6 +48,7 @@ public final class ProbeRenderer<T extends ProbeBlockEntity> extends TileEntityR
         double dz = camera.z - entity.getBlockPos().getZ() - .5;
         net.minecraft.util.Direction face = entity.getBlockState().getValue(block.facing());
         if (!DialDetail.visible(dx, dy, dz, face.getStepX(), face.getStepY(), face.getStepZ())) return;
+        if (fraction < 0 && dx * dx + dy * dy + dz * dz >= DialDetail.LEGEND * DialDetail.LEGEND) return;
         poses.pushPose();
         poses.translate(0.5, 0.5, 0.5);
         switch (face) {
@@ -59,6 +60,26 @@ public final class ProbeRenderer<T extends ProbeBlockEntity> extends TileEntityR
             default: break;
         }
         poses.translate(0, 0, entity instanceof MachinometryForge.FlowMeterBlockEntity ? -0.51 : -0.385);
+        if (fraction < 0) {
+            FontRenderer font = client.font;
+            int vertical = face.getStepY();
+            if (vertical != 0) poses.mulPose(Vector3f.ZP.rotationDegrees(
+                    DialDetail.plateRotation(client.gameRenderer.getMainCamera().getYRot(), vertical)));
+            String[] words = DialDetail.nameplate(entity.getBlockState().getBlock().getName().getString());
+            for (int i = 0; i < words.length; i++) {
+                poses.pushPose();
+                poses.translate(0, words.length == 1 ? 0 : 0.068 - i * 0.136, 0);
+                poses.mulPose(Vector3f.YP.rotationDegrees(180));
+                int width = font.width(words[i]);
+                float size = Math.min(0.013f, 0.46f / Math.max(1, width));
+                poses.scale(size, -size, size);
+                font.drawInBatch(words[i], -width * 0.5f, -4, 0xFFFFEACA, false,
+                        poses.last().pose(), buffers, false, 0, light);
+                poses.popPose();
+            }
+            poses.popPose();
+            return;
+        }
         if (!entity.legend().isEmpty() && dx * dx + dy * dy + dz * dz < DialDetail.LEGEND * DialDetail.LEGEND) {
             FontRenderer font = client.font;
             poses.pushPose();

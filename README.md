@@ -9,6 +9,10 @@ The six base instruments come first, followed by the instruments from each
 installed integration, grouped by mod. If the tab is hidden, use the page
 arrows above the inventory.
 
+![The Machinometry Creative tab with all four add-ons installed](docs/catalogue.png)
+
+Look closely at an idle dial to see the instrument name. When a reading becomes available, the moving needle takes its place. A connected instrument can read zero. A nameplate alone means there is no reading yet.
+
 | Instrument | What you can read |
 | --- | --- |
 | Item Flow Meter | Committed item transfers and lifetime count |

@@ -23,10 +23,18 @@ def verify(repo):
         return unpack('>II',png[16:24])
     checked = set()
     designs = {}
+    fronts = {}
 
     count = 0
     for f in (art/'blockstates').glob('*.json'):
-        for key, state in json.loads(f.read_text())['variants'].items():
+        data = json.loads(f.read_text())
+        if 'multipart' in data:
+            variants = {','.join(k+'='+v for k,v in part['when'].items()): part['apply']
+                        for part in data['multipart']}
+            assert len(variants) == len(data['multipart']) == 24, f
+        else:
+            variants = data['variants']
+        for key, state in variants.items():
             count += 1
             if state['model'] in checked:
                 continue
@@ -37,13 +45,26 @@ def verify(repo):
                 model = load(model['parent'])
                 palette = model['textures'] | palette
             elements = model['elements']
-            if art.name != 'machinometry':
+            if 'clamp=' in key:
+                # The outside of the holder can enter the adjacent cell. Its
+                # bore must never intersect the pipe or swept shaft volume.
+                transverse = 0 if state['model'].endswith('_vertical') else 1
+                radius = 4 if 'pipe_clamp' in state['model'] else 5
+                for e in elements:
+                    assert 16 <= e['from'][2] < e['to'][2] <= 32
+                    assert any(e['to'][i] <= c-radius or e['from'][i] >= c+radius
+                               for i,c in [(transverse,8),(2,24)]), (f,key,e)
+            elif art.name != 'machinometry':
                 assert palette['lamp'].endswith('/alert') == key.endswith('powered=true'), (f,key)
                 assert any(e['faces'].get('north', {}).get('texture') == '#lamp' for e in elements)
                 if key.endswith('powered=false'):
                     design = json.dumps(model, sort_keys=True)
                     assert design not in designs, (f, designs.get(design))
                     designs[design] = f
+                    front = tuple((tuple(e['from']), tuple(e['to']), palette[e['faces']['north']['texture'][1:]])
+                                  for e in elements if e['from'][2] == 2)
+                    assert front not in fronts, (f, fronts.get(front))
+                    fronts[front] = f
                 # Keep the needle hub and the complete numeric legend over glass.
                 glass = {(x,y) for e in elements if e['from'][2] == 2
                          and e['faces'].get('north', {}).get('texture') == '#face'

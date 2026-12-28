@@ -60,10 +60,10 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T>
             MultiBufferSource buffers, int light, int overlay) {
         float fraction = entity instanceof ProbeBlockEntity probe ? probe.needle(partial)
                 : ((StorageGauge) entity).needle(partial);
-        if (fraction < 0) return;
         var camera = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         var pos = entity.getBlockPos();
         double distanceSq = camera.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5);
+        if (fraction < 0 && distanceSq >= DialDetail.LEGEND * DialDetail.LEGEND) return;
         poses.pushPose();
         poses.translate(0.5, 0.5, 0.5);
         var facing = entity instanceof ProbeBlockEntity ? ProbeBlock.FACING
@@ -77,6 +77,25 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T>
             default -> {}
         }
         poses.translate(0, 0, -0.385);
+        if (fraction < 0) {
+            int vertical = entity.getBlockState().getValue(facing).getStepY();
+            if (vertical != 0) poses.mulPose(Axis.ZP.rotationDegrees(
+                    DialDetail.plateRotation(net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getYRot(), vertical)));
+            String[] words = DialDetail.nameplate(entity.getBlockState().getBlock().getName().getString());
+            for (int i = 0; i < words.length; i++) {
+                poses.pushPose();
+                poses.translate(0, words.length == 1 ? 0 : 0.068 - i * 0.136, 0);
+                poses.mulPose(Axis.YP.rotationDegrees(180));
+                int width = font.width(words[i]);
+                float size = Math.min(0.013f, 0.46f / Math.max(1, width));
+                poses.scale(size, -size, size);
+                font.drawInBatch(words[i], -width * 0.5f, -4, 0xFFFFEACA, false,
+                        poses.last().pose(), buffers, net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, light);
+                poses.popPose();
+            }
+            poses.popPose();
+            return;
+        }
         if (entity instanceof ProbeBlockEntity probe && !probe.legend().isEmpty()
                 && distanceSq < DialDetail.LEGEND * DialDetail.LEGEND) {
             poses.pushPose();

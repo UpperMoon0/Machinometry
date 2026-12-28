@@ -2,6 +2,7 @@ package com.nstut.machinometry.api;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -35,6 +36,9 @@ public class ProbeBlock extends ProbeBase implements EntityBlock {
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FACING, POWERED);
     }
+
+    /** Called once on the first scheduled sample of each loaded probe. Do not load neighbouring chunks. */
+    public void onFirstSample(ServerLevel level, BlockPos pos) {}
 
     @Override public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getClickedFace());

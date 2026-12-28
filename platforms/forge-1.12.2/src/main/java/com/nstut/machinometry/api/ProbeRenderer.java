@@ -32,7 +32,6 @@ public final class ProbeRenderer extends TileEntitySpecialRenderer<ProbeBlockEnt
     @Override public void render(ProbeBlockEntity entity, double x, double y, double z, float partial,
                                  int destroyStage, float alpha) {
         float fraction = entity.needle(partial);
-        if (fraction < 0) return;
         net.minecraft.block.state.IBlockState state = entity.getWorld().getBlockState(entity.getPos());
         if (!(state.getBlock() instanceof ProbeBlock)) return;
         // The dispatcher supplies coordinates relative to the interpolated view entity.
@@ -54,13 +53,34 @@ public final class ProbeRenderer extends TileEntitySpecialRenderer<ProbeBlockEnt
         // Inline port faces reach the block boundary. Gauge faces are recessed two pixels.
         GlStateManager.translate(0, 0, ((ProbeBlock) state.getBlock()).inline() ? -0.505 : -0.385);
         GlStateManager.rotate(180, 0, 1, 0);
+        if (fraction < 0) {
+            if (dx * dx + dy * dy + dz * dz < DialDetail.LEGEND * DialDetail.LEGEND) {
+                if (face.getYOffset() != 0) GlStateManager.rotate(DialDetail.plateRotation(
+                        Minecraft.getMinecraft().getRenderManager().playerViewY, -face.getYOffset()), 0, 0, 1);
+                String[] words = DialDetail.nameplate(state.getBlock().getLocalizedName());
+                for (int i = 0; i < words.length; i++) {
+                    GlStateManager.pushMatrix();
+                    int width = Minecraft.getMinecraft().fontRenderer.getStringWidth(words[i]);
+                    float scale = Math.min(0.013f, 0.46f / Math.max(1, width));
+                    GlStateManager.translate(0, words.length == 1 ? 0 : 0.068 - i * 0.136, 0);
+                    GlStateManager.scale(scale, -scale, scale);
+                    Minecraft.getMinecraft().fontRenderer.drawString(words[i], -width / 2, -4, 0xFFFFEACA);
+                    GlStateManager.popMatrix();
+                }
+            }
+            GlStateManager.color(1, 1, 1, 1);
+            GlStateManager.enableLighting();
+            GlStateManager.popMatrix();
+            return;
+        }
         if (entity.powered) {
-            // Match the housing lamp's four-by-two texel crop exactly.
+            // The Create alarm window sits above the dial. Other windows are below.
             GlStateManager.pushMatrix();
             GlStateManager.scale(1f / 16, -1f / 16, 1f / 16);
             GlStateManager.color(1, 1, 1, 1);
             bindTexture(ALERT);
-            Gui.drawModalRectWithCustomSizedTexture(-2, 5, 6, 7, 4, 2, 16, 16);
+            boolean crown = "machinometry_create".equals(state.getBlock().getRegistryName().getNamespace());
+            Gui.drawModalRectWithCustomSizedTexture(-2, crown ? -7 : 6, 6, 7, 4, 1, 16, 16);
             GlStateManager.popMatrix();
         }
         if (dx * dx + dy * dy + dz * dz < DialDetail.LEGEND * DialDetail.LEGEND && !entity.legend().isEmpty()) {
