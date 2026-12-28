@@ -23,3 +23,15 @@ Regeneration uses the JDK 21 source launcher for PackScale.java. It places the
 graduation samples directly in the north-facing dial tile before baking.
 The compiler removes faces fully covered by adjoining boxes. The verifier
 checks the remaining area of every face and the exact UV span in each state.
+
+## Integration materials
+
+The integration casings use a third ImageGen sheet, split into sixteen
+304×304 crops and passed through the same V6 checkpoint. In row order these
+are walnut, gilt, andesite, ivory, armor, turquoise, louvers, lime, quartz,
+crystal, voidstone, fluix, porcelain, titanium, azure and LCD glass.
+PackScale selects samples from these tiles at the original coordinates.
+The Create housing steps around a brass ring. Mekanism uses a vented case
+with light pipes. AE2 uses paired quartz sockets with a crystal bridge.
+Refined Storage uses ceramic panels and stacked rails. Each alarm swaps
+only the relay window, keeping the scale and pointer legible.

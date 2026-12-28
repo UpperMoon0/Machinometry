@@ -22,6 +22,8 @@ def verify(repo):
         assert png.startswith(b'\x89PNG\r\n\x1a\n')
         return unpack('>II',png[16:24])
     checked = set()
+    designs = {}
+
     count = 0
     for f in (art/'blockstates').glob('*.json'):
         for key, state in json.loads(f.read_text())['variants'].items():
@@ -35,6 +37,19 @@ def verify(repo):
                 model = load(model['parent'])
                 palette = model['textures'] | palette
             elements = model['elements']
+            if art.name != 'machinometry':
+                assert palette['lamp'].endswith('/alert') == key.endswith('powered=true'), (f,key)
+                assert any(e['faces'].get('north', {}).get('texture') == '#lamp' for e in elements)
+                if key.endswith('powered=false'):
+                    design = json.dumps(model, sort_keys=True)
+                    assert design not in designs, (f, designs.get(design))
+                    designs[design] = f
+                # Keep the needle hub and the complete numeric legend over glass.
+                glass = {(x,y) for e in elements if e['from'][2] == 2
+                         and e['faces'].get('north', {}).get('texture') == '#face'
+                         for x in range(e['from'][0],e['to'][0])
+                         for y in range(e['from'][1],e['to'][1])}
+                assert all((x,y) in glass for x in range(4,12) for y in range(4,10)), (f,key)
             for a,b in combinations(elements,2):
                 overlap = [min(a['to'][i],b['to'][i])-max(a['from'][i],b['from'][i]) for i in range(3)]
                 assert min(overlap) <= 0, (f,key,a['name'],b['name'])
@@ -62,6 +77,9 @@ def verify(repo):
                     assert dimensions_of(tile) == (16,16)
                     u,v,x,y = face['uv']
                     assert all(type(n) is int and 0<=n<=16 for n in (u,v,x,y))
+                    if side == 'north' and face['texture'] == '#face':
+                        assert [u,v,x,y] == [16-element['to'][0], 16-element['to'][1],
+                                             16-element['from'][0], 16-element['from'][1]], (f,key,element)
                     assert x > u and y > v and (x-u,y-v) == tuple(dimensions[i] for i in AXES[side]), (f,key,face)
     assert count > 0
     print(repo, count, 'states with one texel per model pixel')
