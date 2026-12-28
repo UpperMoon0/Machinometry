@@ -30,6 +30,7 @@ public final class RedstoneScreen extends UiScreen {
     private final ChestMenu menu;
     private final Component instrument;
     private final String unit;
+    private final boolean flow;
     private final Signal<Boolean> enabled;
     private final Signal<String> op, threshold, side, mode, missing, units, band, scale, duration;
     private final Signal<String> error = Signals.of("");
@@ -51,6 +52,8 @@ public final class RedstoneScreen extends UiScreen {
                 .filter(block -> block.getName().equals(instrument))
                 .findFirst().map(block -> new ItemStack(block)).orElseGet(() -> new ItemStack(Items.COMPARATOR));
         unit = args.length > 2 ? args[2].toString() : "";
+        flow = !gauge.isEmpty() && BuiltInRegistries.ITEM.getKey(gauge.getItem()).getNamespace().equals("machinometry")
+                && BuiltInRegistries.ITEM.getKey(gauge.getItem()).getPath().endsWith("_flow_meter");
         var s = control.snapshot();
         enabled = Signals.of(s.enabled);
         op = Signals.of(s.op);
@@ -58,7 +61,7 @@ public final class RedstoneScreen extends UiScreen {
         side = Signals.of(s.side);
         mode = Signals.of(s.mode);
         missing = Signals.of(s.missing);
-        units = Signals.of(s.relative ? "%" : "native");
+        units = Signals.of((s.relative ? "%" : "native") + (flow ? Integer.toString(s.window) : ""));
         band = Signals.of(s.band.toPlainString());
         scale = Signals.of(s.scale == null ? "" : s.scale.toPlainString());
         duration = Signals.of(Integer.toString(s.duration));
@@ -184,11 +187,19 @@ public final class RedstoneScreen extends UiScreen {
         return select;
     }
 
+    private int selectedWindow() {
+        return units.get().endsWith("200") ? 200 : units.get().endsWith("20") ? 20 : 1;
+    }
+
+    private String selectedUnit() {
+        return flow && selectedWindow() != 1 ? unit.replace("/t", "/s") : unit;
+    }
+
     private Component summary() {
         if (!error.get().isEmpty() && draft() == null) return msg(error.get());
         if (!enabled.get()) return msg("disabled");
         if (side.get().equals("none")) return msg("unrouted");
-        return msg("summary", op.get(), threshold.get(), units.get().equals("%") ? "%" : unit, msg(mode.get()));
+        return msg("summary", op.get(), threshold.get(), units.get().startsWith("%") ? "%" : selectedUnit(), msg(mode.get()));
     }
 
     private final com.nstut.openui.api.ButtonWidget[] faces = new com.nstut.openui.api.ButtonWidget[6];
@@ -245,8 +256,17 @@ public final class RedstoneScreen extends UiScreen {
         var comparison = new HelpSelect(op);
         for (int i = 0; i < PanelEdit.OPS.length; i++) comparison.choice(PanelEdit.OPS[i], msg("op" + i), tip("op" + i), null);
         var measure = new HelpSelect(units);
-        measure.choice("%", msg("percent"), tip("percent"), null);
-        measure.choice("native", uiWidth() < 372 ? msg("nativeShort") : msg("native", unit), msg("help.native", unit), null);
+        if (flow) {
+            for (int ticks : new int[]{1, 20, 200}) {
+                var help = tip("window" + ticks);
+                String rate = ticks == 1 ? unit : unit.replace("/t", "/s");
+                measure.choice("%" + ticks, msg("window" + ticks, "%"), help, null);
+                measure.choice("native" + ticks, msg("window" + ticks, rate.replace("droplets", "dr")), help, null);
+            }
+        } else {
+            measure.choice("%", msg("percent"), tip("percent"), null);
+            measure.choice("native", uiWidth() < 372 ? msg("nativeShort") : msg("native", unit), msg("help.native", unit), null);
+        }
         var header = Ui.row(Ui.icon(gauge), Ui.heading(instrument).nowrap().ellipsis().flex(),
                 Ui.text(msg("alarm")).tooltip(tip("alarm")), Ui.toggle(enabled).tooltip(tip("alarm")), themeButton()).gap(7).align(Alignment.CENTER);
         var condition = Ui.row(field("condition", comparison), field("threshold", number(threshold, 32)),
@@ -280,7 +300,9 @@ public final class RedstoneScreen extends UiScreen {
 
     private RedstoneControl.Settings draft() {
         var draft = new RedstoneControl.Settings(enabled.get());
-        draft.relative = units.get().equals("%");
+        draft.relative = units.get().startsWith("%");
+        draft.explicitWindow = flow;
+        draft.window = selectedWindow();
         draft.op = op.get();
         draft.side = side.get();
         draft.mode = mode.get();

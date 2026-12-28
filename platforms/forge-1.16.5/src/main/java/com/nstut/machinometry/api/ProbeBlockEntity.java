@@ -17,7 +17,9 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.text.*;
 import com.nstut.machinometry.forge.MachinometryForge;
 
-public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity, ComputerReadings.Source {
+public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity, ComputerReadings.Source, com.nstut.machinometry.core.RedstoneControl.Target {
+    @Override public com.nstut.machinometry.core.RedstoneControl control() { return control; }
+
     private Reading current = Reading.unavailable();
     private final History history = new History(60);
     private WeakReference<TileEntity> lastTarget = new WeakReference<>(null);

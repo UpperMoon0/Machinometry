@@ -38,13 +38,18 @@ final class FabricContent {
         registerBlock(InstrumentKind.TANK_GAUGE, TANK_GAUGE);
         registerBlock(InstrumentKind.ENERGY_GAUGE, ENERGY_GAUGE);
 
+        Item configurator = Registry.register(BuiltInRegistries.ITEM, id("gauge_configurator"),
+                new com.nstut.machinometry.core.GaugeConfigurator(new Item.Properties().stacksTo(1)));
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, id("instruments"),
                 FabricItemGroup.builder()
                         .title(Component.translatable("itemGroup.machinometry"))
                         .icon(() -> new ItemStack(ITEM_FLOW_METER))
-                        .displayItems((parameters, output) -> ProbeTypes.populateTab(output,
+                        .displayItems((parameters, output) -> {
+                            output.accept(configurator);
+                            ProbeTypes.populateTab(output,
                                 ITEM_FLOW_METER, FLUID_FLOW_METER, ENERGY_FLOW_METER,
-                                INVENTORY_GAUGE, TANK_GAUGE, ENERGY_GAUGE))
+                                INVENTORY_GAUGE, TANK_GAUGE, ENERGY_GAUGE);
+                        })
                         .build());
 
         FLOW_METER_BLOCK_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, id("flow_meter"),

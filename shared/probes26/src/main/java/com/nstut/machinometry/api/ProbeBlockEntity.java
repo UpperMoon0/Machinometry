@@ -13,7 +13,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 
-public final class ProbeBlockEntity extends ProbeData implements ComputerReadings.Source {
+public final class ProbeBlockEntity extends ProbeData implements ComputerReadings.Source, com.nstut.machinometry.core.RedstoneControl.Target {
+    @Override public com.nstut.machinometry.core.RedstoneControl control() { return control; }
+
     private Reading current = Reading.unavailable();
     private final History history = new History(60);
     private WeakReference<BlockEntity> lastTarget = new WeakReference<>(null);

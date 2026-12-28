@@ -154,7 +154,7 @@ final class GuideInspection {
             var exists = Class.forName("net.createmod.ponder.api.registration.SceneRegistryAccess")
                     .getMethod("doScenesExistForId", ResourceLocation.class);
             for (var id : BuiltInRegistries.ITEM.keySet()) {
-                if (!id.getNamespace().startsWith("machinometry")) continue;
+                if (!id.getNamespace().startsWith("machinometry") || !BuiltInRegistries.BLOCK.containsKey(id)) continue;
                 boolean ae = id.getNamespace().equals("machinometry_ae2");
                 boolean create = id.getNamespace().equals("machinometry_create");
                 boolean scene = (boolean) exists.invoke(access, id);

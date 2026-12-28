@@ -32,6 +32,7 @@ public final class RedstonePanel {
             case 9: case 18: return "-" + step().toPlainString();
             case 10: return s.threshold.toPlainString() + (s.relative ? "%" : "");
             case 11: case 20: return "+" + step().toPlainString();
+            case 12: return s.window == 1 ? "tick" : (s.window / 20) + "s";
             case 13: return step().toPlainString();
             case 15: case 24: return "-";
             case 16: return s.scale == null ? "auto" : s.scale.toPlainString();
@@ -70,6 +71,10 @@ public final class RedstonePanel {
                 BigDecimal value = s.threshold.add(slot == 9 ? delta.negate() : delta);
                 if (s.relative) value = value.max(BigDecimal.ZERO).min(BigDecimal.valueOf(100));
                 edit = s.op + value.toPlainString() + (s.relative ? "%" : "");
+                break;
+            case 12:
+                if (!control.isFlow()) return false;
+                edit = s.window == 1 ? "window=1s" : s.window == 20 ? "window=10s" : "window=tick";
                 break;
             case 13:
                 exponent = exponent == 6 ? -3 : exponent + 1;

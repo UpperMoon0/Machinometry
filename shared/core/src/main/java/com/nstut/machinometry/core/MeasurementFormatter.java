@@ -10,8 +10,14 @@ public final class MeasurementFormatter {
     }
 
     public static String flow(InstrumentKind kind, RateTracker tracker, String unit) {
-        return kind.displayName() + ": " + compact(tracker.oneSecondRate()) + " " + unit + "/s"
-                + " (10s " + compact(tracker.tenSecondRate()) + " " + unit + "/s, total "
+        return flow(kind, tracker, unit, 1);
+    }
+
+    public static String flow(InstrumentKind kind, RateTracker tracker, String unit, int ticks) {
+        String primary = tracker.ready(ticks) ? compact(tracker.reading(ticks).doubleValue()) + " " + unit
+                + (ticks == 1 ? "/t" : "/s (" + (ticks / 20) + "s)") : "warming up";
+        return kind.displayName() + ": " + primary
+                + " (1s " + compact(tracker.oneSecondRate()) + " " + unit + "/s, 10s " + compact(tracker.tenSecondRate()) + " " + unit + "/s, total "
                 + compact(tracker.total()) + " " + unit + ")";
     }
 

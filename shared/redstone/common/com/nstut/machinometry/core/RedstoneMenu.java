@@ -14,7 +14,7 @@ public final class RedstoneMenu extends PanelMenuBase {
     private static final Item[] ICONS = {
         Items.LEVER, Items.COMPARATOR, Items.QUARTZ, Items.COMPASS, Items.REPEATER, Items.BARRIER,
         Items.PAPER, Items.TRIPWIRE_HOOK, Items.TNT,
-        Items.REDSTONE, Items.REDSTONE_TORCH, Items.EMERALD, null, Items.SPYGLASS, null,
+        Items.REDSTONE, Items.REDSTONE_TORCH, Items.EMERALD, Items.CLOCK, Items.SPYGLASS, null,
         Items.REDSTONE, Items.GOLD_INGOT, Items.EMERALD,
         Items.REDSTONE, Items.SLIME_BALL, Items.EMERALD, null, null, null,
         Items.REDSTONE, Items.CLOCK, Items.EMERALD
@@ -76,7 +76,7 @@ public final class RedstoneMenu extends PanelMenuBase {
 
     private void paint() {
         for (int i = 0; i < ICONS.length; i++) {
-            if (ICONS[i] == null) continue;
+            if (ICONS[i] == null || (i == 12 && !control.isFlow())) continue;
             var item = new ItemStack(ICONS[i]);
             label(item, Component.translatable("machinometry.redstone." + i, panel.label(i)));
             getContainer().setItem(i, item);

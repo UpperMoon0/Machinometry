@@ -76,8 +76,8 @@ A Ponder lesson needs the blocks it demonstrates. If an optional machine mod is 
 
 ## Placement and readings
 
-The gauge faces you when placed. Put the monitored machine behind it and
-watch the needle as the amount changes. A comparator reports the fill level.
+Click any face of the monitored machine, including the top or bottom. The gauge faces out.
+Watch the needle as the amount changes. A comparator reports the fill level.
 A hidden needle means there is no usable reading. Check the machine's side
 configuration and make sure the target chunk is loaded.
 
@@ -86,8 +86,7 @@ configuration and make sure the target chunk is loaded.
 Flow meters never initiate transfers or store resources. A machine or pipe
 can push into the rear or pull from the front. Two passive inventories with
 a meter between them stay idle.
-For example, aim an item meter toward a chest and push items into the
-opposite side. A rejected or simulated insertion adds nothing to the count.
+To build a vertical line, place the meter on top of the source. The white output points up. Put a chest above it and let the source push into the red input below. A rejected or simulated insertion adds nothing to the count.
 A partly accepted stack adds only the accepted items. Changes inside the
 chest do not count as transfers through the meter.
 
@@ -99,6 +98,16 @@ hysteresis, pulse length and missing-reading behavior. Use a comparator for
 a proportional output. For a reusable preset, rename paper in an anvil to
 `>=80% h=5 north level` and use it on a gauge.
 See the [panel map and automation examples](docs/redstone.md).
+
+### Copy settings with the Gauge Configurator
+
+Craft a **Gauge Configurator** with two iron ingots, one redstone dust and one paper. Put the ingots in a vertical pair, the dust beside the upper ingot and the paper above the dust.
+
+1. Configure the first instrument and apply the changes.
+2. Hold the Configurator and **sneak-right-click** the source. The tool keeps one saved configuration until you copy another.
+3. **Right-click** any number of other instruments of the same type to paste. A Tank Gauge accepts settings from another Tank Gauge. An Energy Gauge keeps its own settings if you try to paste that copy.
+
+The tool copies alarm settings, output faces, scale and flow interval. North stays north even when the new dial faces another direction. Machine bindings, placement, readings, counters and active alarm state stay out of the copy. A changed trigger can reset the destination alarm. Check the connected machinery before applying it.
 
 ## Computers
 

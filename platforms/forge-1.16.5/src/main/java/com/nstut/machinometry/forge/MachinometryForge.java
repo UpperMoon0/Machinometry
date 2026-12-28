@@ -37,6 +37,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 
 @Mod("machinometry")
 public final class MachinometryForge {
+    private static RegistryObject<Item> CONFIGURATOR;
     public static final RegistryObject<TileEntityType<ProbeBlockEntity>> TYPE;
     public static final RegistryObject<TileEntityType<FlowMeterBlockEntity>> FLOW;
     private static final DeferredRegister<TileEntityType<?>> TYPES =
@@ -59,6 +60,7 @@ public final class MachinometryForge {
         }
 
         @Override public void fillItemList(net.minecraft.util.NonNullList<ItemStack> items) {
+            items.add(new ItemStack(CONFIGURATOR.get()));
             ProbeBlock.BLOCKS.stream().filter(block -> block instanceof Meter)
                     .map(ItemStack::new).forEach(items::add);
             ProbeBlock.BLOCKS.stream().filter(block -> !(block instanceof Meter))
@@ -71,6 +73,7 @@ public final class MachinometryForge {
         if (net.minecraftforge.fml.ModList.get().isLoaded("computercraft")) MeterPeripheral.register();
         DeferredRegister<Block> blocks = DeferredRegister.create(ForgeRegistries.BLOCKS, "machinometry");
         DeferredRegister<Item> items = DeferredRegister.create(ForgeRegistries.ITEMS, "machinometry");
+        CONFIGURATOR = items.register("gauge_configurator", GaugeConfigurator::new);
         for (InstrumentKind kind : InstrumentKind.values()) {
             RegistryObject<Meter> block = blocks.register(kind.id(), () -> new Meter(kind));
             items.register(kind.id(), () -> new BlockItem(block.get(), new Item.Properties().tab(ItemGroup.TAB_REDSTONE)));
@@ -93,9 +96,9 @@ public final class MachinometryForge {
             super(dial(kind), (level, target, side) -> gauge(kind, level, target, side), 5);
             this.kind = kind;
         }
-        @Override public DirectionProperty facing() { return BlockStateProperties.HORIZONTAL_FACING; }
+        @Override public DirectionProperty facing() { return BlockStateProperties.FACING; }
         @Override public BlockState getStateForPlacement(BlockItemUseContext context) {
-            return defaultBlockState().setValue(facing(), context.getHorizontalDirection().getOpposite());
+            return defaultBlockState().setValue(facing(), context.getClickedFace());
         }
         @Override public VoxelShape getShape(BlockState state, IBlockReader world, BlockPos pos, ISelectionContext context) {
             return housing(state.getValue(facing()), kind.isFlowMeter());
@@ -136,7 +139,7 @@ public final class MachinometryForge {
 
     public static final class FlowMeterBlockEntity extends ProbeBlockEntity implements com.nstut.machinometry.api.ComputerReadings.Source {
         @Override public java.util.Map<String, Object> computerReading() {
-            return control.annotate(com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, false));
+            return control.annotate(com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, false, control.window()));
         }
 
         private final RateTracker rateTracker = new RateTracker();
@@ -152,7 +155,7 @@ public final class MachinometryForge {
                 control.flowKind(kind().name(), false);
                 scaleResolved = true;
             }
-            return control.flowSample(rateTracker.lastTick(), gameTime);
+            return control.flowSample(rateTracker, gameTime);
         }
         private final IItemHandler itemInput = new ItemProxy(true);
         private final IItemHandler itemOutput = new ItemProxy(false);
@@ -170,7 +173,7 @@ public final class MachinometryForge {
 
         public FlowMeterBlockEntity() { super(FLOW.get()); }
         private InstrumentKind kind() { return ((Meter) getBlockState().getBlock()).kind; }
-        private Direction outputDirection() { return getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING); }
+        private Direction outputDirection() { return getBlockState().getValue(BlockStateProperties.FACING); }
         private Direction inputDirection() { return outputDirection().getOpposite(); }
 
         private void record(long amount) {

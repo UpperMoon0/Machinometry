@@ -14,7 +14,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 
 public final class MeterTest {
@@ -24,7 +23,7 @@ public final class MeterTest {
         var barrel = meter.east();
         test.setBlock(barrel, Blocks.BARREL);
         test.setBlock(meter, FabricContent.ITEM_FLOW_METER.defaultBlockState()
-                .setValue(HorizontalDirectionalBlock.FACING, Direction.EAST));
+                .setValue(com.nstut.machinometry.api.ProbeBlock.FACING, Direction.EAST));
         var inventory = test.getBlockEntity(barrel, BarrelBlockEntity.class);
         var entity = test.getBlockEntity(meter, FlowMeterBlockEntity.class);
         var input = ItemStorage.SIDED.find(test.getLevel(), test.absolutePos(meter), Direction.WEST);
@@ -69,13 +68,57 @@ public final class MeterTest {
     }
 
     @GameTest(maxTicks = 100)
+    public void copyGaugeSettings(GameTestHelper test) {
+        var src = new BlockPos(2,2,2);
+        var dst = src.east();
+        var wrong = src.west();
+        test.setBlock(src, FabricContent.ITEM_FLOW_METER);
+        test.setBlock(dst, FabricContent.ITEM_FLOW_METER.defaultBlockState()
+                .setValue(com.nstut.machinometry.api.ProbeBlock.FACING, Direction.UP));
+        test.setBlock(wrong, FabricContent.ENERGY_FLOW_METER);
+        var a = test.getBlockEntity(src, FlowMeterBlockEntity.class);
+        var b = test.getBlockEntity(dst, FlowMeterBlockEntity.class);
+        var c = test.getBlockEntity(wrong, FlowMeterBlockEntity.class);
+        a.control.configure(">=5 h=1 window=1s up,north pulse=8 missing=hold");
+        var tool = net.minecraft.core.registries.BuiltInRegistries.ITEM
+                .getOptional(FabricContent.id("gauge_configurator")).orElseThrow();
+        var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+        var player = test.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setItemInHand(hand, new net.minecraft.world.item.ItemStack(tool));
+        java.util.function.Consumer<BlockPos> click = relative -> {
+            var pos = test.absolutePos(relative);
+            var hit = new net.minecraft.world.phys.BlockHitResult(
+                    net.minecraft.world.phys.Vec3.atCenterOf(pos), Direction.NORTH, pos, false);
+            tool.useOn(new net.minecraft.world.item.context.UseOnContext(player, hand, hit));
+        };
+        String old = b.control.save();
+        click.accept(dst);
+        test.assertTrue(old.equals(b.control.save()), "Empty tool changed settings");
+        player.setShiftKeyDown(true);
+        click.accept(src);
+        player.setShiftKeyDown(false);
+        player.setItemInHand(hand, player.getItemInHand(hand).copy());
+        click.accept(wrong);
+        test.assertTrue(old.equals(c.control.save()), "Pasted across instrument types");
+        player.getAbilities().mayBuild = false;
+        click.accept(dst);
+        test.assertTrue(old.equals(b.control.save()), "Read-only paste succeeded");
+        player.getAbilities().mayBuild = true;
+        click.accept(dst);
+        test.assertTrue(!old.equals(b.control.save()) && a.control.save().equals(b.control.save()), "Paste lost settings");
+        test.assertTrue(b.getBlockState().getValue(com.nstut.machinometry.api.ProbeBlock.FACING) == Direction.UP,
+                "Copy changed the destination orientation");
+        test.succeed();
+    }
+
+    @GameTest(maxTicks = 100)
     public void redstoneOutputs(GameTestHelper test) {
         var relative = new BlockPos(2, 2, 2);
         var pos = test.absolutePos(relative);
         var level = test.getLevel();
         test.setBlock(relative.east(), Blocks.BARREL);
         test.setBlock(relative, FabricContent.ITEM_FLOW_METER.defaultBlockState()
-                .setValue(HorizontalDirectionalBlock.FACING, Direction.EAST));
+                .setValue(com.nstut.machinometry.api.ProbeBlock.FACING, Direction.EAST));
         var flow = test.getBlockEntity(relative, FlowMeterBlockEntity.class);
         var player = test.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
         var paper = new net.minecraft.world.item.ItemStack(Items.PAPER);
@@ -113,7 +156,7 @@ public final class MeterTest {
                     && Boolean.TRUE.equals(copy.computerReading().get("latched")), "Flow latch lost after reload");
 
             test.setBlock(relative, FabricContent.INVENTORY_GAUGE.defaultBlockState()
-                    .setValue(HorizontalDirectionalBlock.FACING, Direction.WEST));
+                    .setValue(com.nstut.machinometry.api.ProbeBlock.FACING, Direction.WEST));
             configure.accept(">=7 north scale=14");
             test.runAfterDelay(7, () -> {
                 var gauge = test.getBlockEntity(relative, GaugeBlockEntity.class);
@@ -169,7 +212,7 @@ public final class MeterTest {
         var barrel = meter.west();
         test.setBlock(barrel, Blocks.BARREL);
         test.setBlock(meter, FabricContent.ITEM_FLOW_METER.defaultBlockState()
-                .setValue(HorizontalDirectionalBlock.FACING, Direction.EAST));
+                .setValue(com.nstut.machinometry.api.ProbeBlock.FACING, Direction.EAST));
         var inventory = test.getBlockEntity(barrel, BarrelBlockEntity.class);
         inventory.setItem(0, new net.minecraft.world.item.ItemStack(Items.IRON_INGOT, 7));
         var entity = test.getBlockEntity(meter, FlowMeterBlockEntity.class);
@@ -257,7 +300,7 @@ public final class MeterTest {
         var meter = new BlockPos(2, 2, 2);
         test.setBlock(meter.west(), Blocks.SMOOTH_BASALT);
         test.setBlock(meter, FabricContent.ITEM_FLOW_METER.defaultBlockState()
-                .setValue(HorizontalDirectionalBlock.FACING, Direction.EAST));
+                .setValue(com.nstut.machinometry.api.ProbeBlock.FACING, Direction.EAST));
         Loop.install();
         var port = test.getBlockEntity(meter, FlowMeterBlockEntity.class).itemStorage(Direction.EAST);
         var cursor = port.iterator();

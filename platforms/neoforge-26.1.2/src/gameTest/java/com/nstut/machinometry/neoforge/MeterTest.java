@@ -18,7 +18,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 
 @EventBusSubscriber(modid = MachinometryNeoForge.MOD_ID)
@@ -40,13 +39,13 @@ public final class MeterTest {
 
     public static void transfer(GameTestHelper test) {
         var meter = new BlockPos(2, 2, 2);
-        var barrel = meter.east();
+        var barrel = meter.above();
         test.setBlock(barrel, Blocks.BARREL);
         test.setBlock(meter, MachinometryNeoForge.ITEM_FLOW_METER.get().defaultBlockState()
-                .setValue(HorizontalDirectionalBlock.FACING, Direction.EAST));
+                .setValue(com.nstut.machinometry.api.ProbeBlock.FACING, Direction.UP));
         var inventory = test.getBlockEntity(barrel, BarrelBlockEntity.class);
         var entity = test.getBlockEntity(meter, FlowMeterBlockEntity.class);
-        var input = test.getLevel().getCapability(Capabilities.Item.BLOCK, test.absolutePos(meter), Direction.WEST);
+        var input = test.getLevel().getCapability(Capabilities.Item.BLOCK, test.absolutePos(meter), Direction.DOWN);
         test.assertTrue(input != null, "No rear item port");
         var iron = ItemResource.of(Items.IRON_INGOT);
         try (var outer = Transaction.openRoot()) {
@@ -72,8 +71,8 @@ public final class MeterTest {
         test.assertTrue(entity.readout().contains("total 7 items"), "Rejected transfer counted");
         // Only external transport may move items, even with both ports connected.
         test.setBlock(barrel, Blocks.BARREL);
-        test.setBlock(meter.west(), Blocks.BARREL);
-        var source = test.getBlockEntity(meter.west(), BarrelBlockEntity.class);
+        test.setBlock(meter.below(), Blocks.BARREL);
+        var source = test.getBlockEntity(meter.below(), BarrelBlockEntity.class);
         var sink = test.getBlockEntity(barrel, BarrelBlockEntity.class);
         source.setItem(0, new net.minecraft.world.item.ItemStack(Items.IRON_INGOT, 13));
         test.runAfterDelay(40, () -> {

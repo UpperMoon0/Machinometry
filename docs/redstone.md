@@ -14,6 +14,22 @@ On Create, Mekanism, AE2, Refined Storage and standalone instruments, the same s
 
 Forge 1.12.2 and 1.16.5 use an OpenUI button panel with immediate updates. Without OpenUI, the same interaction opens a vanilla button panel. Fabric 26.1.2 uses that fallback because OpenUI 0.0.20 has no published build for this target.
 
+## Copy a complete rule
+
+Use the [Gauge Configurator](../README.md#copy-settings-with-the-gauge-configurator) for repeated setups. Sneak-use copies the saved rule. Use without sneaking applies it immediately to another instance of the exact same instrument, including add-on gauges. Output sides keep their world directions. Applying an identical rule again leaves an active pulse or latch alone.
+
+## Choose a flow interval
+
+On a foundation flow meter, choose the interval in **Units** on the modern OpenUI panel or use the interval clock on the modern vanilla panel. Named paper accepts the following settings.
+
+| Setting | Primary reading | When ready |
+| --- | --- | --- |
+| `window=tick` | Amount accepted in the last completed tick | After the first sample |
+| `window=1s` | Sum over 20 ticks | After 20 samples |
+| `window=10s` | Average per second over 200 ticks | After 200 samples |
+
+A newly loaded meter needs a full interval before reporting the selected rate. The missing-reading policy applies while it warms up. An idle meter still observes zero crossings. Automatic full scale for a per-second rate is 20 times the per-tick scale. Review absolute thresholds, hysteresis and manual scale when changing the interval. A named preset can set all of them together, for example `window=1s >=32 h=4 scale=64 north`.
+
 ## Set up a warning lamp
 
 Mount a Chemical Tank Gauge on a public tank. Put a lamp immediately north of the gauge. Enable the alarm. Choose **At least**, **Percent**, **Level** and the **North** output only. Enter **80** for the threshold and **5** for hysteresis. Choose **Apply**.
@@ -76,4 +92,4 @@ A comparison enables the alarm. Changing the alarm rule rearms it. Changing only
 - A level alarm emits 15 while the condition holds. A pulse starts once when the condition becomes true and defaults to four game ticks. A latch stays on until reset, including after a world reload. In-progress pulses end on reload. Settings take effect on the next measurement at the latest.
 - Missing readings default to low. With an enabled alarm, high gives 15 on both outputs. Hold retains the last outputs while loaded, with pulses still expiring. Missing readings can override a latched output until measurement resumes. An available zero is evaluated normally.
 - The six foundation instruments and all add-ons support comparator and alarm output. Integration probes start at 100% on all faces. Modern foundation alarms start disabled. Legacy storage gauges keep their original 100% default. Existing percentage settings are migrated.
-- Foundation flow controls use committed movement in the **last completed game tick**. Automatic full scale is 64 items, 1,000 mB (81,000 Fabric droplets), or 1,000 energy units per tick. A comparator may miss very short events. Use a pulse or latch to stretch them. Meters never initiate a transfer. Add-on instruments retain their own measurement intervals and units.
+- Foundation flow controls default to committed movement in the **last completed game tick**. Automatic full scale is 64 items, 1,000 mB (81,000 Fabric droplets), or 1,000 energy units per tick. A comparator may miss very short events. Use a pulse or latch to stretch them. Meters never initiate a transfer. Add-on instruments retain their own measurement intervals and units.

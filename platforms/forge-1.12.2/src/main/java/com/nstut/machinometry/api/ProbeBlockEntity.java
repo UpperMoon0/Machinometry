@@ -15,7 +15,9 @@ import net.minecraft.network.play.server.SPacketUpdateTileEntity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.text.*;
 
-public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerReadings.Source {
+public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerReadings.Source, com.nstut.machinometry.core.RedstoneControl.Target {
+    @Override public com.nstut.machinometry.core.RedstoneControl control() { return control; }
+
     private Reading current = Reading.unavailable();
     private final History history = new History(60);
     private WeakReference<TileEntity> lastTarget = new WeakReference<>(null);

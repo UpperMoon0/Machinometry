@@ -63,6 +63,7 @@ public class ProbeBlock extends Block {
     }
 
     public static VoxelShape housing(Direction face, boolean inline) {
+        if (inline && face.getAxis() == Direction.Axis.Y) return box(1,0,1,15,16,15);
         if (inline) return face.getAxis() == Direction.Axis.X
                 ? box(0,1,1,16,15,15) : box(1,1,0,15,15,16);
         switch (face) {

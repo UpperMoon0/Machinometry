@@ -63,10 +63,20 @@ public final class ComputerReadings {
     }
 
     public static Map<String, Object> flow(InstrumentKind kind, RateTracker tracker, boolean fabric) {
+        return flow(kind, tracker, fabric, 1);
+    }
+
+    public static Map<String, Object> flow(InstrumentKind kind, RateTracker tracker, boolean fabric, int ticks) {
         String unit = kind.unit() == InstrumentKind.Unit.ITEM ? "items"
                 : kind.unit() == InstrumentKind.Unit.FLUID ? (fabric ? "droplets" : "mB")
                 : (fabric ? "E" : "FE");
-        Map<String, Object> out = header("machinometry:" + kind.id(), "flow", unit, true);
+        Map<String, Object> out = header("machinometry:" + kind.id(), "flow", unit, tracker.ready(ticks));
+        out.put("mount", "inline");
+        out.put("scope", "boundary");
+        out.put("windowTicks", ticks);
+        out.put("status", tracker.ready(ticks) ? "available" : "warming_up");
+        out.put("displayUnit", unit + (ticks == 1 ? "/t" : "/s"));
+        if (tracker.ready(ticks)) decimal(out, "displayValue", tracker.reading(ticks));
         decimal(out, "value", BigDecimal.valueOf(tracker.lastTick()));
         decimal(out, "total", BigDecimal.valueOf(tracker.total()));
         decimal(out, "peak", BigDecimal.valueOf(tracker.peakTick()));

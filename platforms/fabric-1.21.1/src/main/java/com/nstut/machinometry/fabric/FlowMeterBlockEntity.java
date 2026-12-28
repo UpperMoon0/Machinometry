@@ -15,7 +15,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import team.reborn.energy.api.EnergyStorage;
@@ -23,9 +22,11 @@ import team.reborn.energy.api.EnergyStorage;
 import java.util.Collections;
 import java.util.Iterator;
 
-final class FlowMeterBlockEntity extends BlockEntity implements com.nstut.machinometry.api.ComputerReadings.Source {
+final class FlowMeterBlockEntity extends BlockEntity implements com.nstut.machinometry.api.ComputerReadings.Source, com.nstut.machinometry.core.RedstoneControl.Target {
+    @Override public com.nstut.machinometry.core.RedstoneControl control() { return control; }
+
     @Override public java.util.Map<String, Object> computerReading() {
-        return control.annotate(com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, true));
+        return control.annotate(com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, true, control.window()));
     }
 
     final RedstoneControl control;
@@ -43,7 +44,7 @@ final class FlowMeterBlockEntity extends BlockEntity implements com.nstut.machin
     }
 
     private InstrumentKind kind() { return FabricContent.kindOf(getBlockState().getBlock()); }
-    private Direction outputDirection() { return getBlockState().getValue(HorizontalDirectionalBlock.FACING); }
+    private Direction outputDirection() { return getBlockState().getValue(com.nstut.machinometry.api.ProbeBlock.FACING); }
     private Direction inputDirection() { return outputDirection().getOpposite(); }
 
     static void serverTick(Level level, BlockPos pos, BlockState state, FlowMeterBlockEntity blockEntity) {
@@ -54,11 +55,11 @@ final class FlowMeterBlockEntity extends BlockEntity implements com.nstut.machin
     }
 
     boolean updateControl(long time) {
-        return control.flowSample(rateTracker.lastTick(), time);
+        return control.flowSample(rateTracker, time);
     }
 
     String readout() {
-        return MeasurementFormatter.flow(kind(), rateTracker, MeasurementFormatter.fabricUnit(kind()));
+        return MeasurementFormatter.flow(kind(), rateTracker, MeasurementFormatter.fabricUnit(kind()), control.window());
     }
 
     Storage<ItemVariant> itemStorage(Direction side) {

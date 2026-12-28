@@ -14,7 +14,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
@@ -30,17 +29,17 @@ final class InstrumentBlock extends BaseEntityBlock {
     InstrumentBlock(InstrumentKind kind) {
         super(BlockBehaviour.Properties.copy(Blocks.IRON_BLOCK).strength(2.0f, 6.0f).noOcclusion());
         this.kind = kind;
-        registerDefaultState(stateDefinition.any().setValue(HorizontalDirectionalBlock.FACING, Direction.NORTH));
+        registerDefaultState(stateDefinition.any().setValue(com.nstut.machinometry.api.ProbeBlock.FACING, Direction.NORTH));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(HorizontalDirectionalBlock.FACING);
+        builder.add(com.nstut.machinometry.api.ProbeBlock.FACING);
     }
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, context.getHorizontalDirection().getOpposite());
+        return defaultBlockState().setValue(com.nstut.machinometry.api.ProbeBlock.FACING, context.getClickedFace());
     }
 
     @Override
@@ -48,7 +47,7 @@ final class InstrumentBlock extends BaseEntityBlock {
             net.minecraft.world.level.BlockGetter level, BlockPos pos,
             net.minecraft.world.phys.shapes.CollisionContext context) {
         return com.nstut.machinometry.api.ProbeBlock.housing(
-                state.getValue(HorizontalDirectionalBlock.FACING), kind.isFlowMeter());
+                state.getValue(com.nstut.machinometry.api.ProbeBlock.FACING), kind.isFlowMeter());
     }
 
     @Override

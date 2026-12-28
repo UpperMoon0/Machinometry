@@ -5,6 +5,26 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PanelEditTest {
+    @Test void intervalIsAtomicAndRestrictedToFlowMeters() {
+        var c = RedstoneControl.flow("ITEM",false);
+        var edit = new PanelEdit();
+        for (int ticks : new int[]{20,200,1}) {
+            var s = c.snapshot();
+            s.window = ticks;
+            s.explicitWindow = true;
+            var values = new ArrayList<Integer>();
+            PanelEdit.send(s, values::add);
+            var gauge = RedstoneControl.gauge();
+            var bad = new PanelEdit();
+            for (int id : values) {
+                assertFalse(bad.receive(id, gauge));
+                assertEquals(id == 101, edit.receive(id, c));
+            }
+            assertEquals(ticks,c.window());
+            assertEquals(1,gauge.window());
+        }
+    }
+
     @Test void everySelectionRoundTripsAndPreservesLegacyButtonIds() {
         RedstoneControl source = RedstoneControl.probe();
         RedstoneControl dest = RedstoneControl.gauge();

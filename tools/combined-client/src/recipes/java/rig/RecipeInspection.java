@@ -41,7 +41,7 @@ public final class RecipeInspection implements IModPlugin {
             if (!found) missing.add(id);
             checked++;
         }
-        if (checked != 121 || !missing.isEmpty()) {
+        if (checked != 122 || !missing.isEmpty()) {
             throw new AssertionError("JEI checked " + checked + " instruments, missing crafting outputs " + missing);
         }
         System.out.println("RIG JEI crafting outputs " + checked);

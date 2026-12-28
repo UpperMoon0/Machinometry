@@ -37,6 +37,9 @@ public final class PanelEdit {
         decimal(s.band.toPlainString(), send);
         decimal(s.scale == null ? "" : s.scale.toPlainString(), send);
         decimal(Integer.toString(s.duration), send);
+        // Old clients send APPLY immediately. Preserve the server interval in that case.
+        if (s.window != 1) send.accept(s.window == 20 ? 104 : 105);
+        else if (s.explicitWindow) send.accept(103);
         send.accept(APPLY);
     }
 
@@ -53,6 +56,7 @@ public final class PanelEdit {
     public boolean receive(int id, RedstoneControl control) {
         if (id == BEGIN) {
             draft = new RedstoneControl.Settings(false);
+            draft.window = control.window();
             field = 0;
             sideLow = -1;
             number.setLength(0);
@@ -87,7 +91,9 @@ public final class PanelEdit {
                 String value = number.toString();
                 number.setLength(0);
                 setNumber(draft, field, value);
-            } else if (field == 9 && id == APPLY) {
+            } else if (field == 9 && control.isFlow() && id >= 103 && id <= 105) {
+                draft.window = id == 103 ? 1 : id == 104 ? 20 : 200;
+            } else if ((field == 9 || field == 10) && id == APPLY) {
                 control.apply(draft);
                 draft = null;
                 return true;

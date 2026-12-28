@@ -65,7 +65,7 @@ processResources {
     filesMatching('data/machinometry/recipes/*.json') {
         filter { it.replace('minecraft:copper_ingot', 'minecraft:gold_ingot') }
     }
-    exclude 'data/machinometry/advancements/recipes/meters.json'
+    exclude 'data/machinometry/advancements/recipes/meters.json', 'data/machinometry/advancements/recipes/gauge_configurator.json'
 }
 processResources {
     filesMatching('assets/machinometry/lang/en_us.json') {

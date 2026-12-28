@@ -78,6 +78,42 @@ public final class ServerPanel {
         };
     }
 
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void configuratorCatalogue(GameTestHelper test) {
+        var level = test.getLevel();
+        var actor = operator(test);
+        var pos = test.absolutePos(new BlockPos(3, 2, 3));
+        actor.setPos(pos.getX() + .5, pos.getY() + 1, pos.getZ() + .5);
+        var hand = InteractionHand.MAIN_HAND;
+        var tool = BuiltInRegistries.ITEM.get(ResourceLocation.parse("machinometry:gauge_configurator"));
+        var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        actor.setItemInHand(hand, new ItemStack(tool));
+        int tested = 0;
+        for (var id : BuiltInRegistries.BLOCK.keySet()) {
+            if (!id.getNamespace().startsWith("machinometry")) continue;
+            var state = BuiltInRegistries.BLOCK.get(id).defaultBlockState();
+            level.setBlockAndUpdate(pos, state);
+            var source = ((com.nstut.machinometry.core.RedstoneControl.Target) level.getBlockEntity(pos)).control();
+            source.configure(">=33% h=5 north,up pulse=7 missing=hold");
+            String wanted = source.save();
+            actor.setShiftKeyDown(true);
+            actor.gameMode.useItemOn(actor, level, actor.getItemInHand(hand), hand, hit);
+            actor.setShiftKeyDown(false);
+            for (int attempt = 0; attempt < 2; attempt++) {
+                level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+                level.setBlockAndUpdate(pos, state);
+                var dest = ((com.nstut.machinometry.core.RedstoneControl.Target) level.getBlockEntity(pos)).control();
+                test.assertTrue(!dest.save().equals(wanted), "Invalid fixture " + id);
+                actor.gameMode.useItemOn(actor, level, actor.getItemInHand(hand), hand, hit);
+                test.assertTrue(dest.save().equals(wanted), "Failed paste " + id + " attempt " + attempt);
+            }
+            level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+            tested++;
+        }
+        test.assertTrue(tested == 121, "Expected 121 instruments, found " + tested);
+        test.succeed();
+    }
+
     @GameTest(template = "empty")
     public static void emptyHandSettings(GameTestHelper test) {
         var level = test.getLevel();

@@ -55,6 +55,8 @@ public final class RedstoneControl {
         BigDecimal threshold = BigDecimal.valueOf(100), band = BigDecimal.ZERO, scale;
         boolean enabled, relative = true;
         int duration = 4;
+        int window = 1;
+        boolean explicitWindow; // UI transport only
 
         Settings(boolean enabled) { this.enabled = enabled; }
 
@@ -69,10 +71,11 @@ public final class RedstoneControl {
             enabled = old.enabled;
             relative = old.relative;
             duration = old.duration;
+            window = old.window;
         }
 
         boolean sameRule(Settings other) {
-            return enabled == other.enabled && relative == other.relative && duration == other.duration
+            return enabled == other.enabled && relative == other.relative && duration == other.duration && window == other.window
                     && op.equals(other.op) && mode.equals(other.mode) && missing.equals(other.missing)
                     && threshold.compareTo(other.threshold) == 0 && band.compareTo(other.band) == 0
                     && (scale == null ? other.scale == null : other.scale != null && scale.compareTo(other.scale) == 0);
@@ -82,6 +85,7 @@ public final class RedstoneControl {
             String condition = enabled ? op + threshold.toPlainString() + (relative ? "%" : "") : "off";
             return condition + " h=" + band.toPlainString() + " " + side + " "
                     + (mode.equals("pulse") ? "pulse=" + duration : mode) + " missing=" + missing
+                    + (window == 1 ? "" : window == 20 ? " window=1s" : " window=10s")
                     + (scale == null ? "" : " scale=" + scale.toPlainString());
         }
 
@@ -92,6 +96,9 @@ public final class RedstoneControl {
                     case "level": case "pulse": case "latch": mode = token; break;
                     case "missing=low": case "missing=high": case "missing=hold":
                         missing = token.substring(8); break;
+                    case "window=tick": window = 1; break;
+                    case "window=1s": window = 20; break;
+                    case "window=10s": window = 200; break;
                     case "scale=auto": scale = null; break;
                     default:
                         if (token.startsWith("h=")) {
@@ -136,7 +143,7 @@ public final class RedstoneControl {
     private int outputMask = ALL;
     private long pulseUntil;
     private boolean pendingReset;
-    private BigDecimal flowScale, previousValue, previousScale;
+    private BigDecimal flowScale, secondScale, previousValue, previousScale;
     private boolean previousAvailable;
     private boolean longSample;
     private long lastAmount, lastCapacity;
@@ -156,6 +163,7 @@ public final class RedstoneControl {
 
     public void flowKind(String kind, boolean fabric) {
         flowScale = BigDecimal.valueOf(kind.startsWith("ITEM") ? 64 : fabric && kind.startsWith("FLUID") ? 81000 : 1000);
+        secondScale = flowScale.multiply(BigDecimal.valueOf(20));
     }
 
     Settings snapshot() { return new Settings(settings); }
@@ -228,12 +236,25 @@ public final class RedstoneControl {
             Settings next = new Settings(settings);
             try {
                 next.parse(text);
+                if (flowScale == null && text.toLowerCase(Locale.ROOT).contains("window="))
+                    throw new IllegalArgumentException();
             } catch (IllegalArgumentException invalid) {
                 return "Invalid setting. " + HELP;
             }
             apply(next);
         }
         return describe();
+    }
+
+    public int window() { return settings.window; }
+    public boolean isFlow() { return flowScale != null; }
+
+    public boolean flowSample(RateTracker tracker, long time) {
+        int ticks = window();
+        if (ticks == 1) return sample(tracker.lastTick(), flowScale.longValueExact(), tracker.ready(1), time);
+        boolean ready = tracker.ready(ticks);
+        return sample(ready ? tracker.reading(ticks) : BigDecimal.ZERO,
+                secondScale, ready, time);
     }
 
     public boolean flowSample(long value, long time) {
@@ -326,14 +347,53 @@ public final class RedstoneControl {
         return out;
     }
 
-    public String save() {
+    public interface Target {
+        RedstoneControl control();
+    }
+
+    public static String copiedType(String rule) {
+        int end = rule.indexOf('|');
+        if (end <= 0 || end > 128) return "";
+        String key = rule.substring(0, end);
+        return key.matches("machinometry[a-z0-9_]*:[a-z0-9_]+") ? key.replace(':', '.') : "";
+    }
+
+    /** A portable rule never includes the live latch, pulse or measured state. */
+    public String copyRule(String id) {
+        return id + "|" + rule();
+    }
+
+    /** Validate the entire untrusted stack payload before changing the destination. */
+    public String pasteRule(String id, String payload) {
+        if (payload == null || payload.isEmpty()) return "empty";
+        if (!payload.startsWith(id + "|")) return "wrong";
+        String text = payload.substring(id.length() + 1);
+        if (text.length() > 192) return "invalid";
+        Settings next = new Settings(defaultEnabled);
+        try {
+            next.parse(text);
+            if (!text.equals(rule(next)) || (!isFlow() && next.window != 1)) return "invalid";
+        } catch (IllegalArgumentException invalid) {
+            return "invalid";
+        }
+        if (!rule().equals(text)) apply(next);
+        return "pasted";
+    }
+
+    private String rule() { return rule(settings); }
+
+    private static String rule(Settings settings) {
         String text = settings.description();
         if (!"pulse".equals(settings.mode) && settings.duration != 4)
             text = "pulse=" + settings.duration + " " + text;
         if (!settings.enabled) {
             text = settings.op + settings.threshold.toPlainString() + (settings.relative ? "%" : "") + " " + text;
         }
-        return text + "|" + (latched ? "1" : "0") + (asserted ? "1" : "0");
+        return text;
+    }
+
+    public String save() {
+        return rule() + "|" + (latched ? "1" : "0") + (asserted ? "1" : "0");
     }
 
     public void load(String saved, int legacyThreshold) {

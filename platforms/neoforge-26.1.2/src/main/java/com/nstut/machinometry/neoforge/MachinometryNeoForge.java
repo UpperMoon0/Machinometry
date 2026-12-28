@@ -20,7 +20,6 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
@@ -58,6 +57,8 @@ public final class MachinometryNeoForge {
     private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(Registries.ITEM, MOD_ID);
     private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MOD_ID);
 
+    private static final Supplier<Item> CONFIGURATOR = ITEMS.register("gauge_configurator",
+            () -> new com.nstut.machinometry.core.GaugeConfigurator(new Item.Properties().stacksTo(1).setId(ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(MOD_ID, "gauge_configurator")))));
     public static final Supplier<Block> ITEM_FLOW_METER = registerBlock(InstrumentKind.ITEM_FLOW);
     public static final Supplier<Block> FLUID_FLOW_METER = registerBlock(InstrumentKind.FLUID_FLOW);
     public static final Supplier<Block> ENERGY_FLOW_METER = registerBlock(InstrumentKind.ENERGY_FLOW);
@@ -80,9 +81,12 @@ public final class MachinometryNeoForge {
         tabs.register("instruments", () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.machinometry"))
                 .icon(() -> new ItemStack(ITEM_FLOW_METER.get()))
-                .displayItems((parameters, output) -> ProbeTypes.populateTab(output,
+                .displayItems((parameters, output) -> {
+                    output.accept(CONFIGURATOR.get());
+                    ProbeTypes.populateTab(output,
                         ITEM_FLOW_METER.get(), FLUID_FLOW_METER.get(), ENERGY_FLOW_METER.get(),
-                        INVENTORY_GAUGE.get(), TANK_GAUGE.get(), ENERGY_GAUGE.get()))
+                        INVENTORY_GAUGE.get(), TANK_GAUGE.get(), ENERGY_GAUGE.get());
+                })
                 .build());
         tabs.register(bus);
         BLOCKS.register(bus);
@@ -122,7 +126,7 @@ public final class MachinometryNeoForge {
         throw new IllegalStateException("Unknown Machinometry block: " + block);
     }
 
-    private interface ControlledInstrument extends com.nstut.machinometry.api.ComputerReadings.Source {
+    private interface ControlledInstrument extends RedstoneControl.Target, com.nstut.machinometry.api.ComputerReadings.Source {
         RedstoneControl control();
         boolean sampleOutput(long time);
         String readout();
@@ -140,17 +144,17 @@ public final class MachinometryNeoForge {
         private InstrumentBlock(InstrumentKind kind, Properties properties) {
             super(properties);
             this.kind = kind;
-            registerDefaultState(stateDefinition.any().setValue(HorizontalDirectionalBlock.FACING, Direction.NORTH));
+            registerDefaultState(stateDefinition.any().setValue(com.nstut.machinometry.api.ProbeBlock.FACING, Direction.NORTH));
         }
 
         @Override
         protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-            builder.add(HorizontalDirectionalBlock.FACING);
+            builder.add(com.nstut.machinometry.api.ProbeBlock.FACING);
         }
 
         @Override
         public BlockState getStateForPlacement(BlockPlaceContext context) {
-            return defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, context.getHorizontalDirection().getOpposite());
+            return defaultBlockState().setValue(com.nstut.machinometry.api.ProbeBlock.FACING, context.getClickedFace());
         }
 
         @Override
@@ -158,7 +162,7 @@ public final class MachinometryNeoForge {
                 net.minecraft.world.level.BlockGetter level, BlockPos pos,
                 net.minecraft.world.phys.shapes.CollisionContext context) {
             return com.nstut.machinometry.api.ProbeBlock.housing(
-                    state.getValue(HorizontalDirectionalBlock.FACING), kind.isFlowMeter());
+                    state.getValue(com.nstut.machinometry.api.ProbeBlock.FACING), kind.isFlowMeter());
         }
 
         @Override
@@ -225,14 +229,14 @@ public final class MachinometryNeoForge {
 
     public static final class FlowMeterBlockEntity extends BlockEntity implements ControlledInstrument {
         @Override public java.util.Map<String, Object> computerReading() {
-            return control.annotate(com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, false));
+            return control.annotate(com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, false, control.window()));
         }
 
         private final RateTracker rateTracker = new RateTracker();
         private final RedstoneControl control;
 
         @Override public RedstoneControl control() { return control; }
-        @Override public boolean sampleOutput(long time) { return control.flowSample(rateTracker.lastTick(), time); }
+        @Override public boolean sampleOutput(long time) { return control.flowSample(rateTracker, time); }
 
         private final ResourcePort<ItemResource> itemInput = new ResourcePort<>(true, Capabilities.Item.BLOCK, ItemResource.EMPTY);
         private final ResourcePort<ItemResource> itemOutput = new ResourcePort<>(false, Capabilities.Item.BLOCK, ItemResource.EMPTY);
@@ -247,7 +251,7 @@ public final class MachinometryNeoForge {
         }
 
         private InstrumentKind kind() { return kindOf(getBlockState().getBlock()); }
-        private Direction outputDirection() { return getBlockState().getValue(HorizontalDirectionalBlock.FACING); }
+        private Direction outputDirection() { return getBlockState().getValue(com.nstut.machinometry.api.ProbeBlock.FACING); }
         private Direction inputDirection() { return outputDirection().getOpposite(); }
 
         private void record(long amount) {
@@ -262,7 +266,7 @@ public final class MachinometryNeoForge {
         }
 
         public String readout() {
-            return MeasurementFormatter.flow(kind(), rateTracker);
+            return MeasurementFormatter.flow(kind(), rateTracker, MeasurementFormatter.unit(kind().unit()), control.window());
         }
 
         @Override
@@ -412,7 +416,7 @@ public final class MachinometryNeoForge {
         }
 
         private InstrumentKind kind() { return kindOf(getBlockState().getBlock()); }
-        private Direction targetDirection() { return getBlockState().getValue(HorizontalDirectionalBlock.FACING).getOpposite(); }
+        private Direction targetDirection() { return getBlockState().getValue(com.nstut.machinometry.api.ProbeBlock.FACING).getOpposite(); }
         private Direction targetSide() { return targetDirection().getOpposite(); }
 
         public static void serverTick(Level level, BlockPos pos, BlockState state, GaugeBlockEntity blockEntity) {

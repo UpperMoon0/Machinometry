@@ -102,7 +102,13 @@ public final class WorkshopScenes implements PonderPlugin {
                 scene.overlay().showText(100).text(I18n.get(key + ".text_1"))
                         .pointAt(util.vector().centerOf(x, y, z));
                 scene.idle(34);
-                scene.world().setBlock(util.grid().at(x, y, z - 1), block.defaultBlockState(), false);
+                // Ponder has no server ticks to fit a collar to its east-west transmitter.
+                BlockState mounted = block.defaultBlockState();
+                if (id.getNamespace().equals("machinometry_mekanism") && Workshop.endpoint(id.getPath()) != null) {
+                    Property<?> clamp = block.getStateDefinition().getProperty("clamp");
+                    if (clamp != null) mounted = apply(mounted, clamp, "x");
+                }
+                scene.world().setBlock(util.grid().at(x, y, z - 1), mounted, false);
                 WorkshopReading example;
                 if (block instanceof ProbeBlock probe) {
                     example = WorkshopReading.probe(probe.instrument());

@@ -21,6 +21,14 @@ def verify(repo):
         png = (art/'textures'/(tile+'.png')).read_bytes()
         assert png.startswith(b'\x89PNG\r\n\x1a\n')
         return unpack('>II',png[16:24])
+    if art.name == 'machinometry':
+        tool = load('machinometry:item/gauge_configurator')
+        for box in tool['elements']:
+            for side, face in box['faces'].items():
+                ref = tool['textures'][face['texture'][1:]]
+                assert dimensions_of(ref.split(':')[1]) == (16,16)
+                u,v,x,y = face['uv']
+                assert (x-u,y-v) == tuple(box['to'][a]-box['from'][a] for a in AXES[side]), box
     checked = set()
     designs = {}
     fronts = {}
@@ -31,9 +39,13 @@ def verify(repo):
         if 'multipart' in data:
             variants = {','.join(k+'='+v for k,v in part['when'].items()): part['apply']
                         for part in data['multipart']}
-            assert len(variants) == len(data['multipart']) == 24, f
+            expected = 16 if f.stem == 'belt_throughput_meter' else 24
+            assert len(variants) == len(data['multipart']) == expected, f
         else:
             variants = data['variants']
+        if art.name == 'machinometry':
+            for face, pitch in [('up', 270), ('down', 90)]:
+                assert variants.get('facing='+face) == dict(variants['facing=north'], x=pitch), f
         for key, state in variants.items():
             count += 1
             if state['model'] in checked:
@@ -45,11 +57,15 @@ def verify(repo):
                 model = load(model['parent'])
                 palette = model['textures'] | palette
             elements = model['elements']
-            if 'clamp=' in key:
+            if state['model'].endswith('/belt_saddle'):
+                for e in elements:
+                    assert 16 <= e['from'][2] < e['to'][2] <= 32 and e['to'][1] <= 13
+                    assert e['to'][1] <= 3 or e['to'][2] <= 17 or e['from'][2] >= 31, (f,key,e)
+            elif 'clamp=' in key:
                 # The outside of the holder can enter the adjacent cell. Its
                 # bore must never intersect the pipe or swept shaft volume.
                 transverse = 0 if state['model'].endswith('_vertical') else 1
-                radius = 4 if 'pipe_clamp' in state['model'] else 5
+                radius = 3 if art.name == 'machinometry_mekanism' else 4 if 'pipe_clamp' in state['model'] else 5
                 for e in elements:
                     assert 16 <= e['from'][2] < e['to'][2] <= 32
                     assert any(e['to'][i] <= c-radius or e['from'][i] >= c+radius

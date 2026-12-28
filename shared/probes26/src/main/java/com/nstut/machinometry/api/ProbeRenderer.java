@@ -61,8 +61,7 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T,
         double dx = camera.x - pos.getX() - 0.5;
         double dy = camera.y - pos.getY() - 0.5;
         double dz = camera.z - pos.getZ() - 0.5;
-        var facing = entity.getBlockState().getValue(entity instanceof ProbeBlockEntity
-                ? ProbeBlock.FACING : net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING);
+        var facing = entity.getBlockState().getValue(ProbeBlock.FACING);
         return DialDetail.visible(dx, dy, dz, facing.getStepX(), facing.getStepY(), facing.getStepZ());
     }
 
@@ -73,8 +72,7 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T,
         BlockEntityRenderer.super.extractRenderState(entity, state, partial, camera, overlay);
         state.fraction = entity instanceof ProbeBlockEntity probe ? probe.needle(partial)
                 : ((StorageGauge) entity).needle(partial);
-        state.facing = entity.getBlockState().getValue(entity instanceof ProbeBlockEntity
-                ? ProbeBlock.FACING : net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING);
+        state.facing = entity.getBlockState().getValue(ProbeBlock.FACING);
         var pos = entity.getBlockPos();
         double distanceSq = entity.getLevel() != net.minecraft.client.Minecraft.getInstance().level
                 ? 0 : camera.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5);

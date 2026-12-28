@@ -145,12 +145,119 @@ def accent(name, family):
     return 'copper' if family == 'machinometry' else FINISH['machinometry_'+family][1]
 
 
+# The ME and RS series share physical cues for memory banks, network
+# repeaters and indexed slots. Keep the calibrated window clear in every row.
+STORAGE_PROFILES = {
+    'channel_usage': ('bus', (2,1,1,2,4)),
+    'network_status': ('relay', (1,1,2,3,5)),
+    'crafting_memory': ('bank', (2,2,1,1,1)),
+    'exhaustion': ('timer', (2,3,1,3,2)),
+    'storage_bytes': ('bank', (4,2,1,2,1)),
+    'storage_types': ('slots', (3,2,1,1,2)),
+    'saturation_alarm': ('siren', (2,3,2,1,1)),
+    'pattern_index': ('slots', (2,2,2,1,1)),
+    'crafter_slots': ('slots', (1,1,1,3,4)),
+    'disk_occupancy': ('bank', (2,2,1,2,2)),
+    'item_stock': ('bin', (1,1,2,3,3)),
+}
+
+
+def storage_mechanism(box, name):
+    profile = STORAGE_PROFILES[name][0]
+    box('Backplane',[3,3,5],[13,13,14],'steel')
+    if profile == 'bus':
+        for x in (1,13):
+            for y in (3,6,9,12):
+                box('Channel tap',[x,y,6],[x+2,y+1,13],'trim',up='accent')
+        for z in (7,11):
+            box('Bus bridge',[3,13,z],[13,15,z+1],'body')
+    elif profile == 'relay':
+        for x in (2,12):
+            box('Antenna base',[x,13,7],[x+2,15,13],'body')
+        for x in (1,13):
+            box('Repeater',[x,5,7],[x+2,11,12],'vent',up='accent')
+        box('Link bridge',[4,13,9],[12,14,11],'trim')
+    elif profile == 'bank':
+        # Parallel modules across the top, with exposed contacts at both ends.
+        count = {'crafting_memory': 2, 'storage_bytes': 3, 'disk_occupancy': 4}[name]
+        for z in range(6,6+count*2,2):
+            box('Memory module',[2,13,z],[14,15,z+1],'body',up='trim')
+            for x in (1,13):
+                box('Edge connector',[x,4,z],[x+2,13,z+1],'trim',down='accent')
+    elif profile == 'timer':
+        for x in (1,13):
+            for y in (3,11):
+                box('Timer cap',[x,y,6],[x+2,y+2,13],'body')
+            box('Time column',[x,5,8],[x+2,11,11],'accent')
+        box('Clock winding',[5,13,8],[11,15,11],'trim')
+    elif profile == 'slots':
+        for y in range(3,13,2 if name=='crafter_slots' else 3):
+            for x in (1,13):
+                box('Card tray',[x,y,6],[x+2,y+1,13],'body',up='accent')
+        box('Index spine',[6,13,5],[10,14,14],'trim')
+    elif profile == 'siren':
+        box('Warning bar',[2,13,6],[14,15,10],'body',up='lamp')
+        for x in (1,13):
+            for z in (7,10):
+                box('Sounder fin',[x,4,z],[x+2,12,z+1],'trim')
+    elif profile == 'bin':
+        for y in (1,13):
+            box('Stock shelf',[2,y,6],[14,y+2,13],'body',up='accent')
+        for x in (1,13):
+            box('Stack strap',[x,3,8],[x+2,13,11],'trim')
+
+
+# Keep the face clear while exposing distinctive side profiles in the Mekanism lineup.
+MEK_RIMS = {
+    'qio_types': (2,2,1,2,4), 'cable_flow': (2,1,1,2,5),
+    'chemical_consumption': (4,2,2,1,2), 'chemical_production': (2,1,2,2,4),
+    'nuclear_waste': (3,2,1,2,2), 'evaporation_rate': (1,1,2,1,2),
+}
+
+
+def mek_mechanism(box, name):
+    box('Shielded core',[3,3,5],[13,13,14],'steel')
+    if name == 'qio_types':
+        for z in (6,9,12):
+            box('Frequency card',[4,13,z],[12,15,z+1],'accent',up='trim')
+        for x in (1,13):
+            for y in (4,7,10):
+                box('Index slot',[x,y,6],[x+2,y+1,13],'vent')
+    elif name == 'cable_flow':
+        for z in (6,11):
+            for x in (1,13):
+                box('Insulated bus',[x,3,z],[x+2,13,z+2],'trim')
+            for y in (1,13):
+                box('Conductor',[4,y,z],[12,y+2,z+2],'accent')
+        box('Cooling slot',[4,13,8],[12,14,11],'vent')
+    elif name.startswith('chemical_'):
+        inlet = name == 'chemical_consumption'
+        for x in (1,13):
+            box('Reaction column',[x,4,7],[x+2,12,11],'accent')
+            for y in (2,12):
+                box('Compression nut',[x,y,6],[x+2,y+2,12],'trim')
+        y = 13 if inlet else 1
+        box('Intake' if inlet else 'Outlet',[4,y,6],[12,y+2,13],'vent',up='trim',down='trim')
+    elif name == 'nuclear_waste':
+        for x in (1,13):
+            box('Radiation shield',[x,2,5],[x+2,14,14],'body',up='accent')
+        for z in (5,12):
+            for y in (1,13):
+                box('Cask seal',[3,y,z],[13,y+2,z+2],'trim')
+    elif name == 'evaporation_rate':
+        for z in (5,7,9,11,13):
+            for x in (1,13):
+                box('Evaporator fin',[x,4,z],[x+2,12,z+1],'vent',up='accent')
+        for x in (4,9):
+            box('Vapour duct',[x,13,6],[x+3,15,13],'trim')
+
+
 def front(box, family, name):
     style = CAST[name]
     if style == 'race':
         bands = RIMS[family]
     else:
-        foot, base, side, upper, crown = OUTLINES[style]
+        foot, base, side, upper, crown = STORAGE_PROFILES[name][1] if name in STORAGE_PROFILES else MEK_RIMS.get(name, OUTLINES[style])
         bands = [(1,2,foot,'steel'),(2,4,base,'body'),(4,12,side,'trim'),
                  (12,14,upper,'body'),(14,15,crown,'steel')]
     for low, high, inset, rim in bands:
@@ -252,6 +359,22 @@ def box_writer(elements):
     return box
 
 
+def belt_saddle():
+    """A transverse sensor under a bare Create middle span. Leave cargo above y=13 clear."""
+    elements = []
+    box = box_writer(elements)
+    # Native belt surfaces occupy y=3..13 and z=17..31. The optical heads
+    # meet the selvage on both sides without crossing either moving belt.
+    for x in (5, 9):
+        box('Underbelt bow', [x, 1, 16], [x + 2, 2, 32], 'body')
+        for z in (16, 31):
+            box('Fork upright', [x, 2, z], [x + 2, 10, z + 1], 'steel')
+    for z in (16, 31):
+        box('Brass sensor head', [5, 10, z], [11, 13, z + 1], 'trim')
+        box('Bearing seat', [7, 4, z], [9, 10, z + 1], 'body')
+    return cull_interior(elements)
+
+
 def collar(pipe, vertical):
     """A two-piece bearing in the neighbouring block around an undisturbed native line."""
     elements = []
@@ -321,7 +444,12 @@ def housing(name, base, family):
     if hardware in ('shield','crown','guard','ports'):
         box('Latch',[4,1,4],[12,2,5],'vent' if hardware=='guard' else 'trim')
     if not base:
-        mechanism(box, name)
+        if name in MEK_RIMS:
+            mek_mechanism(box, name)
+        elif name in STORAGE_PROFILES:
+            storage_mechanism(box, name)
+        else:
+            mechanism(box, name)
         box('Mounting plate',[2,2,14],[14,14,16],'steel',south='symbol')
         return elements
     box('Movement',[3,3,5],[13,13,14],'body')
@@ -407,14 +535,18 @@ def compile_mod(repo):
             write(assets/'models/block'/(name+'_alarm.json'),dict(parent=prefix+name,
                   textures={'lamp':prefix+'workshop/alert'}))
         variants = {}
-        for direction,x,y in DIRECTIONS[:4 if base else 6]:
+        for direction,x,y in DIRECTIONS:
             for on in ([False] if base else [False,True]):
                 key='facing='+direction+('' if base else ',powered='+str(on).lower())
                 variants[key]=dict(model=prefix+name+('_alarm' if on else ''),x=x,y=y)
         # The Create adapter owns the extra neighbour-dependent collar states.
-        if namespace != 'machinometry_create' or not state.exists() or 'multipart' not in json.loads(state.read_text()):
+        if namespace not in ('machinometry_create', 'machinometry_mekanism') or not state.exists() or 'multipart' not in json.loads(state.read_text()):
             write(state,dict(variants=variants))
     if namespace == 'machinometry_create':
+        write(assets/'models/block/belt_saddle.json', dict(parent='minecraft:block/block',
+              textures={key:prefix+'workshop/'+value for key,value in
+                        dict(body='andesite', trim='gilt', steel='iron', particle='andesite').items()},
+              elements=belt_saddle()))
         for pipe in (False, True):
             casting = 'copper' if pipe else 'andesite'
             used.update([casting, 'gilt', 'iron'])

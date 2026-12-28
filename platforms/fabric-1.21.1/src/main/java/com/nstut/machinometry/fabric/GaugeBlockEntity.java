@@ -11,12 +11,13 @@ import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import team.reborn.energy.api.EnergyStorage;
 
-final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge implements com.nstut.machinometry.api.ComputerReadings.Source {
+final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge implements com.nstut.machinometry.api.ComputerReadings.Source, com.nstut.machinometry.core.RedstoneControl.Target {
+    @Override public com.nstut.machinometry.core.RedstoneControl control() { return control; }
+
     @Override public java.util.Map<String, Object> computerReading() {
         return control.annotate(com.nstut.machinometry.api.ComputerReadings.storage(kind(), MeasurementFormatter.fabricUnit(kind()),
             reading.available(), reading.amount(), reading.capacity(), control.signal()));
@@ -33,7 +34,7 @@ final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge imp
     GaugeReading reading() { return reading; }
 
     private InstrumentKind kind() { return FabricContent.kindOf(getBlockState().getBlock()); }
-    private Direction targetDirection() { return getBlockState().getValue(HorizontalDirectionalBlock.FACING).getOpposite(); }
+    private Direction targetDirection() { return getBlockState().getValue(com.nstut.machinometry.api.ProbeBlock.FACING).getOpposite(); }
     private Direction targetSide() { return targetDirection().getOpposite(); }
 
     static void serverTick(Level level, BlockPos pos, BlockState state, GaugeBlockEntity blockEntity) {

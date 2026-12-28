@@ -1,6 +1,7 @@
 package com.nstut.machinometry.core;
 
 import java.util.Arrays;
+import java.math.BigDecimal;
 
 /**
  * Tick-based throughput tracker. Transfers are recorded only after the platform adapter has
@@ -19,11 +20,13 @@ public final class RateTracker {
         private final long[] values;
         private long high, low;
         private int cursor, samples;
+        private BigDecimal rate;
 
         Window(int size) { values = new long[size]; }
 
         void append(long value) {
             long old = values[cursor];
+            if (old != value) rate = null;
             high += (value >>> 32) - (old >>> 32);
             low += (value & 0xffffffffL) - (old & 0xffffffffL);
             values[cursor] = value;
@@ -35,9 +38,19 @@ public final class RateTracker {
             return samples == 0 ? 0.0 : (high * 0x1.0p32 + low) * ONE_SECOND_TICKS / samples;
         }
 
+        BigDecimal completedRate() {
+            if (rate == null) {
+                BigDecimal sum = high == 0 ? BigDecimal.valueOf(low)
+                        : BigDecimal.valueOf(high).multiply(BigDecimal.valueOf(1L << 32)).add(BigDecimal.valueOf(low));
+                rate = values.length == TEN_SECOND_TICKS ? sum.movePointLeft(1) : sum;
+            }
+            return rate;
+        }
+
         void clear() {
             Arrays.fill(values, 0);
             high = low = 0;
+            rate = null;
             cursor = samples = 0;
         }
     }
@@ -86,6 +99,19 @@ public final class RateTracker {
         second.append(currentTick);
         tenSeconds.append(currentTick);
         currentTick = 0;
+    }
+
+    /** A valid observation describes the local boundary, including idle ticks. */
+    public boolean ready(int ticks) {
+        if (ticks != 1 && ticks != 20 && ticks != 200) throw new IllegalArgumentException("Unsupported interval");
+        return tenSeconds.samples >= ticks;
+    }
+
+    /** Transfers per tick or per second over a complete rolling window. */
+    public BigDecimal reading(int ticks) {
+        if (!ready(ticks)) throw new IllegalStateException("Incomplete flow interval");
+        if (ticks == 1) return BigDecimal.valueOf(lastTick);
+        return ticks == 20 ? second.completedRate() : tenSeconds.completedRate();
     }
 
     public long lastTick() { return lastTick; }

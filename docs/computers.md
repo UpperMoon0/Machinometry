@@ -16,7 +16,7 @@ for _, name in ipairs(peripheral.getNames()) do
     if not r.available then
       print(name, "unavailable")
     elseif r.kind == "flow" then
-      print(name, r.rate1s, r.unit .. "/s", "total", r.totalExact)
+      print(name, r.displayValueExact, r.displayUnit, "total", r.totalExact)
     else
       print(name, r.id, r.valueExact, r.unit)
     end
@@ -48,6 +48,9 @@ Use `isAvailable()` for a quick check, or read `getReading()` once and use its `
 |---|---|
 | `id`, `kind`, `unit` | Instrument identifier, reading type and native unit |
 | `available` | False if the instrument has no valid reading. A disconnected peripheral can return only this field |
+| `displayValueExact`, `displayValue`, `displayUnit` | Selected inline rate and unit when the window is complete |
+| `windowTicks`, `status` | Inline interval of 1, 20 or 200 ticks and `warming_up` or `available` |
+| `mount`, `scope` | Inline meters observe their own transfer boundary. A zero does not prove a receiver is connected. |
 | `value`, `valueExact` | Numeric reading and lossless decimal text. For inline flow meters this is the last completed tick |
 | `capacity`, `capacityExact` | Reported capacity when known and positive |
 | `scale`, `scaleExact` | Dial range for a sampled probe. A nominal scale need not be a storage capacity |

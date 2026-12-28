@@ -22,6 +22,8 @@ public final class ProbeRenderer extends TileEntitySpecialRenderer<ProbeBlockEnt
             new ResourceLocation("machinometry", "textures/block/workshop/alert.png");
 
     @SubscribeEvent public static void models(ModelRegistryEvent event) {
+        ModelLoader.setCustomModelResourceLocation(MachinometryForge.CONFIGURATOR, 0,
+                new ModelResourceLocation(MachinometryForge.CONFIGURATOR.getRegistryName(), "inventory"));
         for (Block block : MachinometryForge.METERS) {
             ModelLoader.setCustomModelResourceLocation(Item.getItemFromBlock(block), 0,
                     new ModelResourceLocation(block.getRegistryName(), "inventory"));

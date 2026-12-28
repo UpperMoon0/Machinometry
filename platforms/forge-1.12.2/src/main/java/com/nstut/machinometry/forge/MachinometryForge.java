@@ -40,10 +40,12 @@ public final class MachinometryForge {
 
     public static final List<Block> METERS = new ArrayList<>();
 
+    public static final Item CONFIGURATOR = new GaugeConfigurator();
     private static final CreativeTabs INSTRUMENTS = new CreativeTabs("machinometry") {
         @Override public ItemStack createIcon() { return new ItemStack(METERS.get(0)); }
 
         @Override public void displayAllRelevantItems(NonNullList<ItemStack> items) {
+            items.add(new ItemStack(CONFIGURATOR));
             for (Block block : METERS) items.add(new ItemStack(block));
             net.minecraftforge.fml.common.registry.ForgeRegistries.BLOCKS.getValuesCollection().stream()
                     .filter(block -> block instanceof ProbeBlock && !(block instanceof Meter))
@@ -64,6 +66,7 @@ public final class MachinometryForge {
     }
 
     @SubscribeEvent public static void items(RegistryEvent.Register<Item> event) {
+        event.getRegistry().register(CONFIGURATOR);
         for (Block block : METERS) {
             event.getRegistry().register(new ItemBlock(block).setRegistryName(block.getRegistryName()));
         }
@@ -84,7 +87,7 @@ public final class MachinometryForge {
         }
         @Override public IBlockState getStateForPlacement(World world, BlockPos pos, EnumFacing side,
                 float x, float y, float z, int meta, EntityLivingBase player, EnumHand hand) {
-            return getDefaultState().withProperty(FACING, player.getHorizontalFacing().getOpposite());
+            return getDefaultState().withProperty(FACING, side);
         }
         @Override public TileEntity createTileEntity(World world, IBlockState state) {
             return kind.isFlowMeter() ? new FlowMeterBlockEntity() : new ProbeBlockEntity();
@@ -126,7 +129,7 @@ public final class MachinometryForge {
 
     public static final class FlowMeterBlockEntity extends ProbeBlockEntity implements com.nstut.machinometry.api.ComputerReadings.Source {
         @Override public java.util.Map<String, Object> computerReading() {
-            return control.annotate(com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, false));
+            return control.annotate(com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, false, control.window()));
         }
 
         private final RateTracker rateTracker = new RateTracker();
@@ -142,7 +145,7 @@ public final class MachinometryForge {
                 control.flowKind(kind().name(), false);
                 scaleResolved = true;
             }
-            return control.flowSample(rateTracker.lastTick(), gameTime);
+            return control.flowSample(rateTracker, gameTime);
         }
         private final IItemHandler itemInput = new ItemProxy(true);
         private final IItemHandler itemOutput = new ItemProxy(false);
