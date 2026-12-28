@@ -160,12 +160,12 @@ public final class MachinometryForge {
 
         private void record(long amount) {
             if (amount <= 0) return;
-            rateTracker.recordCommitted(amount);
+            rateTracker.recordCommitted(amount, world.getTotalWorldTime());
             markDirty();
         }
 
         @Override public void update() {
-            if (world != null && !world.isRemote) rateTracker.tick();
+            if (world != null && !world.isRemote) rateTracker.tick(world.getTotalWorldTime());
             super.update();
         }
 

@@ -42,6 +42,33 @@ public final class RateTracker {
         }
     }
 
+    // A neighboring machine may commit before or after this block entity ticks.
+    // Keep both world ticks until the preceding one can be published as a whole.
+    private final long[] stamps = {Long.MIN_VALUE, Long.MIN_VALUE};
+    private final long[] committed = new long[2];
+    private long published = Long.MIN_VALUE;
+
+    public void recordCommitted(long amount, long time) {
+        if (amount <= 0) return;
+        int i = (int) (time & 1);
+        committed[i] = saturatingAdd(stamps[i] == time ? committed[i] : 0, amount);
+        stamps[i] = time;
+        total = saturatingAdd(total, amount);
+    }
+
+    public void tick(long time) {
+        if (published == time) return;
+        if (published != Long.MIN_VALUE && time != published + 1) {
+            second.clear();
+            tenSeconds.clear();
+        }
+        published = time;
+        int i = (int) ((time - 1) & 1);
+        currentTick = stamps[i] == time - 1 ? committed[i] : 0;
+        stamps[i] = Long.MIN_VALUE;
+        tick();
+    }
+
     private long currentTick;
     private long lastTick;
     private long total;
@@ -83,6 +110,8 @@ public final class RateTracker {
         second.clear();
         tenSeconds.clear();
         currentTick = lastTick = peakTick = 0;
+        published = Long.MIN_VALUE;
+        Arrays.fill(stamps, Long.MIN_VALUE);
     }
 
     private static long saturatingAdd(long a, long b) {

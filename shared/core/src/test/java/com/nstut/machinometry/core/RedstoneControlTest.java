@@ -6,6 +6,35 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RedstoneControlTest {
+    @Test void latchResetPreservesForcedMissingOutput() {
+        RedstoneControl c = RedstoneControl.probe();
+        c.configure(">0 latch missing=high");
+        c.sample(1, 10, true, 1);
+        c.sample(0, 0, false, 5);
+        c.configure("reset");
+        c.tick(6);
+        assertTrue(c.powered());
+        c.sample(0, 10, true, 10);
+        assertFalse(c.powered());
+    }
+
+    @Test void inactiveDurationSurvivesReloadAndResetNotifiesBetweenSamples() {
+        for (String mode : new String[]{"level", "latch"}) {
+            RedstoneControl c = RedstoneControl.probe();
+            c.configure(">0 pulse=40 " + mode);
+            c.load(c.save(), 0);
+            assertEquals(40, c.snapshot().duration);
+            assertEquals(mode, c.snapshot().mode);
+            if ("level".equals(mode)) c.configure("pulse");
+            c.sample(1, 10, true, 1);
+            assertTrue(c.powered());
+            c.configure("reset");
+            assertTrue(c.tick(2));
+            assertFalse(c.powered());
+            assertFalse(c.tick(3));
+        }
+    }
+
     @Test void resetClearsHeldAlarmWithoutClearingComparator() {
         for (String mode : new String[]{"pulse=20", "latch"}) {
             RedstoneControl c = RedstoneControl.probe();

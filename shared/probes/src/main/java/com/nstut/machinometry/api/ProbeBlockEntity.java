@@ -73,7 +73,12 @@ public final class ProbeBlockEntity extends ProbeData implements ComputerReading
             history.add(next);
             changed = !current.equals(next);
             current = next;
-            if (!initialized) block.onFirstSample(server, worldPosition);
+            if (!initialized) {
+                block.onFirstSample(server, worldPosition);
+                // The mount may have refitted itself or been replaced during neighbor updates.
+                state = server.getBlockState(worldPosition);
+                if (state.getBlock() != block || server.getBlockEntity(worldPosition) != this) return;
+            }
         }
         boolean outputChanged = sampleOutput(now, due);
         if (!outputChanged && (!due || (initialized && !changed))) return;

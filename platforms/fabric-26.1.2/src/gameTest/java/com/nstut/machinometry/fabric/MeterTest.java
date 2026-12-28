@@ -100,38 +100,40 @@ public final class MeterTest {
             test.assertTrue(port.insert(ItemVariant.of(Items.IRON_INGOT), 7, tx) == 7, "Test shipment refused");
             tx.commit();
         }
-        var state = level.getBlockState(pos);
-        FlowMeterBlockEntity.serverTick(level, pos, state, flow);
-        test.assertTrue(state.getAnalogOutputSignal(level, pos, Direction.SOUTH) == 7, "Flow scale ignored");
-        test.assertTrue(state.getSignal(level, pos, Direction.SOUTH) == 15
-                && state.getSignal(level, pos, Direction.NORTH) == 0, "Wrong output side");
-        var restored = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(pos, state,
-                flow.saveWithFullMetadata(level.registryAccess()), level.registryAccess());
-        test.assertTrue(restored instanceof FlowMeterBlockEntity copy
-                && copy.control.save().equals(flow.control.save())
-                && Boolean.TRUE.equals(copy.computerReading().get("latched")), "Flow latch lost after reload");
+        test.runAfterDelay(1, () -> {
+            var state = level.getBlockState(pos);
+            FlowMeterBlockEntity.serverTick(level, pos, state, flow);
+            test.assertTrue(state.getAnalogOutputSignal(level, pos, Direction.SOUTH) == 7, "Flow scale ignored");
+            test.assertTrue(state.getSignal(level, pos, Direction.SOUTH) == 15
+                    && state.getSignal(level, pos, Direction.NORTH) == 0, "Wrong output side");
+            var restored = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(pos, state,
+                    flow.saveWithFullMetadata(level.registryAccess()), level.registryAccess());
+            test.assertTrue(restored instanceof FlowMeterBlockEntity copy
+                    && copy.control.save().equals(flow.control.save())
+                    && Boolean.TRUE.equals(copy.computerReading().get("latched")), "Flow latch lost after reload");
 
-        test.setBlock(relative, FabricContent.INVENTORY_GAUGE.defaultBlockState()
-                .setValue(HorizontalDirectionalBlock.FACING, Direction.WEST));
-        configure.accept(">=7 north scale=14");
-        test.runAfterDelay(7, () -> {
-            var gauge = test.getBlockEntity(relative, GaugeBlockEntity.class);
-            var current = level.getBlockState(pos);
-            test.assertTrue(current.getAnalogOutputSignal(level, pos, Direction.SOUTH) == 7,
-                    "Gauge did not see the shipment");
-            test.assertTrue(current.getSignal(level, pos, Direction.SOUTH) == 15, "Gauge alarm absent");
-            configure.accept("south");
-            test.assertTrue(current.getSignal(level, pos, Direction.SOUTH) == 0
-                    && current.getSignal(level, pos, Direction.NORTH) == 15, "Old output side left powered");
-            var saved = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(pos, current,
-                    gauge.saveWithFullMetadata(level.registryAccess()), level.registryAccess());
-            test.assertTrue(saved instanceof GaugeBlockEntity copy
-                    && copy.control.save().equals(gauge.control.save()), "Gauge settings lost after reload");
-            test.setBlock(relative.east(), Blocks.AIR);
+            test.setBlock(relative, FabricContent.INVENTORY_GAUGE.defaultBlockState()
+                    .setValue(HorizontalDirectionalBlock.FACING, Direction.WEST));
+            configure.accept(">=7 north scale=14");
             test.runAfterDelay(7, () -> {
-                test.assertTrue(current.getAnalogOutputSignal(level, pos, Direction.NORTH) == 0
-                        && current.getSignal(level, pos, Direction.NORTH) == 0, "Missing storage left output high");
-                test.succeed();
+                var gauge = test.getBlockEntity(relative, GaugeBlockEntity.class);
+                var current = level.getBlockState(pos);
+                test.assertTrue(current.getAnalogOutputSignal(level, pos, Direction.SOUTH) == 7,
+                        "Gauge did not see the shipment");
+                test.assertTrue(current.getSignal(level, pos, Direction.SOUTH) == 15, "Gauge alarm absent");
+                configure.accept("south");
+                test.assertTrue(current.getSignal(level, pos, Direction.SOUTH) == 0
+                        && current.getSignal(level, pos, Direction.NORTH) == 15, "Old output side left powered");
+                var saved = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(pos, current,
+                        gauge.saveWithFullMetadata(level.registryAccess()), level.registryAccess());
+                test.assertTrue(saved instanceof GaugeBlockEntity copy
+                        && copy.control.save().equals(gauge.control.save()), "Gauge settings lost after reload");
+                test.setBlock(relative.east(), Blocks.AIR);
+                test.runAfterDelay(7, () -> {
+                    test.assertTrue(current.getAnalogOutputSignal(level, pos, Direction.NORTH) == 0
+                            && current.getSignal(level, pos, Direction.NORTH) == 0, "Missing storage left output high");
+                    test.succeed();
+                });
             });
         });
     }

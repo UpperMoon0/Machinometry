@@ -175,12 +175,12 @@ public final class MachinometryForge {
 
         private void record(long amount) {
             if (amount <= 0) return;
-            rateTracker.recordCommitted(amount);
+            rateTracker.recordCommitted(amount, level.getGameTime());
             setChanged();
         }
 
         @Override public void tick() {
-            if (level != null && !level.isClientSide) rateTracker.tick();
+            if (level != null && !level.isClientSide) rateTracker.tick(level.getGameTime());
             super.tick();
         }
 

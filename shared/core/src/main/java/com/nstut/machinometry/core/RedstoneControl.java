@@ -89,6 +89,7 @@ public final class RedstoneControl {
     private boolean asserted, powered, latched, dirty;
     private int signal;
     private long pulseUntil;
+    private boolean pendingReset;
     private BigDecimal flowScale, previousValue, previousScale;
     private boolean previousAvailable;
     private boolean longSample;
@@ -156,7 +157,12 @@ public final class RedstoneControl {
         if (name.length() > 128) return HELP;
         String text = name.trim();
         if ("reset".equalsIgnoreCase(text)) {
-            if (latched || pulseUntil != 0) powered = false;
+            boolean forcedHigh = "high".equals(settings.missing) && (!previousAvailable
+                    || (settings.relative && previousScale.signum() <= 0));
+            if (powered && (latched || pulseUntil != 0) && !forcedHigh) {
+                pendingReset = true;
+                powered = false;
+            }
             latched = false;
             pulseUntil = 0;
             dirty = true;
@@ -198,6 +204,7 @@ public final class RedstoneControl {
         previousScale = scale;
         previousValue = value;
         boolean notify = dirty;
+        pendingReset = false;
         dirty = false;
         int old = signal;
         boolean wasPowered = powered;
@@ -246,11 +253,13 @@ public final class RedstoneControl {
     }
 
     public boolean tick(long time) {
-        if (pulseUntil == 0 || time < pulseUntil) return false;
+        boolean notify = pendingReset;
+        pendingReset = false;
+        if (pulseUntil == 0 || time < pulseUntil) return notify;
         pulseUntil = 0;
         boolean old = powered;
         powered = false;
-        return old;
+        return old || notify;
     }
 
     public Map<String, Object> annotate(Map<String, Object> out) {
@@ -263,6 +272,8 @@ public final class RedstoneControl {
 
     public String save() {
         String text = settings.description();
+        if (!"pulse".equals(settings.mode) && settings.duration != 4)
+            text = "pulse=" + settings.duration + " " + text;
         if (!settings.enabled) {
             text = settings.op + settings.threshold.toPlainString() + (settings.relative ? "%" : "") + " " + text;
         }
@@ -271,6 +282,7 @@ public final class RedstoneControl {
 
     public void load(String saved, int legacyThreshold) {
         Settings next = new Settings(defaultEnabled);
+        pendingReset = false;
         changed();
         signal = 0;
         powered = false;

@@ -47,7 +47,7 @@ final class FlowMeterBlockEntity extends BlockEntity implements com.nstut.machin
     private Direction inputDirection() { return outputDirection().getOpposite(); }
 
     static void serverTick(Level level, BlockPos pos, BlockState state, FlowMeterBlockEntity blockEntity) {
-        blockEntity.rateTracker.tick();
+        blockEntity.rateTracker.tick(level.getGameTime());
         if (blockEntity.updateControl(level.getGameTime())) {
             InstrumentOutput.changed(level, blockEntity);
         }
@@ -99,7 +99,7 @@ final class FlowMeterBlockEntity extends BlockEntity implements com.nstut.machin
 
     private void record(long amount) {
         if (amount <= 0) return;
-        rateTracker.recordCommitted(amount);
+        rateTracker.recordCommitted(amount, level.getGameTime());
         setChanged();
     }
 

@@ -5,6 +5,22 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RateTrackerTest {
+    @Test void samplesCompletedWorldTicksRegardlessOfTickerOrder() {
+        RateTracker tracker = new RateTracker();
+        tracker.recordCommitted(40, 10);
+        tracker.tick(10);
+        assertEquals(0, tracker.lastTick());
+        tracker.recordCommitted(40, 10);
+        tracker.recordCommitted(7, 11);
+        tracker.tick(11);
+        assertEquals(80, tracker.lastTick());
+        tracker.tick(12);
+        assertEquals(7, tracker.lastTick());
+        tracker.tick(16);
+        assertEquals(0, tracker.lastTick());
+        assertEquals(87, tracker.total());
+    }
+
     @Test
     void recordsCommittedTransferAndNormalizesWarmupWindow() {
         RateTracker tracker = new RateTracker();

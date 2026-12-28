@@ -257,12 +257,12 @@ public final class MachinometryNeoForge {
 
         private void record(long amount) {
             if (amount <= 0) return;
-            rateTracker.recordCommitted(amount);
+            rateTracker.recordCommitted(amount, level.getGameTime());
             setChanged();
         }
 
         public static void serverTick(Level level, BlockPos pos, BlockState state, FlowMeterBlockEntity blockEntity) {
-            blockEntity.rateTracker.tick();
+            blockEntity.rateTracker.tick(level.getGameTime());
             if (blockEntity.sampleOutput(level.getGameTime())) publishOutput(level, pos, state, blockEntity);
         }
 
