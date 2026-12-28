@@ -85,7 +85,7 @@ public class ProbeBlock extends ProbeBase implements EntityBlock {
 
     @Override public boolean isSignalSource(BlockState state) { return true; }
     @Override public int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction side) {
-        return state.getValue(POWERED) ? 15 : 0;
+        return level.getBlockEntity(pos) instanceof ProbeBlockEntity probe ? probe.power(side) : 0;
     }
     @Override public boolean hasAnalogOutputSignal(BlockState state) { return true; }
     @Override public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {

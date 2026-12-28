@@ -4,6 +4,7 @@ import com.nstut.machinometry.core.GaugeReading;
 import com.nstut.machinometry.core.InstrumentKind;
 import com.nstut.machinometry.core.MeasurementFormatter;
 import com.nstut.machinometry.core.RateTracker;
+import com.nstut.machinometry.core.RedstoneControl;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -106,6 +107,18 @@ public final class MachinometryForge {
         throw new IllegalStateException("Unknown Machinometry block: " + block);
     }
 
+    private interface ControlledInstrument extends com.nstut.machinometry.api.ComputerReadings.Source {
+        RedstoneControl control();
+        boolean sampleOutput(long time);
+        String readout();
+    }
+
+    private static void publishOutput(Level level, BlockPos pos, BlockState state, BlockEntity entity) {
+        entity.setChanged();
+        level.updateNeighborsAt(pos, state.getBlock());
+        level.updateNeighbourForOutputSignal(pos, state.getBlock());
+    }
+
     public static final class InstrumentBlock extends BaseEntityBlock {
         private final InstrumentKind kind;
 
@@ -156,35 +169,67 @@ public final class MachinometryForge {
 
         @Override
         public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-            if (!level.isClientSide) {
-                BlockEntity blockEntity = level.getBlockEntity(pos);
-                if (blockEntity instanceof FlowMeterBlockEntity meter) {
-                    player.displayClientMessage(Component.literal(meter.readout()), false);
-                } else if (blockEntity instanceof GaugeBlockEntity gauge) {
-                    player.displayClientMessage(Component.literal(gauge.readout()), false);
+            if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+            if (!level.isClientSide && level.getBlockEntity(pos) instanceof ControlledInstrument meter) {
+                BlockEntity entity = (BlockEntity) meter;
+                RedstoneControl control = meter.control();
+                ItemStack stack = player.getMainHandItem();
+                String message;
+                boolean editable = player.mayBuild() && !player.isSpectator() && level.mayInteract(player, pos);
+                if (editable && stack.getItem() == net.minecraft.world.item.Items.PAPER) {
+                    String name = stack.hasCustomHoverName() ? stack.getHoverName().getString() : "";
+                    if (name.isEmpty()) {
+                        com.nstut.machinometry.core.RedstoneMenu.open(player, entity, control);
+                        return InteractionResult.sidedSuccess(level.isClientSide);
+                    }
+                    message = control.configure(name);
+                    if (meter.sampleOutput(level.getGameTime())) publishOutput(level, pos, state, entity);
+                } else if (editable && stack.isEmpty() && player.isShiftKeyDown()) {
+                    control.cycle();
+                    meter.sampleOutput(level.getGameTime());
+                    publishOutput(level, pos, state, entity);
+                    message = control.describe();
+                } else {
+                    message = meter.readout() + " | " + control.describe();
                 }
+                player.displayClientMessage(Component.literal(message), false);
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
 
         @Override
-        public boolean hasAnalogOutputSignal(BlockState state) {
-            return kind.isGauge();
+        public void onRemove(BlockState state, Level level, BlockPos pos, BlockState replacement, boolean moving) {
+            super.onRemove(state, level, pos, replacement, moving);
+            if (!level.isClientSide && !replacement.is(this)) level.updateNeighbourForOutputSignal(pos, this);
         }
+
+        @Override public boolean isSignalSource(BlockState state) { return true; }
+
+        @Override
+        public int getSignal(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, Direction side) {
+            return level.getBlockEntity(pos) instanceof ControlledInstrument meter
+                    ? meter.control().power(side.getOpposite().getSerializedName()) : 0;
+        }
+
+        @Override public boolean hasAnalogOutputSignal(BlockState state) { return true; }
 
         @Override
         public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
-            BlockEntity blockEntity = level.getBlockEntity(pos);
-            return blockEntity instanceof GaugeBlockEntity gauge ? gauge.reading.comparatorSignal() : 0;
+            return level.getBlockEntity(pos) instanceof ControlledInstrument meter ? meter.control().signal() : 0;
         }
     }
 
-    public static final class FlowMeterBlockEntity extends BlockEntity implements com.nstut.machinometry.api.ComputerReadings.Source {
+    public static final class FlowMeterBlockEntity extends BlockEntity implements ControlledInstrument {
         @Override public java.util.Map<String, Object> computerReading() {
-            return com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, false);
+            return control.annotate(com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, false));
         }
 
         private final RateTracker rateTracker = new RateTracker();
+        private final RedstoneControl control;
+
+        @Override public RedstoneControl control() { return control; }
+        @Override public boolean sampleOutput(long time) { return control.flowSample(rateTracker.lastTick(), time); }
+
         private final IItemHandler itemInput = new ItemProxy(true);
         private final IItemHandler itemOutput = new ItemProxy(false);
         private final IFluidHandler fluidInput = new FluidProxy(true);
@@ -200,6 +245,7 @@ public final class MachinometryForge {
 
         public FlowMeterBlockEntity(BlockPos pos, BlockState state) {
             super(FLOW_METER_BLOCK_ENTITY.get(), pos, state);
+            control = RedstoneControl.flow(kind().name(), false);
         }
 
         private InstrumentKind kind() { return kindOf(getBlockState().getBlock()); }
@@ -214,6 +260,7 @@ public final class MachinometryForge {
 
         public static void serverTick(Level level, BlockPos pos, BlockState state, FlowMeterBlockEntity blockEntity) {
             blockEntity.rateTracker.tick();
+            if (blockEntity.sampleOutput(level.getGameTime())) publishOutput(level, pos, state, blockEntity);
         }
 
         public String readout() {
@@ -224,6 +271,7 @@ public final class MachinometryForge {
         protected void saveAdditional(CompoundTag tag) {
             super.saveAdditional(tag);
             tag.putLong("TotalTransferred", rateTracker.total());
+            tag.putString("RedstoneControl", control.save());
         }
 
         @Override
@@ -231,6 +279,7 @@ public final class MachinometryForge {
             super.load(tag);
             rateTracker.restoreTotal(tag.getLong("TotalTransferred"));
             rateTracker.resetRates();
+            control.load(tag.getString("RedstoneControl"), 0);
         }
 
         @Override
@@ -484,14 +533,31 @@ public final class MachinometryForge {
         }
     }
 
-    public static final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge implements com.nstut.machinometry.api.ComputerReadings.Source {
+    public static final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge implements ControlledInstrument {
         @Override public java.util.Map<String, Object> computerReading() {
-            return com.nstut.machinometry.api.ComputerReadings.storage(kind(), MeasurementFormatter.unit(kind().unit()),
-                reading.available(), reading.amount(), reading.capacity(), reading.comparatorSignal());
+            return control.annotate(com.nstut.machinometry.api.ComputerReadings.storage(kind(), MeasurementFormatter.unit(kind().unit()),
+                reading.available(), reading.amount(), reading.capacity(), control.signal()));
         }
 
+        private final RedstoneControl control = RedstoneControl.gauge();
         private GaugeReading reading = GaugeReading.unavailable();
         private int sampleDelay;
+
+        @Override public RedstoneControl control() { return control; }
+
+        @Override public boolean sampleOutput(long time) {
+            return control.sample(reading.amount(), reading.capacity(), reading.available(), time);
+        }
+
+        @Override protected void saveAdditional(CompoundTag tag) {
+            super.saveAdditional(tag);
+            tag.putString("RedstoneControl", control.save());
+        }
+
+        @Override public void load(CompoundTag tag) {
+            super.load(tag);
+            control.load(tag.getString("RedstoneControl"), 0);
+        }
 
         public GaugeBlockEntity(BlockPos pos, BlockState state) {
             super(GAUGE_BLOCK_ENTITY.get(), pos, state);
@@ -502,13 +568,17 @@ public final class MachinometryForge {
         private Direction targetSide() { return targetDirection().getOpposite(); }
 
         public static void serverTick(Level level, BlockPos pos, BlockState state, GaugeBlockEntity blockEntity) {
-            if (blockEntity.sampleDelay++ % 5 != 0) return;
+            long time = level.getGameTime();
+            if (blockEntity.sampleDelay++ % 5 != 0) {
+                if (blockEntity.control.tick(time)) publishOutput(level, pos, state, blockEntity);
+                return;
+            }
             GaugeReading next = blockEntity.sample();
             if (!next.equals(blockEntity.reading)) {
                 blockEntity.reading = next;
                 blockEntity.publishGauge(next);
-                level.updateNeighbourForOutputSignal(pos, state.getBlock());
             }
+            if (blockEntity.sampleOutput(time)) publishOutput(level, pos, state, blockEntity);
         }
 
         public String readout() { return MeasurementFormatter.gauge(kind(), reading); }

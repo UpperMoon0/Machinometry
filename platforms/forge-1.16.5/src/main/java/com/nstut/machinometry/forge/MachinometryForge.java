@@ -3,6 +3,7 @@ package com.nstut.machinometry.forge;
 import com.nstut.machinometry.api.*;
 import com.nstut.machinometry.core.InstrumentKind;
 import com.nstut.machinometry.core.RateTracker;
+import com.nstut.machinometry.core.RedstoneControl;
 import java.math.BigDecimal;
 import javax.annotation.Nullable;
 import net.minecraft.block.Block;
@@ -135,10 +136,24 @@ public final class MachinometryForge {
 
     public static final class FlowMeterBlockEntity extends ProbeBlockEntity implements com.nstut.machinometry.api.ComputerReadings.Source {
         @Override public java.util.Map<String, Object> computerReading() {
-            return com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, false);
+            return control.annotate(com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, false));
         }
 
         private final RateTracker rateTracker = new RateTracker();
+        private boolean scaleResolved;
+
+        @Override protected RedstoneControl createControl() {
+            // Legacy tile construction happens before the world is attached.
+            return RedstoneControl.flow("", false);
+        }
+
+        @Override protected boolean sampleOutput(long gameTime, boolean newSample) {
+            if (!scaleResolved) {
+                control.flowKind(kind().name(), false);
+                scaleResolved = true;
+            }
+            return control.flowSample(rateTracker.lastTick(), gameTime);
+        }
         private final IItemHandler itemInput = new ItemProxy(true);
         private final IItemHandler itemOutput = new ItemProxy(false);
         private final IFluidHandler fluidInput = new FluidProxy(true);
@@ -174,8 +189,11 @@ public final class MachinometryForge {
         }
 
         @Override public ITextComponent display() {
+            String unit = kind().unit() == InstrumentKind.Unit.ITEM ? "items"
+                    : kind().unit() == InstrumentKind.Unit.FLUID ? "mB" : "FE";
             return new TranslationTextComponent("machinometry.legacy_flow", super.display(),
-                    rateTracker.tenSecondRate(), rateTracker.total());
+                    rateTracker.tenSecondRate(), rateTracker.total())
+                    .append(" | " + rateTracker.lastTick() + " " + unit + "/t");
         }
 
         @Override public CompoundNBT save(CompoundNBT tag) {

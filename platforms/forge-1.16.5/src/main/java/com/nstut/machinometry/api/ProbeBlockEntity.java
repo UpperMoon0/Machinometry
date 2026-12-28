@@ -1,5 +1,6 @@
 package com.nstut.machinometry.api;
 
+import com.nstut.machinometry.core.RedstoneControl;
 import java.lang.ref.WeakReference;
 import java.math.BigDecimal;
 import net.minecraft.tileentity.TileEntity;
@@ -21,7 +22,19 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
     private final History history = new History(60);
     private WeakReference<TileEntity> lastTarget = new WeakReference<>(null);
     private Direction lastFace;
-    private int threshold = 100;
+    protected final RedstoneControl control = createControl();
+    protected RedstoneControl createControl() { return RedstoneControl.probe(); }
+    private int powerMask;
+
+    int power(Direction side) {
+        return (powerMask & (1 << side.getOpposite().ordinal())) != 0 ? 15 : 0;
+    }
+
+    protected boolean sampleOutput(long gameTime, boolean newSample) {
+        return newSample ? control.sample(current.value(), current.scale(instrument()), current.available(), gameTime)
+                : control.tick(gameTime);
+    }
+
     private String legend = "";
     String legend() { return legend; }
     private boolean initialized;
@@ -39,7 +52,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
     }
 
     @Override public java.util.Map<String, Object> computerReading() {
-        return ComputerReadings.probe(instrument(), current, history, threshold);
+        return control.annotate(ComputerReadings.probe(instrument(), current, history, control.percent()));
     }
 
     public Reading reading() { return current; }
@@ -52,35 +65,46 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
     void tick(ProbeBlock block, BlockState state) {
         ServerWorld server = (ServerWorld) level;
         long now = server.getGameTime();
-        if (Math.floorMod(now + worldPosition.hashCode(), block.interval) != 0) return;
-        Direction face = state.getValue(block.facing());
-        BlockPos target = worldPosition.relative(face.getOpposite());
-        boolean loaded = server.hasChunkAt(target);
-        TileEntity machine = loaded ? server.getBlockEntity(target) : null;
-        if (lastFace != face || lastTarget.get() != machine) {
-            history.add(Reading.unavailable());
-            lastFace = face;
-            lastTarget = new WeakReference<>(machine);
-        }
-        Reading next = loaded
-                ? sample(block, server, target, face) : Reading.unavailable();
-        history.add(next);
-        boolean changed = !current.equals(next);
-        current = next;
-        boolean alarm = next.alarm(block.instrument, threshold);
-        if (alarm != state.getValue(ProbeBlock.POWERED)) {
-            server.setBlockAndUpdate(worldPosition, state.setValue(ProbeBlock.POWERED, alarm));
-        }
-        if (!initialized || changed) {
-            if (!initialized) block.onFirstSample(server, worldPosition);
-            int output = next.signal(block.instrument);
-            if (!initialized || signal != output) {
-                signal = output;
-                server.updateNeighbourForOutputSignal(worldPosition, block);
+        boolean due = Math.floorMod(now + worldPosition.hashCode(), block.interval) == 0;
+        boolean changed = false;
+        if (due) {
+            Direction face = state.getValue(block.facing());
+            BlockPos target = worldPosition.relative(face.getOpposite());
+            boolean loaded = server.hasChunkAt(target);
+            TileEntity machine = loaded ? server.getBlockEntity(target) : null;
+            if (lastFace != face || lastTarget.get() != machine) {
+                history.add(Reading.unavailable());
+                lastFace = face;
+                lastTarget = new WeakReference<>(machine);
             }
-            initialized = true;
-            if (changed) server.sendBlockUpdated(worldPosition, state, getBlockState(), 2);
+            Reading next = loaded
+                    ? sample(block, server, target, face) : Reading.unavailable();
+            history.add(next);
+            changed = !current.equals(next);
+            current = next;
+            if (!initialized) block.onFirstSample(server, worldPosition);
         }
+        boolean outputChanged = sampleOutput(now, due);
+        if (!outputChanged && (!due || (initialized && !changed))) return;
+        if (outputChanged) setChanged();
+        boolean notifyComparator = !initialized || signal != control.signal();
+        signal = control.signal();
+        int mask = 0;
+        if (control.powered()) {
+            for (Direction face : Direction.values())
+                if (control.power(face.getSerializedName()) != 0) mask |= 1 << face.ordinal();
+        }
+        boolean notifyPower = !initialized || mask != powerMask;
+        powerMask = mask;
+        initialized |= due;
+        if (control.powered() != state.getValue(ProbeBlock.POWERED)) {
+            server.setBlockAndUpdate(worldPosition, state.setValue(ProbeBlock.POWERED, control.powered()));
+        } else if (notifyPower) {
+            server.updateNeighborsAt(worldPosition, block);
+        }
+        if (notifyComparator) server.updateNeighbourForOutputSignal(worldPosition, block);
+        if (changed || notifyPower || notifyComparator)
+            server.sendBlockUpdated(worldPosition, state, getBlockState(), 2);
     }
 
     protected Reading sample(ProbeBlock block, ServerWorld server, BlockPos target, Direction face) {
@@ -94,13 +118,24 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
         return new StringTextComponent(amount + " " + instrument().unitFor(current.capacity().signum() > 0 ? current.capacity() : current.value()));
     }
 
+    void configure(PlayerEntity player, String name) {
+        if (!player.abilities.mayBuild) return;
+        if (name.isEmpty()) {
+            com.nstut.machinometry.core.RedstoneMenu.open(player, this, control);
+            return;
+        }
+        String message = control.configure(name);
+        setChanged();
+        player.displayClientMessage(new StringTextComponent(message), true);
+    }
+
     public void inspect(PlayerEntity player) {
-        if (player.isShiftKeyDown()) {
-            threshold = (threshold + 10) % 110;
+        if (player.isShiftKeyDown() && player.abilities.mayBuild) {
+            control.cycle();
             setChanged();
         }
         player.displayClientMessage(new TranslationTextComponent("machinometry.inspect", display(),
-                history.size() == 0 ? "—" : history.summary(), threshold), true);
+                history.size() == 0 ? "—" : history.summary(), control.describe()), true);
     }
 
     @Override public CompoundNBT save(CompoundNBT tag) {
@@ -125,6 +160,8 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
 
     CompoundNBT sync() {
         CompoundNBT tag = new CompoundNBT();
+        tag.putInt("PowerMask", powerMask);
+        tag.putInt("Signal", signal);
         tag.putBoolean("Available", current.available());
         if (current.available()) {
             tag.putString("Value", current.value().toString());
@@ -141,11 +178,15 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
     }
 
     void saveConfig(CompoundNBT tag) {
-        tag.putInt("Threshold", threshold);
+        tag.putInt("Threshold", control.percent());
+        tag.putString("RedstoneControl", control.save());
     }
     void read(CompoundNBT tag) {
-        if (tag.contains("Threshold")) threshold = Math.max(0, Math.min(100, tag.getInt("Threshold")));
+        if (tag.contains("RedstoneControl") || tag.contains("Threshold"))
+            control.load(tag.getString("RedstoneControl"), tag.contains("Threshold") ? tag.getInt("Threshold") : 100);
         if (level != null && level.isClientSide && tag.contains("Available")) {
+            powerMask = tag.getInt("PowerMask");
+            signal = tag.getInt("Signal");
             previous = needle(0);
             changedAt = level.getGameTime();
             current = tag.getBoolean("Available")

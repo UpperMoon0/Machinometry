@@ -63,11 +63,12 @@ public final class Rig {
         if (!started && mc.screen instanceof TitleScreen && mc.getOverlay() == null) {
             started = true;
             var rules = new GameRules();
-            var settings = new LevelSettings("Inspection", ("catalogue".equals(side) || "recipes".equals(side)) ? GameType.CREATIVE : GameType.SPECTATOR, false, Difficulty.PEACEFUL, true, rules, WorldDataConfiguration.DEFAULT);
+            var settings = new LevelSettings("Inspection", ("catalogue".equals(side) || "recipes".equals(side) || "controls".equals(side)) ? GameType.CREATIVE : GameType.SPECTATOR, false, Difficulty.PEACEFUL, true, rules, WorldDataConfiguration.DEFAULT);
             mc.createWorldOpenFlows().createFreshLevel("Inspection-" + System.currentTimeMillis(), settings,
                 new WorldOptions(83, false, false), r -> r.registryOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).createWorldDimensions(), mc.screen);
         }
         if (mc.player == null || mc.level == null || mc.getSingleplayerServer() == null) return;
+        if ("controls".equals(side)) return;
         if ("guides".equals(side)) {
             GuideInspection.tick(mc, ++ticks);
             return;

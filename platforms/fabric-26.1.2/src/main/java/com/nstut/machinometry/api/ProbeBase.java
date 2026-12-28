@@ -16,8 +16,21 @@ abstract class ProbeBase extends Block {
         if (ProbeTypes.type != null) ProbeTypes.type.addValidBlock(this);
     }
 
+    @Override public InteractionResult useItemOn(net.minecraft.world.item.ItemStack stack,
+            BlockState state, Level level, BlockPos pos, Player player,
+            net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
+        if (hand != net.minecraft.world.InteractionHand.MAIN_HAND || stack.getItem() != net.minecraft.world.item.Items.PAPER)
+            return super.useItemOn(stack, state, level, pos, player, hand, hit);
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof ProbeBlockEntity probe) {
+            var name = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
+            probe.configure(player, name == null ? "" : name.getString());
+        }
+        return InteractionResult.SUCCESS;
+    }
+
     @Override public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
             Player player, BlockHitResult hit) {
+        if (!player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof ProbeBlockEntity probe) {
             probe.inspect(player);
         }

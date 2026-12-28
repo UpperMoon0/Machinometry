@@ -10,8 +10,7 @@ A Reading preserves the signed value. Reading.of(value, capacity) uses the
 reported capacity as the scale. When no capacity is known, Reading.of(value)
 uses the nominal scale. Missing or ambiguous data returns Reading.unavailable().
 Only a successful reading of zero belongs at the zero mark. The analog output
-is floor(15 × min(1, magnitude / scale)). Alarms compare the original magnitude
-to the threshold without quantizing it first.
+is floor(15 × min(1, magnitude / scale)). Percentage alarms compare magnitude and native alarms compare the signed value before quantization. The [redstone controls](redstone.md) can override the analog scale and missing-reading behavior.
 
 Place on the target face. Right-click for the current reading and mean of up
 to 60 consecutive samples. Sneak and use an empty hand to change the alarm

@@ -55,3 +55,7 @@ sourceSets.test.java.srcDir '../../shared/fabric/src/test/java'
 ext.ccMinecraft = '26.2'
 ext.ccVersion = '1.120.2'
 apply from: '../../shared/fabric/cc.gradle'
+
+sourceSets.main.java.srcDirs += ['../../shared/redstone/common', '../../shared/redstone/26']
+
+apply from: '../../shared/fabric/openui.gradle'

@@ -1,0 +1,295 @@
+package com.nstut.machinometry.core;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** One server-side controller per instrument. No world or loader dependencies. */
+public final class RedstoneControl {
+    private static final BigDecimal FIFTEEN = BigDecimal.valueOf(15);
+    private static final Pattern CONDITION = Pattern.compile("(>=|<=|>|<|=|!=)?(-?[0-9]+(?:\\.[0-9]+)?)(%?)");
+    private static final Pattern NUMBER = Pattern.compile("[0-9]+(?:\\.[0-9]+)?");
+    private static final String HELP = "Name paper in an anvil, e.g. >=80% h=5 north, <128 pulse=4, latch, reset, off";
+
+    static final class Settings {
+        String op = ">=", side = "all", mode = "level", missing = "low";
+        BigDecimal threshold = BigDecimal.valueOf(100), band = BigDecimal.ZERO, scale;
+        boolean enabled, relative = true;
+        int duration = 4;
+
+        Settings(boolean enabled) { this.enabled = enabled; }
+
+        Settings(Settings old) {
+            op = old.op;
+            side = old.side;
+            mode = old.mode;
+            missing = old.missing;
+            threshold = old.threshold;
+            band = old.band;
+            scale = old.scale;
+            enabled = old.enabled;
+            relative = old.relative;
+            duration = old.duration;
+        }
+
+        String description() {
+            String condition = enabled ? op + threshold.toPlainString() + (relative ? "%" : "") : "off";
+            return condition + " h=" + band.toPlainString() + " " + side + " "
+                    + (mode.equals("pulse") ? "pulse=" + duration : mode) + " missing=" + missing
+                    + (scale == null ? "" : " scale=" + scale.toPlainString());
+        }
+
+        void parse(String text) {
+            for (String token : text.trim().toLowerCase(Locale.ROOT).split("\\s+")) {
+                switch (token) {
+                    case "off": enabled = false; break;
+                    case "all": case "north": case "south": case "east": case "west": case "up": case "down":
+                        side = token; break;
+                    case "level": case "pulse": case "latch": mode = token; break;
+                    case "missing=low": case "missing=high": case "missing=hold":
+                        missing = token.substring(8); break;
+                    case "scale=auto": scale = null; break;
+                    default:
+                        if (token.startsWith("h=")) {
+                            band = number(token.substring(2));
+                        } else if (token.startsWith("scale=")) {
+                            scale = number(token.substring(6));
+                            if (scale.signum() <= 0) throw new IllegalArgumentException();
+                        } else if (token.startsWith("pulse=")) {
+                            duration = Integer.parseInt(token.substring(6));
+                            if (duration < 1 || duration > 1200) throw new IllegalArgumentException();
+                            mode = "pulse";
+                        } else {
+                            Matcher m = CONDITION.matcher(token);
+                            if (!m.matches() || m.group(2).length() > 32) throw new IllegalArgumentException();
+                            boolean percent = !m.group(3).isEmpty();
+                            if (relative != percent) band = BigDecimal.ZERO;
+                            relative = percent;
+                            enabled = true;
+                            threshold = new BigDecimal(m.group(2));
+                            op = m.group(1) == null ? ">=" : m.group(1);
+                        }
+                }
+            }
+            if (relative && (threshold.signum() < 0 || threshold.compareTo(BigDecimal.valueOf(100)) > 0
+                    || band.compareTo(BigDecimal.valueOf(100)) > 0)) throw new IllegalArgumentException();
+        }
+
+        private static BigDecimal number(String s) {
+            if (s.length() > 32 || !NUMBER.matcher(s).matches()) throw new IllegalArgumentException();
+            return new BigDecimal(s);
+        }
+    }
+
+    private Settings settings;
+    private final boolean defaultEnabled;
+    private boolean asserted, powered, latched, dirty;
+    private int signal;
+    private long pulseUntil;
+    private BigDecimal flowScale, previousValue, previousScale;
+    private boolean previousAvailable;
+    private boolean longSample;
+    private long lastAmount, lastCapacity;
+
+    private RedstoneControl(boolean enabled) {
+        settings = new Settings(enabled);
+        defaultEnabled = enabled;
+    }
+
+    public static RedstoneControl probe() { return new RedstoneControl(true); }
+    public static RedstoneControl gauge() { return new RedstoneControl(false); }
+    public static RedstoneControl flow(String kind, boolean fabric) {
+        RedstoneControl control = gauge();
+        control.flowKind(kind, fabric);
+        return control;
+    }
+
+    public void flowKind(String kind, boolean fabric) {
+        flowScale = BigDecimal.valueOf(kind.startsWith("ITEM") ? 64 : fabric && kind.startsWith("FLUID") ? 81000 : 1000);
+    }
+
+    Settings snapshot() { return new Settings(settings); }
+
+    public int signal() { return signal; }
+    public boolean powered() { return powered; }
+    public int power(String side) {
+        return powered && ("all".equals(settings.side) || settings.side.equals(side)) ? 15 : 0;
+    }
+
+    /** Compatibility value for the original ten-step shortcut. */
+    public int percent() {
+        return settings.enabled && settings.relative ? settings.threshold.intValue() : 0;
+    }
+
+    public void cycle() {
+        int next = (percent() / 10 + 1) * 10;
+        settings.enabled = next <= 100;
+        settings.relative = true;
+        settings.threshold = BigDecimal.valueOf(Math.min(next, 100));
+        settings.op = ">=";
+        settings.band = BigDecimal.ZERO;
+        changed();
+    }
+
+    void apply(Settings next) {
+        settings = next;
+        changed();
+    }
+
+    private void changed() {
+        dirty = true;
+        if (latched || pulseUntil != 0) powered = false;
+        asserted = latched = false;
+        pulseUntil = 0;
+    }
+
+    public String describe() {
+        return settings.description() + (latched ? " [latched]" : "");
+    }
+
+    /** Apply the complete edit or leave the old settings and state intact. */
+    public String configure(String name) {
+        if (name == null || name.trim().isEmpty()) return describe() + " | " + HELP;
+        if (name.length() > 128) return HELP;
+        String text = name.trim();
+        if ("reset".equalsIgnoreCase(text)) {
+            if (latched || pulseUntil != 0) powered = false;
+            latched = false;
+            pulseUntil = 0;
+            dirty = true;
+        } else {
+            Settings next = new Settings(settings);
+            try {
+                if ("default".equalsIgnoreCase(text)) next = new Settings(defaultEnabled);
+                else next.parse(text);
+            } catch (IllegalArgumentException invalid) {
+                return "Invalid setting. " + HELP;
+            }
+            settings = next;
+            changed();
+        }
+        return describe();
+    }
+
+    public boolean flowSample(long value, long time) {
+        return sample(value, flowScale.longValueExact(), true, time);
+    }
+
+    public boolean sample(long value, long scale, boolean available, long time) {
+        if (!dirty && longSample && value == lastAmount && scale == lastCapacity && available == previousAvailable)
+            return tick(time);
+        boolean changed = sample(BigDecimal.valueOf(value), BigDecimal.valueOf(scale), available, time);
+        longSample = true;
+        lastAmount = value;
+        lastCapacity = scale;
+        return changed;
+    }
+
+    /** Comparator uses magnitude. Native comparisons retain sign, percent uses magnitude. */
+    public boolean sample(BigDecimal value, BigDecimal capacity, boolean available, long time) {
+        longSample = false;
+        BigDecimal scale = settings.scale == null ? capacity : settings.scale;
+        if (!dirty && previousAvailable == available && value.equals(previousValue) && scale.equals(previousScale))
+            return tick(time);
+        previousAvailable = available;
+        previousScale = scale;
+        previousValue = value;
+        boolean notify = dirty;
+        dirty = false;
+        int old = signal;
+        boolean wasPowered = powered;
+        boolean before = asserted;
+        if (!available || (scale.signum() <= 0 && settings.relative)) {
+            if (!"hold".equals(settings.missing)) {
+                asserted = false;
+                pulseUntil = 0;
+                powered = settings.enabled && "high".equals(settings.missing);
+                signal = powered ? 15 : 0;
+            } else if (!settings.enabled) powered = false;
+            boolean expired = tick(time);
+            return notify || before != asserted || old != signal || wasPowered != powered || expired;
+        }
+        BigDecimal magnitude = value.abs();
+        signal = scale.signum() <= 0 || magnitude.signum() == 0 ? 0 :
+                magnitude.compareTo(scale) >= 0 ? 15 :
+                magnitude.multiply(FIFTEEN).divide(scale, 0, RoundingMode.DOWN).intValueExact();
+        asserted = settings.enabled && matches(value, scale);
+        boolean rising = !before && asserted;
+        if ("pulse".equals(settings.mode)) {
+            if (rising) pulseUntil = time + settings.duration;
+            powered = time < pulseUntil;
+        } else if ("latch".equals(settings.mode)) {
+            if (rising) latched = true;
+            powered = latched;
+        } else powered = asserted;
+        return notify || old != signal || wasPowered != powered || before != asserted;
+    }
+
+    private boolean matches(BigDecimal value, BigDecimal scale) {
+        BigDecimal delta = settings.relative
+                ? value.abs().movePointRight(2).subtract(settings.threshold.multiply(scale))
+                : value.subtract(settings.threshold);
+        BigDecimal band = settings.relative ? settings.band.multiply(scale) : settings.band;
+        if (!asserted) band = BigDecimal.ZERO;
+        switch (settings.op) {
+            case ">=": return delta.compareTo(band.negate()) >= 0;
+            case ">": return delta.compareTo(band.negate()) > 0;
+            case "<=": return delta.compareTo(band) <= 0;
+            case "<": return delta.compareTo(band) < 0;
+            case "=": return delta.abs().compareTo(band) <= 0;
+            default: return delta.signum() != 0 && (asserted ||
+                    delta.abs().compareTo(settings.relative ? settings.band.multiply(scale) : settings.band) > 0);
+        }
+    }
+
+    public boolean tick(long time) {
+        if (pulseUntil == 0 || time < pulseUntil) return false;
+        pulseUntil = 0;
+        boolean old = powered;
+        powered = false;
+        return old;
+    }
+
+    public Map<String, Object> annotate(Map<String, Object> out) {
+        out.put("signal", signal);
+        out.put("alarm", powered);
+        out.put("redstone", settings.description());
+        out.put("latched", latched);
+        return out;
+    }
+
+    public String save() {
+        String text = settings.description();
+        if (!settings.enabled) {
+            text = settings.op + settings.threshold.toPlainString() + (settings.relative ? "%" : "") + " " + text;
+        }
+        return text + "|" + (latched ? "1" : "0") + (asserted ? "1" : "0");
+    }
+
+    public void load(String saved, int legacyThreshold) {
+        Settings next = new Settings(defaultEnabled);
+        changed();
+        signal = 0;
+        powered = false;
+        if (saved != null && !saved.isEmpty() && saved.length() <= 192) {
+            String[] parts = saved.split("\\|", -1);
+            if (parts.length == 2 && parts[1].matches("[01]{2}")) {
+                try {
+                    next.parse(parts[0]);
+                    settings = next;
+                    latched = next.enabled && next.mode.equals("latch") && parts[1].charAt(0) == '1';
+                    asserted = next.enabled && parts[1].charAt(1) == '1';
+                    return;
+                } catch (IllegalArgumentException invalid) {
+                    next = new Settings(defaultEnabled);
+                }
+            }
+        }
+        next.enabled = legacyThreshold > 0;
+        next.threshold = BigDecimal.valueOf(next.enabled ? Math.min(legacyThreshold, 100) : 100);
+        settings = next;
+    }
+}

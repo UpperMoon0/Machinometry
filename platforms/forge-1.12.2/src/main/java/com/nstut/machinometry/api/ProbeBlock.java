@@ -71,13 +71,19 @@ public class ProbeBlock extends Block {
     }
     @Override public int getWeakPower(IBlockState state, IBlockAccess world, BlockPos pos, EnumFacing side) {
         TileEntity meter = world.getTileEntity(pos);
-        return meter instanceof ProbeBlockEntity && ((ProbeBlockEntity) meter).powered ? 15 : 0;
+        return meter instanceof ProbeBlockEntity ? ((ProbeBlockEntity) meter).power(side) : 0;
     }
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
             EnumHand hand, EnumFacing side, float x, float y, float z) {
-        if (!player.getHeldItem(hand).isEmpty()) return false;
+        net.minecraft.item.ItemStack stack = player.getHeldItem(hand);
+        if (hand != EnumHand.MAIN_HAND || (!stack.isEmpty() && stack.getItem() != net.minecraft.init.Items.PAPER))
+            return false;
         TileEntity meter = world.getTileEntity(pos);
-        if (!world.isRemote && meter instanceof ProbeBlockEntity) ((ProbeBlockEntity) meter).inspect(player);
+        if (!world.isRemote && meter instanceof ProbeBlockEntity) {
+            ProbeBlockEntity probe = (ProbeBlockEntity) meter;
+            if (stack.isEmpty()) probe.inspect(player);
+            else probe.configure(player, stack.hasDisplayName() ? stack.getDisplayName() : "");
+        }
         return true;
     }
     @Override public void breakBlock(World world, BlockPos pos, IBlockState state) {

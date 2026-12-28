@@ -68,6 +68,74 @@ public final class MeterTest {
         });
     }
 
+    @GameTest(maxTicks = 100)
+    public void redstoneOutputs(GameTestHelper test) {
+        var relative = new BlockPos(2, 2, 2);
+        var pos = test.absolutePos(relative);
+        var level = test.getLevel();
+        test.setBlock(relative.east(), Blocks.BARREL);
+        test.setBlock(relative, FabricContent.ITEM_FLOW_METER.defaultBlockState()
+                .setValue(HorizontalDirectionalBlock.FACING, Direction.EAST));
+        var flow = test.getBlockEntity(relative, FlowMeterBlockEntity.class);
+        var player = test.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        var paper = new net.minecraft.world.item.ItemStack(Items.PAPER);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, paper);
+        var hit = new net.minecraft.world.phys.BlockHitResult(
+                net.minecraft.world.phys.Vec3.atCenterOf(pos), Direction.NORTH, pos, false);
+        java.util.function.Consumer<String> configure = command -> {
+            paper.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+                    net.minecraft.network.chat.Component.literal(command));
+            var state = level.getBlockState(pos);
+            ((InstrumentBlock) state.getBlock()).useItemOn(paper, state, level, pos, player,
+                    net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+        };
+        String original = flow.control.save();
+        player.getAbilities().mayBuild = false;
+        configure.accept(">=1 south");
+        test.assertTrue(flow.control.save().equals(original), "Read-only player configured an alarm");
+        player.getAbilities().mayBuild = true;
+        configure.accept(">=7 north scale=14 latch");
+        var port = flow.itemStorage(Direction.WEST);
+        try (var tx = Transaction.openOuter()) {
+            test.assertTrue(port.insert(ItemVariant.of(Items.IRON_INGOT), 7, tx) == 7, "Test shipment refused");
+            tx.commit();
+        }
+        var state = level.getBlockState(pos);
+        FlowMeterBlockEntity.serverTick(level, pos, state, flow);
+        test.assertTrue(state.getAnalogOutputSignal(level, pos, Direction.SOUTH) == 7, "Flow scale ignored");
+        test.assertTrue(state.getSignal(level, pos, Direction.SOUTH) == 15
+                && state.getSignal(level, pos, Direction.NORTH) == 0, "Wrong output side");
+        var restored = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(pos, state,
+                flow.saveWithFullMetadata(level.registryAccess()), level.registryAccess());
+        test.assertTrue(restored instanceof FlowMeterBlockEntity copy
+                && copy.control.save().equals(flow.control.save())
+                && Boolean.TRUE.equals(copy.computerReading().get("latched")), "Flow latch lost after reload");
+
+        test.setBlock(relative, FabricContent.INVENTORY_GAUGE.defaultBlockState()
+                .setValue(HorizontalDirectionalBlock.FACING, Direction.WEST));
+        configure.accept(">=7 north scale=14");
+        test.runAfterDelay(7, () -> {
+            var gauge = test.getBlockEntity(relative, GaugeBlockEntity.class);
+            var current = level.getBlockState(pos);
+            test.assertTrue(current.getAnalogOutputSignal(level, pos, Direction.SOUTH) == 7,
+                    "Gauge did not see the shipment");
+            test.assertTrue(current.getSignal(level, pos, Direction.SOUTH) == 15, "Gauge alarm absent");
+            configure.accept("south");
+            test.assertTrue(current.getSignal(level, pos, Direction.SOUTH) == 0
+                    && current.getSignal(level, pos, Direction.NORTH) == 15, "Old output side left powered");
+            var saved = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(pos, current,
+                    gauge.saveWithFullMetadata(level.registryAccess()), level.registryAccess());
+            test.assertTrue(saved instanceof GaugeBlockEntity copy
+                    && copy.control.save().equals(gauge.control.save()), "Gauge settings lost after reload");
+            test.setBlock(relative.east(), Blocks.AIR);
+            test.runAfterDelay(7, () -> {
+                test.assertTrue(current.getAnalogOutputSignal(level, pos, Direction.NORTH) == 0
+                        && current.getSignal(level, pos, Direction.NORTH) == 0, "Missing storage left output high");
+                test.succeed();
+            });
+        });
+    }
+
     // Keep CC references out of the game-test class when running without CC.
     private static final class ComputerCheck {
         static void checkTransfer(GameTestHelper test, BlockPos meter) {

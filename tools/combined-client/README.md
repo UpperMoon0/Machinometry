@@ -113,3 +113,11 @@ connected by flow meters with ejection disabled.
 ## Create displays
 
 The server suite checks the Display Source registry on all 121 blocks. It mounts a Display Link above a Chemical Tank Gauge, drives a four-block Display Board and checks the text before filling the tank, after filling it and after removing it. The gauge and link use their normal update intervals. The guide inspection checks each Create scene against its own translated header and requires one matching gauge, one Display Link and a Display Board.
+
+## OpenUI controls
+
+Include OpenUI MC 0.0.20 for NeoForge 1.21.1 in the rig libraries and run with
+`-PrigSide=controls`. The client opens a Chemical Tank Gauge with plain paper,
+changes its threshold, hysteresis and output face, and selects Apply. It checks
+the server rule after closing, opens the gauge again and verifies that Cancel
+discards a new edit. Inspect `run-controls/screenshots/controls.png`.

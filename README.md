@@ -91,6 +91,15 @@ opposite side. A rejected or simulated insertion adds nothing to the count.
 A partly accepted stack adds only the accepted items. Changes inside the
 chest do not count as transfers through the meter.
 
+## Redstone controls
+
+Install the matching [OpenUI MC](https://github.com/UpperMoon0/OpenUI-MC) 0.0.20 client mod for a dedicated settings screen where available.
+Use plain paper on any gauge or flow meter to set the trigger, alarm side,
+hysteresis, pulse length and missing-reading behavior. Use a comparator for
+a proportional output. For a reusable preset, rename paper in an anvil to
+`>=80% h=5 north level` and use it on a gauge.
+See the [panel map and automation examples](docs/redstone.md).
+
 ## Computers
 
 Use CC: Tweaked, ComputerCraft or OpenComputers on supported versions to read every installed instrument from Lua. The [computer guide](docs/computers.md) covers wiring, example programs and precision.

@@ -48,6 +48,7 @@ public final class MeterSmoke {
             CompoundNBT previous = dial.save(new CompoundNBT());
             previous.putString("SourceId", "retired");
             previous.putInt("SourceX", Integer.MAX_VALUE);
+            previous.remove("RedstoneControl");
             previous.putInt("Threshold", 90);
             dial.load(level.getBlockState(gauge), previous);
             CompoundNBT saved = dial.save(new CompoundNBT());

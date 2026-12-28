@@ -1,0 +1,66 @@
+# Redstone controls
+
+Use **plain paper** on a Machinometry gauge or flow meter to open its controls. Install the matching [OpenUI MC](https://github.com/UpperMoon0/OpenUI-MC) 0.0.20 client mod for the dedicated settings screen. The server manages the settings and does not need OpenUI.
+
+![An OpenUI alarm rule for a Chemical Tank Gauge](controls.png)
+
+On Create, Mekanism, AE2, Refined Storage and standalone instruments, the same settings control the comparator and alarm. On 1.20.1 and newer, enter the exact numbers and select **Apply**. **Cancel** discards the draft. **Reset latch** immediately clears a latch or cancels a pulse and closes the panel. Leave Full scale blank for automatic scaling. Pulse ticks only affects pulse mode.
+
+Forge 1.12.2 and 1.16.5 use an OpenUI button panel with immediate updates. Without OpenUI, the same paper opens a vanilla button panel. Fabric 26.1.2 uses that fallback because OpenUI 0.0.20 has no published build for this target.
+
+## Set up a warning lamp
+
+Mount a Chemical Tank Gauge on a public tank. Put a lamp immediately north of the gauge. Enable the alarm. Choose **At least**, **Percent**, **North** and **Level**. Enter **80** for the threshold and **5** for hysteresis. Choose **Apply**.
+
+On a 64,000 mB tank the lamp comes on at 51,200 mB. It stays on down to 48,000 mB and turns off below that. The gap prevents flickering near the trip point. Select a face away from machinery to avoid switching its redstone input. The compass uses world directions, even when a gauge faces up or down.
+
+## Vanilla panel map
+
+![The fallback panel](redstone.png)
+
+Hover over an icon for its name and current value. Left-click to change it. Changes apply immediately. The items are controls and cannot be taken.
+
+| Control | Effect |
+| --- | --- |
+| Lever | Enable or disable the alarm. The comparator continues to work. |
+| Comparator | Cycle through `>=`, `>`, `<=`, `<`, `=` and `!=`. |
+| Quartz | Switch between percentage and signed native values. Switching back to percentage starts at 100%. Changing units clears hysteresis. |
+| Compass | Send weak power to every face or only north, east, south, west, up or down. |
+| Repeater | Select level, pulse or latch. |
+| Barrier | Choose what happens when a reading is missing. |
+| Tripwire hook | Reset a latch or cancel a pulse. An active condition must clear before the next trigger. |
+| TNT | Restore that instrument’s defaults. This does not remove the block or reset transfer totals. |
+| Second row, left | Change the threshold. The center icon shows its value. |
+| Second row, middle | Cycle the adjustment step from 1 through 1,000,000 and then 0.001, 0.01 and 0.1. |
+| Second row, right | Override the comparator and percentage scale. Click the gold ingot for automatic scaling. |
+| Third row, left | Set hysteresis in native units or percentage points. |
+| Third row, right | Set pulse length to 1–1,200 game ticks. Changing the length selects pulse mode. |
+
+For the quick shortcut, sneak and use an empty hand. This selects a high percentage alarm in ten-point steps, with a disabled step after 100%. It clears hysteresis and keeps the selected output face and mode. Ordinary empty-hand use inspects the reading.
+
+## Reusable settings
+
+Rename paper in an anvil and use it on one or more instruments. Paper is reusable. Enter only the parts you want to change, separated by spaces. Put the comparison before the hysteresis. Use the unit shown by the gauge and omit the unit suffix, except for `%`.
+
+| Paper name | Effect |
+| --- | --- |
+| `>=80% h=5 north level` | Tank warning from the example above |
+| `<-128 west` | Alarm below negative 128 on a signed tachometer |
+| `>0 pulse=4 east` | Four-tick pulse when transfer starts |
+| `>=500 latch up` | Latch when a meter reaches 500 native units |
+| `missing=high` | Signal a missing target while the alarm is enabled |
+| `scale=16` | Give a comparator full strength at a magnitude of 16 |
+| `scale=auto` | Return to the normal scale |
+| `off` | Disable the alarm |
+| `reset` | Clear a latched output or end a pulse |
+| `default` | Restore the instrument’s original settings |
+
+A comparison enables the alarm. A new configuration rearms it. Decimal thresholds are exact. A native value keeps its sign. Percentage alarms compare magnitude. For a high alarm the release boundary is lower by the hysteresis setting. For a low alarm it is higher. Equality stays active inside the band after an exact match. Inequality activates outside the band and clears at an exact match.
+
+## Outputs and timing
+
+- A comparator reads the magnitude relative to the configured full scale, multiplied by 15 and rounded down. Half scale gives 7. Full scale or higher gives 15. Automatic scale uses capacity where known or the instrument’s nominal scale. The scale override does not change the measured amount or dial.
+- A level alarm emits 15 while the condition holds. A pulse starts once when the condition becomes true and defaults to four game ticks. A latch stays on until reset, including after a world reload. In-progress pulses end on reload. Settings take effect on the next measurement at the latest.
+- Missing readings default to low. With an enabled alarm, high gives 15 on both outputs. Hold retains the last outputs while loaded, with pulses still expiring. Missing readings can override a latched output until measurement resumes. An available zero is evaluated normally.
+- The six foundation instruments and all add-ons support comparator and alarm output. Integration probes start at 100% on all faces. Modern foundation alarms start disabled. Legacy storage gauges keep their original 100% default. Existing percentage settings are migrated.
+- Foundation flow controls use committed movement in the **last completed game tick**. Automatic full scale is 64 items, 1,000 mB (81,000 Fabric droplets), or 1,000 energy units per tick. A comparator may miss very short events. Use a pulse or latch to stretch them. Meters never initiate a transfer. Add-on instruments retain their own measurement intervals and units.

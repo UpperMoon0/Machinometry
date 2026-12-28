@@ -54,3 +54,7 @@ dependencies {
 
 ext.computerCraftVersion = '1.123.0'
 apply from: '../neoforge-1.21.1/computercraft.gradle'
+
+sourceSets.main.java.srcDirs += ['../../shared/redstone/common', '../../shared/redstone/1.20.1']
+
+apply from: '../../shared/redstone/openui-forge.gradle'

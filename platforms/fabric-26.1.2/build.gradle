@@ -68,3 +68,5 @@ dependencies {
 ext.ccMinecraft = '26.1.2'
 ext.ccVersion = '1.120.0'
 apply from: '../../shared/fabric/cc.gradle'
+
+sourceSets.main.java.srcDirs += ['../../shared/redstone/common', '../../shared/redstone/26']

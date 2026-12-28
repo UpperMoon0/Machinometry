@@ -48,12 +48,17 @@ public final class MeterSmoke {
             NBTTagCompound previous = dial.writeToNBT(new NBTTagCompound());
             previous.setString("SourceId", "retired");
             previous.setInteger("SourceX", Integer.MAX_VALUE);
+            previous.removeTag("RedstoneControl");
             previous.setInteger("Threshold", 90);
             dial.readFromNBT(previous);
             NBTTagCompound saved = dial.writeToNBT(new NBTTagCompound());
             check(saved.getInteger("Threshold") == 90 && !saved.hasKey("SourceId") && !saved.hasKey("SourceX"),
                     "Old receiver data survived or the local threshold was lost");
             MachinometryForge.FlowMeterBlockEntity meter = (MachinometryForge.FlowMeterBlockEntity) level.getTileEntity(flow);
+            // Stretch the single completed transfer tick across the later sync check.
+            NBTTagCompound pulse = meter.writeToNBT(new NBTTagCompound());
+            pulse.setString("RedstoneControl", ">=100% pulse=12 east|00");
+            meter.readFromNBT(pulse);
             IItemHandler port = meter.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, EnumFacing.SOUTH);
             check(port.insertItem(0, new ItemStack(Blocks.STONE, 60), true).isEmpty(), "Simulation refused");
             check(meter.writeToNBT(new NBTTagCompound()).getLong("TotalTransferred") == 0, "Counted simulation");
@@ -61,11 +66,17 @@ public final class MeterSmoke {
             check(port.insertItem(0, new ItemStack(Blocks.STONE, 10), false).getCount() == 6, "Wrong remainder");
             check(port.insertItem(0, new ItemStack(Blocks.STONE, 2), false).getCount() == 2, "Full slot accepted items");
             check(meter.writeToNBT(new NBTTagCompound()).getLong("TotalTransferred") == 64, "Wrong cumulative count");
+        } else if (age == 6) {
+            ProbeBlockEntity meter = (ProbeBlockEntity) level.getTileEntity(flow);
+            check(meter.getUpdateTag().getInteger("Signal") == 15, "Missing committed tick on comparator");
         } else if (age == 15) {
             ProbeBlockEntity meter = (ProbeBlockEntity) level.getTileEntity(flow);
             check(meter.getUpdateTag().getBoolean("Powered"), "Missing full-scale lamp on initial sync");
             check(meter.getUpdatePacket().getNbtCompound().getBoolean("Powered"), "Missing full-scale lamp on update");
         } else if (age == 35) {
+            ProbeBlockEntity expired = (ProbeBlockEntity) level.getTileEntity(flow);
+            check(!expired.getUpdateTag().getBoolean("Powered") && expired.getUpdateTag().getInteger("Signal") == 0,
+                    "Pulse or comparator stuck high after flow stopped");
             // A populated rear chest and a receiver with empty slots must stay idle.
             check(((net.minecraft.tileentity.TileEntityChest) level.getTileEntity(flow.south())).getStackInSlot(0).getCount() == 13,
                     "Idle meter pulled items from the source");
@@ -83,6 +94,7 @@ public final class MeterSmoke {
             ProbeBlockEntity dial = (ProbeBlockEntity) level.getTileEntity(gauge);
             check(dial.getUpdatePacket().getNbtCompound().getBoolean("Powered"), "Full inventory lamp stayed off");
             NBTTagCompound config = dial.writeToNBT(new NBTTagCompound());
+            config.removeTag("RedstoneControl");
             config.setInteger("Threshold", 0);
             dial.readFromNBT(config);
         } else if (age == 55) {

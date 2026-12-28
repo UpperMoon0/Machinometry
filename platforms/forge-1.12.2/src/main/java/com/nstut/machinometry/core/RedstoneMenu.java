@@ -1,0 +1,99 @@
+package com.nstut.machinometry.core;
+
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.entity.player.InventoryPlayer;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.inventory.ClickType;
+import net.minecraft.inventory.Container;
+import net.minecraft.inventory.ContainerChest;
+import net.minecraft.inventory.InventoryBasic;
+import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraft.world.IInteractionObject;
+import net.minecraft.world.World;
+
+/** The chest is a view only. Every click goes through the server-side panel. */
+public final class RedstoneMenu extends ContainerChest {
+    private final Buttons buttons;
+
+    public static void open(EntityPlayer player, TileEntity target, RedstoneControl control) {
+        if (player.isSpectator() || !player.capabilities.allowEdit) return;
+        player.displayGUIChest(new Buttons(target, control));
+    }
+
+    private RedstoneMenu(InventoryPlayer inventory, Buttons buttons, EntityPlayer player) {
+        super(inventory, buttons, player);
+        this.buttons = buttons;
+        buttons.paint();
+    }
+
+    @Override public boolean canInteractWith(EntityPlayer player) {
+        TileEntity target = buttons.target;
+        World world = target.getWorld();
+        BlockPos pos = target.getPos();
+        return world != null && !target.isInvalid() && !player.isSpectator() && player.capabilities.allowEdit
+                && player.world == world && player.getDistanceSqToCenter(pos) <= 64
+                && world.isBlockLoaded(pos) && world.getTileEntity(pos) == target && world.isBlockModifiable(player, pos);
+    }
+
+    @Override public ItemStack transferStackInSlot(EntityPlayer player, int index) { return ItemStack.EMPTY; }
+
+    @Override public ItemStack slotClick(int slot, int button, ClickType type, EntityPlayer player) {
+        if (type == ClickType.PICKUP && button == 0 && slot >= 0 && slot < 27 && canInteractWith(player)) {
+            if (buttons.panel.click(slot)) buttons.target.markDirty();
+            buttons.paint();
+        }
+        if (player instanceof EntityPlayerMP) ((EntityPlayerMP) player).sendContainerToPlayer(this);
+        return ItemStack.EMPTY;
+    }
+
+    // displayGUIChest delegates to IInteractionObject so the server installs this
+    // read-only container while an unmodified client opens the standard chest.
+    private static final class Buttons extends InventoryBasic implements IInteractionObject {
+        private final TileEntity target;
+        private final RedstonePanel panel;
+
+        Buttons(TileEntity target, RedstoneControl control) {
+            super("machinometry.redstone", false, 27);
+            this.target = target;
+            panel = new RedstonePanel(control);
+        }
+
+        // 1.12 flattens the incoming title. A trailing formatting reset keeps
+        // this menu distinct from a chest renamed to the translated title.
+        @Override public net.minecraft.util.text.ITextComponent getDisplayName() {
+            return new TextComponentTranslation("machinometry.redstone").appendText("\u00a7r");
+        }
+
+        @Override public String getGuiID() { return "minecraft:chest"; }
+
+        @Override public Container createContainer(InventoryPlayer inventory, EntityPlayer player) {
+            return new RedstoneMenu(inventory, this, player);
+        }
+
+        void paint() {
+            ItemStack[] icons = {
+                new ItemStack(Blocks.LEVER), new ItemStack(Items.COMPARATOR), new ItemStack(Items.QUARTZ),
+                new ItemStack(Items.COMPASS), new ItemStack(Items.REPEATER), new ItemStack(Blocks.BARRIER),
+                new ItemStack(Items.PAPER), new ItemStack(Blocks.TRIPWIRE_HOOK), new ItemStack(Blocks.TNT),
+                minus(), new ItemStack(Blocks.REDSTONE_TORCH), plus(), null, new ItemStack(Items.ENDER_EYE), null,
+                minus(), new ItemStack(Items.GOLD_INGOT), plus(),
+                minus(), new ItemStack(Items.SLIME_BALL), plus(), null, null, null,
+                minus(), new ItemStack(Items.CLOCK), plus()
+            };
+            for (int i = 0; i < icons.length; i++) {
+                if (icons[i] == null) continue;
+                // Legacy stacks store a plain display name, so resolve the component here.
+                String label = new TextComponentTranslation("machinometry.redstone." + i, panel.label(i)).getUnformattedText();
+                setInventorySlotContents(i, icons[i].setStackDisplayName(label));
+            }
+        }
+
+        private static ItemStack minus() { return new ItemStack(Items.REDSTONE); }
+        private static ItemStack plus() { return new ItemStack(Items.EMERALD); }
+    }
+}

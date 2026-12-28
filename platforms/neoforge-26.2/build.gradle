@@ -48,3 +48,7 @@ if (providers.gradleProperty('gameTests').isPresent()) {
 
 ext.computerCraftVersion = '1.120.2'
 apply from: '../neoforge-1.21.1/computercraft.gradle'
+
+sourceSets.main.java.srcDirs += ['../../shared/redstone/common', '../../shared/redstone/26']
+
+apply from: '../../shared/redstone/openui-forge.gradle'

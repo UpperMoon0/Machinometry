@@ -12,6 +12,8 @@ import com.simibubi.create.content.redstone.displayLink.DisplayLinkBlockEntity;
 import com.simibubi.create.content.trains.display.FlapDisplayBlockEntity;
 import com.nstut.machinometry.api.ProbeBlock;
 import com.nstut.machinometry.api.ProbeBlockEntity;
+import com.nstut.machinometry.api.ComputerReadings;
+import com.nstut.machinometry.core.RedstoneMenu;
 import com.nstut.machinometry.neoforge.MachinometryNeoForge.FlowMeterBlockEntity;
 import mekanism.common.lib.transmitter.TransmissionType;
 import mekanism.common.tile.TileEntityEnergyCube;
@@ -32,6 +34,11 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -46,6 +53,115 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class ServerPanel {
     private static Block block(String id) {
         return BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id));
+    }
+
+    // FakePlayer normally refuses to open menus. Capture the real provider's
+    // server menu without needing a network transport or a connected client.
+    private static FakePlayer operator(GameTestHelper test) {
+        return new FakePlayer(test.getLevel(), new com.mojang.authlib.GameProfile(
+                java.util.UUID.randomUUID(), "PanelTester")) {
+            @Override public java.util.OptionalInt openMenu(net.minecraft.world.MenuProvider provider) {
+                containerMenu = provider.createMenu(1, getInventory(), this);
+                return java.util.OptionalInt.of(1);
+            }
+        };
+    }
+
+    private static void paper(GameTestHelper test, FakePlayer player, BlockPos pos, String edit) {
+        var level = test.getLevel();
+        var stack = new ItemStack(Items.PAPER);
+        if (!edit.isEmpty()) stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+                net.minecraft.network.chat.Component.literal(edit));
+        player.setPos(pos.getX() + .5, pos.getY() + 1, pos.getZ() + .5);
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        var state = level.getBlockState(pos);
+        var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        var result = state.useItemOn(stack, level, player, InteractionHand.MAIN_HAND, hit);
+        if (result == net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION)
+            state.useWithoutItem(level, player, hit);
+        if (edit.isEmpty()) {
+            test.assertTrue(player.containerMenu instanceof RedstoneMenu && player.containerMenu.stillValid(player),
+                    "Plain paper did not open a usable redstone menu at " + pos);
+        }
+    }
+
+    private static void verifyOutput(GameTestHelper test, BlockPos pos, int comparator, Direction output) {
+        var level = test.getLevel();
+        var state = level.getBlockState(pos);
+        var sample = ComputerReadings.read(level.getBlockEntity(pos));
+        test.assertTrue(state.getAnalogOutputSignal(level, pos) == comparator
+                        && Integer.valueOf(comparator).equals(sample.get("signal"))
+                        && Boolean.valueOf(output != null).equals(sample.get("alarm")),
+                "Unexpected comparator or computer reading at " + pos + " " + sample);
+        for (var face : Direction.values()) {
+            test.assertTrue(state.getSignal(level, pos, face.getOpposite()) == (face == output ? 15 : 0),
+                    "Wrong output on " + face + " at " + pos + " " + sample);
+        }
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 110)
+    public static void redstoneControls(GameTestHelper test) {
+        var level = test.getLevel();
+        var player = operator(test);
+        var gauge = test.absolutePos(new BlockPos(1, 2, 3));
+        var flow = gauge.east(2);
+        var probe = gauge.east(4);
+        level.setBlockAndUpdate(gauge.south(), Blocks.BARREL.defaultBlockState());
+        var barrel = (BarrelBlockEntity) level.getBlockEntity(gauge.south());
+        barrel.setItem(0, new ItemStack(Items.IRON_INGOT, 8));
+        level.setBlockAndUpdate(gauge, block("machinometry:inventory_gauge").defaultBlockState());
+        level.setBlockAndUpdate(flow.north(), Blocks.BARREL.defaultBlockState());
+        level.setBlockAndUpdate(flow, block("machinometry:item_flow_meter").defaultBlockState());
+        var tank = new BlockPos(5, 2, 4);
+        test.setBlock(tank, block("mekanism:basic_chemical_tank"));
+        fill(test, tank);
+        level.setBlockAndUpdate(probe, block("machinometry_mekanism:chemical_tank").defaultBlockState()
+                .setValue(ProbeBlock.FACING, Direction.NORTH));
+        paper(test, player, gauge, ">=8 east scale=16");
+        paper(test, player, flow, ">=8 west latch scale=16");
+        paper(test, player, probe, ">=32000 up scale=64000");
+        var input = level.getCapability(Capabilities.ItemHandler.BLOCK, flow, Direction.SOUTH);
+        test.assertTrue(input != null && input.insertItem(0, new ItemStack(Items.IRON_INGOT, 8), true).isEmpty(),
+                "Missing flow fixture");
+        test.runAfterDelay(20, () -> {
+            verifyOutput(test, gauge, 7, Direction.EAST);
+            verifyOutput(test, flow, 0, null);
+            verifyOutput(test, probe, 7, Direction.UP);
+            paper(test, player, gauge, "");
+            player.containerMenu.clicked(3, 0, ClickType.PICKUP, player); // east to south
+            test.assertTrue(player.containerMenu.getCarried().isEmpty(), "Panel leaked a button item");
+        });
+        test.runAfterDelay(35, () -> {
+            verifyOutput(test, gauge, 7, Direction.SOUTH);
+            player.containerMenu.clicked(11, 0, ClickType.PICKUP, player); // threshold 8 to 9
+            test.assertTrue(input.insertItem(0, new ItemStack(Items.IRON_INGOT, 8), false).isEmpty(),
+                    "Committed transfer rejected");
+            level.removeBlock(probe.south(), false);
+        });
+        test.runAfterDelay(55, () -> {
+            verifyOutput(test, gauge, 7, null);
+            verifyOutput(test, probe, 0, null);
+            verifyOutput(test, flow, 0, Direction.WEST); // transfer ended, latch remains
+            var entity = level.getBlockEntity(flow);
+            var saved = entity.saveWithoutMetadata(level.registryAccess());
+            level.removeBlock(flow, false);
+            level.setBlockAndUpdate(flow, block("machinometry:item_flow_meter").defaultBlockState());
+            level.getBlockEntity(flow).loadWithComponents(saved, level.registryAccess());
+            barrel.setItem(0, new ItemStack(Items.IRON_INGOT, 9));
+        });
+        test.runAfterDelay(70, () -> {
+            verifyOutput(test, gauge, 8, Direction.SOUTH);
+            verifyOutput(test, flow, 0, Direction.WEST);
+            player.containerMenu = player.inventoryMenu;
+            paper(test, player, flow, "");
+            player.containerMenu.clicked(7, 0, ClickType.PICKUP, player);
+        });
+        test.runAfterDelay(85, () -> {
+            verifyOutput(test, flow, 0, null);
+            test.assertTrue("8".equals(ComputerReadings.read(level.getBlockEntity(flow)).get("totalExact")),
+                    "Reset or reload corrupted the committed counter");
+            test.succeed();
+        });
     }
 
     @GameTest(template = "empty", timeoutTicks = 100)
@@ -210,6 +326,10 @@ public final class ServerPanel {
         for (var id : BuiltInRegistries.BLOCK.keySet()) {
             if (!namespaces.contains(id.getNamespace())) continue;
             level.setBlockAndUpdate(stand, BuiltInRegistries.BLOCK.get(id).defaultBlockState());
+            var state = level.getBlockState(stand);
+            test.assertTrue(state.isSignalSource() && state.hasAnalogOutputSignal()
+                            && ComputerReadings.read(level.getBlockEntity(stand)).containsKey("redstone"),
+                    "Missing instrument output controls for " + id);
             test.assertTrue(java.util.Collections.frequency(DisplaySource.getAll(level, stand), source) == 1,
                     "Missing or duplicate instrument source for " + id);
             level.setBlockAndUpdate(stand, Blocks.AIR.defaultBlockState());

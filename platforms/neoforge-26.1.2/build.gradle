@@ -62,3 +62,7 @@ sourceSets.main.java.srcDir '../../shared/ponder/neoforge26'
 
 ext.computerCraftVersion = '1.120.0'
 apply from: '../neoforge-1.21.1/computercraft.gradle'
+
+sourceSets.main.java.srcDirs += ['../../shared/redstone/common', '../../shared/redstone/26']
+
+apply from: '../../shared/redstone/openui-forge.gradle'

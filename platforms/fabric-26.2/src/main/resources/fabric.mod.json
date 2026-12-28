@@ -14,7 +14,8 @@
       "com.nstut.machinometry.fabric.MachinometryFabric"
     ],
     "client": [
-      "com.nstut.machinometry.api.ProbeClient"
+      "com.nstut.machinometry.api.ProbeClient",
+      "com.nstut.machinometry.fabric.RedstoneClient"
     ]
   },
   "depends": {

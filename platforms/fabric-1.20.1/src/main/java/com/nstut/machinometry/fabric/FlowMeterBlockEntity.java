@@ -1,6 +1,7 @@
 package com.nstut.machinometry.fabric;
 
 import com.nstut.machinometry.core.InstrumentKind;
+import com.nstut.machinometry.core.RedstoneControl;
 import com.nstut.machinometry.core.MeasurementFormatter;
 import com.nstut.machinometry.core.RateTracker;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
@@ -24,9 +25,10 @@ import java.util.Iterator;
 
 final class FlowMeterBlockEntity extends BlockEntity implements com.nstut.machinometry.api.ComputerReadings.Source {
     @Override public java.util.Map<String, Object> computerReading() {
-        return com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, true);
+        return control.annotate(com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, true));
     }
 
+    final RedstoneControl control;
     private final RateTracker rateTracker = new RateTracker();
     private final Storage<ItemVariant> itemInput = new ItemProxy(true);
     private final Storage<ItemVariant> itemOutput = new ItemProxy(false);
@@ -37,6 +39,7 @@ final class FlowMeterBlockEntity extends BlockEntity implements com.nstut.machin
 
     FlowMeterBlockEntity(BlockPos pos, BlockState state) {
         super(FabricContent.FLOW_METER_BLOCK_ENTITY, pos, state);
+        control = RedstoneControl.flow(kind().name(), true);
     }
 
     private InstrumentKind kind() { return FabricContent.kindOf(getBlockState().getBlock()); }
@@ -45,6 +48,13 @@ final class FlowMeterBlockEntity extends BlockEntity implements com.nstut.machin
 
     static void serverTick(Level level, BlockPos pos, BlockState state, FlowMeterBlockEntity blockEntity) {
         blockEntity.rateTracker.tick();
+        if (blockEntity.updateControl(level.getGameTime())) {
+            InstrumentOutput.changed(level, blockEntity);
+        }
+    }
+
+    boolean updateControl(long time) {
+        return control.flowSample(rateTracker.lastTick(), time);
     }
 
     String readout() {
@@ -76,6 +86,7 @@ final class FlowMeterBlockEntity extends BlockEntity implements com.nstut.machin
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         tag.putLong("TotalTransferred", rateTracker.total());
+        tag.putString("RedstoneControl", control.save());
     }
 
     @Override
@@ -83,6 +94,7 @@ final class FlowMeterBlockEntity extends BlockEntity implements com.nstut.machin
         super.load(tag);
         rateTracker.restoreTotal(tag.getLong("TotalTransferred"));
         rateTracker.resetRates();
+        control.load(tag.getString("RedstoneControl"), 0);
     }
 
     private void record(long amount) {

@@ -1,5 +1,6 @@
 package com.nstut.machinometry.api;
 
+import com.nstut.machinometry.core.RedstoneControl;
 import java.lang.ref.WeakReference;
 import java.math.BigDecimal;
 import net.minecraft.tileentity.TileEntity;
@@ -19,7 +20,19 @@ public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerR
     private final History history = new History(60);
     private WeakReference<TileEntity> lastTarget = new WeakReference<>(null);
     private EnumFacing lastFace;
-    private int threshold = 100;
+    protected final RedstoneControl control = createControl();
+    protected RedstoneControl createControl() { return RedstoneControl.probe(); }
+    private int powerMask;
+
+    int power(EnumFacing side) {
+        return (powerMask & (1 << side.getOpposite().ordinal())) != 0 ? 15 : 0;
+    }
+
+    protected boolean sampleOutput(long gameTime, boolean newSample) {
+        return newSample ? control.sample(current.value(), current.scale(instrument()), current.available(), gameTime)
+                : control.tick(gameTime);
+    }
+
     private String legend = "";
     String legend() { return legend; }
     private boolean initialized;
@@ -36,7 +49,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerR
     }
 
     @Override public java.util.Map<String, Object> computerReading() {
-        return ComputerReadings.probe(instrument(), current, history, threshold);
+        return control.annotate(ComputerReadings.probe(instrument(), current, history, control.percent()));
     }
 
     public Reading reading() { return current; }
@@ -49,34 +62,42 @@ public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerR
     void tick(ProbeBlock block, IBlockState state) {
         WorldServer server = (WorldServer) world;
         long now = server.getTotalWorldTime();
-        if (Math.floorMod(now + pos.hashCode(), block.interval) != 0) return;
-        EnumFacing face = state.getValue(ProbeBlock.FACING);
-        BlockPos target = pos.offset(face.getOpposite());
-        boolean loaded = server.isBlockLoaded(target);
-        TileEntity machine = loaded ? server.getTileEntity(target) : null;
-        if (lastFace != face || lastTarget.get() != machine) {
-            history.add(Reading.unavailable());
-            lastFace = face;
-            lastTarget = new WeakReference<>(machine);
+        boolean due = Math.floorMod(now + pos.hashCode(), block.interval) == 0;
+        boolean changed = false;
+        if (due) {
+            EnumFacing face = state.getValue(ProbeBlock.FACING);
+            BlockPos target = pos.offset(face.getOpposite());
+            boolean loaded = server.isBlockLoaded(target);
+            TileEntity machine = loaded ? server.getTileEntity(target) : null;
+            if (lastFace != face || lastTarget.get() != machine) {
+                history.add(Reading.unavailable());
+                lastFace = face;
+                lastTarget = new WeakReference<>(machine);
+            }
+            Reading next = loaded
+                    ? sample(block, server, target, face) : Reading.unavailable();
+            history.add(next);
+            changed = !current.equals(next);
+            current = next;
         }
-        Reading next = loaded
-                ? sample(block, server, target, face) : Reading.unavailable();
-        history.add(next);
-        boolean changed = !current.equals(next);
-        boolean alarm = next.alarm(block.instrument, threshold);
-        boolean notifyPower = !initialized || powered != alarm;
-        if (!changed && !notifyPower) return;
-        int output = changed ? next.signal(block.instrument) : signal;
-        boolean notifyComparator = !initialized || signal != output;
-        // A loaded circuit can retain the old signal even when the target vanished.
-        // Publish both values before callbacks can query this tile again.
-        initialized = true;
-        current = next;
-        powered = alarm;
-        signal = output;
+        boolean outputChanged = sampleOutput(now, due);
+        if (!outputChanged && (!due || (initialized && !changed))) return;
+        if (outputChanged) markDirty();
+        boolean notifyComparator = !initialized || signal != control.signal();
+        signal = control.signal();
+        int mask = 0;
+        if (control.powered()) {
+            for (EnumFacing face : EnumFacing.values())
+                if (control.power(face.getName()) != 0) mask |= 1 << face.ordinal();
+        }
+        boolean notifyPower = !initialized || mask != powerMask;
+        powerMask = mask;
+        initialized |= due;
+        powered = control.powered();
         if (notifyPower) server.notifyNeighborsOfStateChange(pos, block, false);
         if (notifyComparator) server.updateComparatorOutputLevel(pos, block);
-        server.notifyBlockUpdate(pos, state, world.getBlockState(pos), 2);
+        if (changed || notifyPower || notifyComparator)
+            server.notifyBlockUpdate(pos, state, world.getBlockState(pos), 2);
     }
 
     protected Reading sample(ProbeBlock block, WorldServer server, BlockPos target, EnumFacing face) {
@@ -90,13 +111,24 @@ public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerR
         return new TextComponentString(amount + " " + instrument().unitFor(current.capacity().signum() > 0 ? current.capacity() : current.value()));
     }
 
+    void configure(EntityPlayer player, String name) {
+        if (!player.capabilities.allowEdit) return;
+        if (name.isEmpty()) {
+            com.nstut.machinometry.core.RedstoneMenu.open(player, this, control);
+            return;
+        }
+        String message = control.configure(name);
+        markDirty();
+        player.sendStatusMessage(new TextComponentString(message), true);
+    }
+
     public void inspect(EntityPlayer player) {
-        if (player.isSneaking()) {
-            threshold = (threshold + 10) % 110;
+        if (player.isSneaking() && player.capabilities.allowEdit) {
+            control.cycle();
             markDirty();
         }
         player.sendStatusMessage(new TextComponentTranslation("machinometry.inspect", display(),
-                history.size() == 0 ? "—" : history.summary(), threshold), true);
+                history.size() == 0 ? "—" : history.summary(), control.describe()), true);
     }
 
     @Override public NBTTagCompound writeToNBT(NBTTagCompound tag) {
@@ -121,6 +153,8 @@ public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerR
 
     NBTTagCompound sync() {
         NBTTagCompound tag = new NBTTagCompound();
+        tag.setInteger("PowerMask", powerMask);
+        tag.setInteger("Signal", signal);
         tag.setBoolean("Available", current.available());
         tag.setBoolean("Powered", powered);
         if (current.available()) {
@@ -138,12 +172,16 @@ public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerR
     }
 
     void saveConfig(NBTTagCompound tag) {
-        tag.setInteger("Threshold", threshold);
+        tag.setInteger("Threshold", control.percent());
+        tag.setString("RedstoneControl", control.save());
     }
     void read(NBTTagCompound tag) {
-        if (tag.hasKey("Threshold")) threshold = Math.max(0, Math.min(100, tag.getInteger("Threshold")));
+        if (tag.hasKey("RedstoneControl") || tag.hasKey("Threshold"))
+            control.load(tag.getString("RedstoneControl"), tag.hasKey("Threshold") ? tag.getInteger("Threshold") : 100);
         if (world != null && world.isRemote && tag.hasKey("Available")) {
             powered = tag.getBoolean("Powered");
+            powerMask = tag.getInteger("PowerMask");
+            signal = tag.getInteger("Signal");
             previous = needle(0);
             changedAt = world.getTotalWorldTime();
             current = tag.getBoolean("Available")

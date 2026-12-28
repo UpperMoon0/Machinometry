@@ -1,0 +1,71 @@
+package com.nstut.machinometry.core;
+
+import com.mojang.blaze3d.matrix.MatrixStack;
+import com.nstut.openui.graphics.LegacyGuiGraphics;
+import com.nstut.openui.runtime.NativeWidgetHost;
+import com.nstut.openui.runtime.UiRuntime;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screen.inventory.ChestScreen;
+import net.minecraft.client.gui.screen.inventory.ContainerScreen;
+import net.minecraft.client.gui.widget.Widget;
+import net.minecraft.inventory.container.ChestContainer;
+import net.minecraft.inventory.container.ClickType;
+import net.minecraft.item.ItemStack;
+import net.minecraft.network.play.client.CClickWindowPacket;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.StringTextComponent;
+import net.minecraft.util.text.TranslationTextComponent;
+import net.minecraftforge.client.event.GuiOpenEvent;
+
+final class RedstoneScreen extends ContainerScreen<ChestContainer> {
+    private UiRuntime ui;
+
+    static void replace(GuiOpenEvent event, ChestScreen chest) {
+        event.setGui(new RedstoneScreen(chest));
+    }
+
+    private RedstoneScreen(ChestScreen chest) {
+        super(chest.getMenu(), Minecraft.getInstance().player.inventory, chest.getTitle());
+        imageWidth = LegacyPanelLayout.WIDTH;
+        imageHeight = LegacyPanelLayout.HEIGHT;
+    }
+
+    @Override protected void init() {
+        super.init();
+        if (ui != null) ui.close();
+        ui = new UiRuntime(font, new NativeWidgetHost() {
+            public void add(Widget widget) {}
+            public void remove(Widget widget) {}
+        });
+        new LegacyPanelLayout(this::label, this::press).mount(ui, leftPos, topPos,
+                getTitle(), new TranslationTextComponent("gui.done"), this::onClose);
+    }
+
+    private ITextComponent label(int slot) {
+        ItemStack icon = menu.getSlot(slot).getItem();
+        return icon.isEmpty() ? new StringTextComponent("...") : icon.getHoverName();
+    }
+
+    private void press(int slot) {
+        if (minecraft.player.containerMenu != menu || menu.getSlot(slot).getItem().isEmpty()) return;
+        // The server returns EMPTY without moving the icon. Avoid predicting a pickup.
+        minecraft.player.connection.send(new CClickWindowPacket(menu.containerId, slot, 0, ClickType.PICKUP,
+                ItemStack.EMPTY, menu.backup(minecraft.player.inventory)));
+    }
+
+    @Override public void render(MatrixStack matrix, int x, int y, float partial) {
+        renderBackground(matrix);
+        LegacyPanelLayout.draw(new LegacyGuiGraphics(matrix), ui, leftPos, topPos, x, y, partial);
+    }
+
+    @Override protected void renderBg(MatrixStack matrix, float partial, int x, int y) {}
+    @Override public boolean mouseClicked(double x, double y, int button) { return ui.mouseClicked(x, y, button); }
+    @Override public boolean mouseReleased(double x, double y, int button) { return ui.mouseReleased(x, y, button); }
+    @Override public boolean keyPressed(int key, int scan, int mods) {
+        return ui.keyPressed(key, scan, mods) || super.keyPressed(key, scan, mods);
+    }
+    @Override public void removed() {
+        if (ui != null) ui.close();
+        super.removed();
+    }
+}

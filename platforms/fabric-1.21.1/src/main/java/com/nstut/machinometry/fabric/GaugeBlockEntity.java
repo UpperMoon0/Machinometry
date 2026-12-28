@@ -2,6 +2,7 @@ package com.nstut.machinometry.fabric;
 
 import com.nstut.machinometry.core.GaugeReading;
 import com.nstut.machinometry.core.InstrumentKind;
+import com.nstut.machinometry.core.RedstoneControl;
 import com.nstut.machinometry.core.MeasurementFormatter;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
@@ -17,10 +18,11 @@ import team.reborn.energy.api.EnergyStorage;
 
 final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge implements com.nstut.machinometry.api.ComputerReadings.Source {
     @Override public java.util.Map<String, Object> computerReading() {
-        return com.nstut.machinometry.api.ComputerReadings.storage(kind(), MeasurementFormatter.fabricUnit(kind()),
-            reading.available(), reading.amount(), reading.capacity(), reading.comparatorSignal());
+        return control.annotate(com.nstut.machinometry.api.ComputerReadings.storage(kind(), MeasurementFormatter.fabricUnit(kind()),
+            reading.available(), reading.amount(), reading.capacity(), control.signal()));
     }
 
+    final RedstoneControl control = RedstoneControl.gauge();
     private GaugeReading reading = GaugeReading.unavailable();
     private int sampleDelay;
 
@@ -35,13 +37,33 @@ final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge imp
     private Direction targetSide() { return targetDirection().getOpposite(); }
 
     static void serverTick(Level level, BlockPos pos, BlockState state, GaugeBlockEntity blockEntity) {
-        if (blockEntity.sampleDelay++ % 5 != 0) return;
-        GaugeReading next = blockEntity.sample();
-        if (!next.equals(blockEntity.reading)) {
-            blockEntity.reading = next;
-            blockEntity.publishGauge(next);
-            level.updateNeighbourForOutputSignal(pos, state.getBlock());
+        if (blockEntity.sampleDelay++ % 5 == 0) {
+            GaugeReading next = blockEntity.sample();
+            if (!next.equals(blockEntity.reading)) {
+                blockEntity.reading = next;
+                blockEntity.publishGauge(next);
+            }
         }
+        // Expire pulses at tick resolution without polling the target more often.
+        if (blockEntity.updateControl(level.getGameTime())) {
+            InstrumentOutput.changed(level, blockEntity);
+        }
+    }
+
+    boolean updateControl(long time) {
+        return control.sample(reading.amount(), reading.capacity(), reading.available(), time);
+    }
+
+    @Override
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider lookup) {
+        super.saveAdditional(tag, lookup);
+        tag.putString("RedstoneControl", control.save());
+    }
+
+    @Override
+    public void loadAdditional(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider lookup) {
+        super.loadAdditional(tag, lookup);
+        control.load(tag.getString("RedstoneControl"), 0);
     }
 
     String readout() {

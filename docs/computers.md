@@ -51,8 +51,9 @@ Use `isAvailable()` for a quick check, or read `getReading()` once and use its `
 | `value`, `valueExact` | Numeric reading and lossless decimal text. For inline flow meters this is the last completed tick |
 | `capacity`, `capacityExact` | Reported capacity when known and positive |
 | `scale`, `scaleExact` | Dial range for a sampled probe. A nominal scale need not be a storage capacity |
-| `signal` | Comparator strength for a gauge |
-| `threshold`, `alarm` | Configured alarm percentage and current alarm state on probes that support them |
+| `signal` | Comparator strength for a gauge or flow meter |
+| `threshold` | Legacy whole percentage on integration probes. Read `redstone` for the exact comparison and units. |
+| `redstone`, `alarm`, `latched` | Redstone settings, current alarm output and stored latch state on every instrument |
 | `samples`, `mean` | Recent uninterrupted probe history, when present |
 | `total`, `totalExact` | Committed lifetime amount on an inline meter |
 | `peak`, `peakExact` | Largest tick amount since the inline meter loaded |

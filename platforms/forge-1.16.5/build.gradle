@@ -6,7 +6,7 @@ sourceSets {
     main.java.srcDir '../../shared/core/src/main/java'
     main.java.exclude { file ->
         file.file.toPath().startsWith(project.file('../../shared/core/src/main/java').toPath()) &&
-            !(file.name in ['ComputerReadings.java', 'DialDetail.java', 'History.java', 'InstrumentKind.java', 'RateTracker.java']) && !file.directory
+            !(file.name in ['ComputerReadings.java', 'DialDetail.java', 'History.java', 'InstrumentKind.java', 'RateTracker.java', 'RedstoneControl.java', 'RedstonePanel.java']) && !file.directory
     }
     main.resources.srcDirs += ['../../shared/resources']
     test.java.srcDirs += ['../../shared/core/src/test/java']
@@ -14,6 +14,20 @@ sourceSets {
 minecraft {
     mappings channel: 'official', version: '1.16.5'
     runs { client { workingDirectory project.file('run'); mods { machinometry { source sourceSets.main } } }; server { workingDirectory project.file('run'); mods { machinometry { source sourceSets.main } } } }
+}
+sourceSets.main.java.srcDir '../../shared/redstone/legacy'
+repositories {
+    maven {
+        url = uri("https://nstut.cloud/maven")
+        content { includeModule 'com.nstut', 'openui-mc-forge-1.16.5' }
+    }
+}
+dependencies {
+    if (project.hasProperty('openuiJar')) {
+        compileOnly files(project.property('openuiJar'))
+    } else {
+        compileOnly('com.nstut:openui-mc-forge-1.16.5:0.0.20') { transitive = false }
+    }
 }
 repositories {
     mavenCentral()

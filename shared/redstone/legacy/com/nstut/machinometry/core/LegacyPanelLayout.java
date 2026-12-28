@@ -1,0 +1,60 @@
+package com.nstut.machinometry.core;
+
+import com.nstut.openui.api.UIComponent;
+import com.nstut.openui.api.Ui;
+import com.nstut.openui.graphics.LegacyGuiGraphics;
+import com.nstut.openui.runtime.UiRuntime;
+import java.util.function.IntConsumer;
+import java.util.function.IntFunction;
+import net.minecraft.util.text.ITextComponent;
+
+/** Layout only. Live slot labels and every edit come from the server's panel. */
+final class LegacyPanelLayout {
+    static final int WIDTH = 308;
+    static final int HEIGHT = 232;
+    private final IntFunction<ITextComponent> label;
+    private final IntConsumer press;
+
+    LegacyPanelLayout(IntFunction<ITextComponent> label, IntConsumer press) {
+        this.label = label;
+        this.press = press;
+    }
+
+    void mount(UiRuntime ui, int x, int y, ITextComponent title, ITextComponent done, Runnable close) {
+        ui.setViewport(x + 8, y + 8, WIDTH - 16, HEIGHT - 16);
+        ui.setRoot(Ui.column(
+                Ui.row(Ui.text(title).color(0xFFFFD78B).flex(), Ui.confirmButton(done, close).height(18).width(62)).height(18),
+                pair(0, 4), pair(1, 5), pair(2, 3),
+                adjust(10), adjust(19), adjust(16), adjust(25),
+                pair(13, 7),
+                Ui.row(Ui.text(() -> label.apply(6)).color(0xFFC8D4DD).flex(),
+                        Ui.destructiveButton(() -> label.apply(8), () -> press.accept(8)).height(18).width(106)).gap(3).height(18)
+        ).gap(4));
+    }
+
+    private UIComponent button(int index) {
+        return Ui.button(() -> label.apply(index), () -> press.accept(index)).height(18).flex();
+    }
+
+    private UIComponent pair(int first, int second) {
+        return Ui.row(button(first), button(second)).gap(4).height(18);
+    }
+
+    private UIComponent adjust(int index) {
+        UIComponent value = index == 16 ? button(index)
+                : Ui.text(() -> label.apply(index)).color(0xFFE4EAF0).flex();
+        return Ui.row(Ui.button("-", () -> press.accept(index - 1)).height(18).width(28),
+                value, Ui.button("+", () -> press.accept(index + 1)).height(18).width(28)).gap(6).height(18);
+    }
+
+    static void draw(LegacyGuiGraphics graphics, UiRuntime ui, int x, int y, int mx, int my, float partial) {
+        graphics.fill(x, y, x + WIDTH, y + HEIGHT, 0xFF627483);
+        graphics.fill(x + 1, y + 1, x + WIDTH - 1, y + HEIGHT - 1, 0xFF17242F);
+        graphics.fill(x + 1, y + 1, x + WIDTH - 1, y + 3, 0xFFE3AA4B);
+        for (int i = 0; i < 4; i++) {
+            int top = y + 8 + (4 + i) * 22;
+            graphics.fill(x + 9, top, x + WIDTH - 9, top + 18, 0xFF0E1922);
+        }
+        ui.render(graphics, mx, my, partial);
+    }
+}

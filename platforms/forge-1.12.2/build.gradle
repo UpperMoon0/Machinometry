@@ -10,6 +10,20 @@ version = '0.1.0'
 archivesBaseName = 'machinometry-forge-1.12.2'
 sourceCompatibility = targetCompatibility = '1.8'
 compileJava.options.incremental = false
+sourceSets.main.java.srcDir '../../shared/redstone/legacy'
+repositories {
+    maven {
+        url = uri("https://nstut.cloud/maven")
+        content { includeModule 'com.nstut', 'openui-mc-forge-1.12.2' }
+    }
+}
+dependencies {
+    if (project.hasProperty('openuiJar')) {
+        compileOnly files(project.property('openuiJar'))
+    } else {
+        compileOnly('com.nstut:openui-mc-forge-1.12.2:0.0.20') { transitive = false }
+    }
+}
 repositories {
     mavenCentral()
     maven { url = 'https://squiddev.cc/maven/'; content { includeGroup 'org.squiddev' } }
@@ -31,7 +45,7 @@ dependencies { minecraft 'net.minecraftforge:forge:1.12.2-14.23.5.2864' }
 sourceSets.main.java.srcDir '../../shared/core/src/main/java'
 sourceSets.main.java.exclude { file ->
     file.file.toPath().startsWith(project.file('../../shared/core/src/main/java').toPath()) &&
-        !(file.name in ['ComputerReadings.java', 'DialDetail.java', 'History.java', 'InstrumentKind.java', 'RateTracker.java']) && !file.directory
+        !(file.name in ['ComputerReadings.java', 'DialDetail.java', 'History.java', 'InstrumentKind.java', 'RateTracker.java', 'RedstoneControl.java', 'RedstonePanel.java']) && !file.directory
 }
 jar.finalizedBy 'reobfJar'
 publishing {

@@ -83,9 +83,14 @@ public class ProbeBlock extends Block {
 
     @Override public ActionResultType use(BlockState state, World level, BlockPos pos, PlayerEntity player,
             Hand hand, BlockRayTraceResult hit) {
-        if (!player.getItemInHand(hand).isEmpty()) return ActionResultType.PASS;
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof ProbeBlockEntity)
-            ((ProbeBlockEntity) level.getBlockEntity(pos)).inspect(player);
+        net.minecraft.item.ItemStack stack = player.getItemInHand(hand);
+        if (hand != Hand.MAIN_HAND || (!stack.isEmpty() && stack.getItem() != net.minecraft.item.Items.PAPER))
+            return ActionResultType.PASS;
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof ProbeBlockEntity) {
+            ProbeBlockEntity probe = (ProbeBlockEntity) level.getBlockEntity(pos);
+            if (stack.isEmpty()) probe.inspect(player);
+            else probe.configure(player, stack.hasCustomHoverName() ? stack.getHoverName().getString() : "");
+        }
         return ActionResultType.SUCCESS;
     }
 
@@ -96,7 +101,7 @@ public class ProbeBlock extends Block {
 
     @Override public boolean isSignalSource(BlockState state) { return true; }
     @Override public int getSignal(BlockState state, IBlockReader level, BlockPos pos, Direction side) {
-        return state.getValue(POWERED) ? 15 : 0;
+        return level.getBlockEntity(pos) instanceof ProbeBlockEntity ? ((ProbeBlockEntity) level.getBlockEntity(pos)).power(side) : 0;
     }
     @Override public boolean hasAnalogOutputSignal(BlockState state) { return true; }
     @Override public int getAnalogOutputSignal(BlockState state, World level, BlockPos pos) {
