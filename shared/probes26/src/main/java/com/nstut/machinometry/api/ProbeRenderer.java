@@ -30,9 +30,13 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T,
     }
 
     private static ModelPart pointerModel(Set<Direction> faces) {
+        // At 14 blocks a 0.36-wide vertical shaft can straddle two screen
+        // columns without covering either center. Keep the distant face one
+        // model pixel wide and let the box builder compute its matching UV.
+        float width = faces.size() == 1 ? 1.0f : 0.36f;
         MeshDefinition mesh = new MeshDefinition();
         mesh.getRoot().addOrReplaceChild("needle", CubeListBuilder.create().texOffs(7, 5)
-                .addBox(-0.18f, -0.65f, -0.2f, 0.36f, 4.65f, 0.24f, faces)
+                .addBox(-width / 2, -0.65f, -0.2f, width, 4.65f, 0.24f, faces)
                 .addBox(-0.48f, -0.48f, -0.32f, 0.96f, 0.96f, 0.24f, faces), PartPose.ZERO);
         return LayerDefinition.create(mesh, 16, 16).bakeRoot();
     }
