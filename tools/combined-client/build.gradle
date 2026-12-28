@@ -1,10 +1,12 @@
+import java.security.MessageDigest
+
 plugins {
     id 'java'
     id 'net.neoforged.moddev' version '2.0.141'
 }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 def side = providers.gradleProperty('rigSide').getOrElse('benchmark')
-if (!(side in ['host', 'guest', 'benchmark', 'catalogue'])) throw new GradleException('Unknown inspection side')
+if (!(side in ['host', 'guest', 'benchmark', 'catalogue', 'recipes', 'guides'])) throw new GradleException('Unknown inspection side')
 def gameFolder = project.file(side == 'benchmark' ? 'run' : "run-${side}")
 neoForge {
     version = '21.1.240'
@@ -22,7 +24,22 @@ neoForge {
     }
     mods { inspection_rig { sourceSet sourceSets.main } }
 }
+def jei = providers.gradleProperty('rigJei')
+if (side == 'recipes') {
+    if (!jei.isPresent() || providers.gradleProperty('serverInspection').isPresent()) {
+        throw new GradleException('Recipe inspection needs a client and -PrigJei=/path/to/the/JEI.jar')
+    }
+    sourceSets.main.java.srcDir 'src/recipes/java'
+}
 dependencies {
+    if (jei.isPresent() && !providers.gradleProperty('serverInspection').isPresent()) {
+        def jar = project.file(jei.get())
+        if (!jar.isFile() || MessageDigest.getInstance('SHA-256').digest(jar.bytes).encodeHex().toString() !=
+            '8bc3936d869e4040a5649c58b7e8be1c78c82a245c0dc07bdd68ab49121a222c') {
+            throw new GradleException('Expected JEI 19.51.0.418 for NeoForge 1.21.1. See the inspection README.')
+        }
+        implementation files(jar)
+    }
     implementation fileTree(providers.gradleProperty('rigLibraries').getOrElse('libs')) {
         include '*.jar'
         exclude '*-sources.jar', '*-javadoc.jar'

@@ -47,12 +47,37 @@ Fabric fluid readings use droplets (81,000 per bucket) and Fabric energy
 readings use Team Reborn units. Legacy Forge displays differ from modern
 ones. Use the interaction readout to inspect an exact value.
 
+## In-game help
+
+Hover over an instrument in your inventory. With **Ponder**, hold **W** for a mounting demonstration. With **GuideME**, hold **G** for the instrument page and crafting recipe. Use the keys shown in your tooltip if you changed the bindings. In **JEI**, press **R** over the instrument to open its recipe.
+
+| Instruments | Where to look |
+| --- | --- |
+| Machinometry, Mekanism and Refined Storage | Ponder for placement, GuideME for reference |
+| Create | Create’s Ponder scenes |
+| Applied Energistics | The Machinometry chapter in the AE2 guide |
+
+The core instruments work without any of these viewers. Only installed add-ons contribute lessons. On Mekanism instruments you can also hold **Shift** for details or **Shift + N** for a description on modern versions.
+
+| Minecraft | Ponder support in the foundation | GuideME workshop pages |
+| --- | --- | --- |
+| 1.12.2 | — | — |
+| 1.16.5 | Forge with Create | — |
+| 1.20.1 | Forge and Fabric | Forge |
+| 1.21.1 | NeoForge and Fabric | NeoForge |
+| 26.1.2 | NeoForge and Fabric | NeoForge with a compatible preview |
+| 26.2 | — | NeoForge with a compatible preview |
+
+The guide table covers available hooks and page formats. Each add-on has its own [Minecraft and loader requirements](#add-ons).
+
 ## Placement and readings
 
 The gauge faces you when placed. Put the monitored machine behind it and
 use the gauge to see its exact reading. A comparator reports the fill level.
 A hidden needle means there is no usable reading. Check the machine's side
 configuration and make sure the target chunk is loaded.
+
+![Item, energy and fluid flow meters. Red marks input and white marks output.](docs/ports.png)
 
 Flow meters accept input from the rear and expose output at the front.
 For example, aim an item meter toward a chest and push items into the

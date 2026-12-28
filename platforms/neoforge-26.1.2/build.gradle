@@ -44,3 +44,18 @@ if (providers.gradleProperty('gameTests').isPresent()) {
         assetProperties.fileValue(project.file('../neoforge-26.1.2/src/gameTest/server-assets.properties'))
     }
 }
+
+// Ponder is optional. On 1.16.5 the API is part of Create.
+sourceSets.main.java.srcDirs += ['../../shared/ponder/common', '../../shared/ponder/26']
+sourceSets.main.resources.srcDir '../../shared/ponder/resources'
+repositories {
+    maven {
+        url = 'https://maven.createmod.net'
+        content { includeGroup 'net.createmod.ponder'; includeGroup 'net.createmod.catnip' }
+    }
+}
+dependencies {
+    compileOnly 'net.createmod.ponder:ponder-neoforge:1.0.52+mc26.1.2@jar'
+    compileOnly 'net.createmod.catnip:catnip-neoforge:1.0.52+mc26.1.2@jar'
+}
+sourceSets.main.java.srcDir '../../shared/ponder/neoforge26'

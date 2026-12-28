@@ -193,7 +193,7 @@ def mechanism(box, name):
     style = CAST[name]
     # Interchangeable rear mechanisms stop at the common mounting plane.
     if style in ('race','clockwork','coil','cradle'):
-        box('Bearing barrel',[4,4,5],[12,12,14],'body',up='symbol')
+        box('Bearing barrel',[4,4,5],[12,12,14],'body')
         for z in (5,11):
             for y in (2,12):
                 box('Bearing strap',[4,y,z],[12,y+2,z+3],'trim')
@@ -209,7 +209,7 @@ def mechanism(box, name):
             for x in (1,13):
                 box('Load shoe',[x,1,5],[x+2,3,14],'accent')
     elif style in ('tube','vessel','valve','radiator'):
-        box('Manifold',[5,3,5],[11,13,14],'steel',up='symbol')
+        box('Manifold',[5,3,5],[11,13,14],'steel')
         for x in (2,11):
             box('Sight glass',[x,4,7],[x+3,12,11],'accent')
             for y in (2,12):
@@ -218,7 +218,7 @@ def mechanism(box, name):
             for y in (1,13):
                 box('Fin',[5,y,z],[11,y+2,z+1],'body')
     elif style in ('rack','rail','cabinet','piston'):
-        box('Cassette',[3,3,5],[13,13,14],'body',up='symbol')
+        box('Cassette',[3,3,5],[13,13,14],'body')
         for x in (1,13):
             for y in ((3,6,9,12) if style=='rack' else (3,11)):
                 box('Guide rail',[x,y,5],[x+2,y+1,14],'trim',up='accent')
@@ -227,7 +227,7 @@ def mechanism(box, name):
         for y in (1,13):
             box('Rail cover',[2,y,5],[14,y+2,7],'accent')
     else:
-        box('Relay',[3,3,5],[13,13,14],'body',west='symbol',east='symbol',up='symbol')
+        box('Relay',[3,3,5],[13,13,14],'body')
         for x in (1,13):
             for z in ((5,8,11) if style=='trip' else (5,12)):
                 box('Retaining clamp',[x,2,z],[x+2,14,z+2],'trim' if style=='arch' else 'steel')
@@ -288,7 +288,7 @@ def housing(name, base, family):
     if inline:
         box('Outfeed flange',[1,1,0],[15,15,2],'trim',north='send')
         box('Intake flange',[1,1,14],[15,15,16],'steel',south='receive')
-        box('Meter chamber',[2,2,2],[14,14,14],'body',west='receive',east='send',up='symbol')
+        box('Meter chamber',[2,2,2],[14,14,14],'body',up='symbol')
         if name == 'fluid_flow_meter':
             for x in (1,14):
                 box('Flow sight',[x,5,5],[x+1,11,11],'accent')
@@ -298,7 +298,7 @@ def housing(name, base, family):
                     box('Bus bar',[x,3,z],[x+1,13,z+1],'accent')
         else:
             for y in (1,14):
-                box('Feed guide',[3,y,3],[13,y+1,13],'accent')
+                box('Feed guide',[2,y,2],[14,y+1,14],'accent',up='symbol')
         for z in (3,11):
             box('Retaining band',[1,3,z],[2,13,z+2],'trim')
             box('Retaining band',[14,3,z],[15,13,z+2],'trim')
@@ -324,7 +324,7 @@ def housing(name, base, family):
         mechanism(box, name)
         box('Mounting plate',[2,2,14],[14,14,16],'steel',south='symbol')
         return elements
-    box('Movement',[3,3,5],[13,13,14],'body',west='symbol',east='symbol',up='symbol')
+    box('Movement',[3,3,5],[13,13,14],'body')
     box('Mounting plate',[2,2,14],[14,14,16],'steel',south='symbol')
     if icon in ('heat','snow','bolt','hazard','warning'):
         # Top/bottom cooling fins with an unobstructed diagnostic window.
@@ -343,7 +343,7 @@ def housing(name, base, family):
             box('Brace',[x,1,6],[x+2,3,13],'trim')
     elif icon in ('network','processor','disks','receive','send'):
         for y in (1,13):
-            box('Board',[2,y,6],[14,y+2,13],'iron',up='symbol')
+            box('Board',[2,y,6],[14,y+2,13],'iron')
         for x in (1,13):
             for y in (4,7,10):
                 box('Slot',[x,y,6],[x+2,y+1,13],'trim')
@@ -426,7 +426,11 @@ def compile_mod(repo):
                       elements=collar(pipe, vertical)))
     folder=textures/'workshop'
     folder.mkdir(exist_ok=True)
+    subprocess.run(['java', str(TILES.parent/'PackBadges.java'), str(TILES), str(folder),
+                    *sorted(used.intersection(EMBLEMS))], check=True)
     for tile in sorted(used):
+        if tile in EMBLEMS:
+            continue
         if tile == face:
             subprocess.run(['java', str(TILES.parent/'PackScale.java'), str(TILES), face,
                             'iron' if base else {'create':'ivory', 'mekanism':'lime',

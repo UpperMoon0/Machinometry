@@ -97,6 +97,9 @@ def verify(repo):
                     assert ns == art.name
                     assert dimensions_of(tile) == (16,16)
                     u,v,x,y = face['uv']
+                    if face['texture'] in ('#symbol', '#send', '#receive'):
+                        # Keep the complete ten-pixel inlay and a border on all four sides.
+                        assert u <= 2 and v <= 2 and x >= 14 and y >= 14, (f, element['name'], side)
                     assert all(type(n) is int and 0<=n<=16 for n in (u,v,x,y))
                     if side == 'north' and face['texture'] == '#face':
                         assert [u,v,x,y] == [16-element['to'][0], 16-element['to'][1],

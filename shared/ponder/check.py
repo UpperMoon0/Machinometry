@@ -1,0 +1,46 @@
+"""Check the Ponder bridge on packaged foundation and optional add-on jars.
+
+Pass a single platform's JARs in any order. Does not require a running client.
+"""
+import json
+from pathlib import Path
+import sys
+from zipfile import ZipFile
+
+
+def check(paths):
+    roots = {"machinometry", "machinometry_refined_storage", "machinometry_mekanism"}
+    references = (b"net/createmod/ponder/", b"net/createmod/catnip/", b"com/simibubi/create/foundation/ponder/")
+    checked = 0
+    foundation = False
+    for path in paths:
+        with ZipFile(path) as jar:
+            entries = set(jar.namelist())
+            if "assets/machinometry/lang/en_us.json" in entries:
+                foundation = True
+                scene = "com/nstut/machinometry/ponder/WorkshopScenes.class"
+                assert scene in entries, path
+                assert any(ref in jar.read(scene) for ref in references), path
+                plate = "assets/machinometry/ponder/workshop.nbt"
+                assert jar.read(plate) == (Path(__file__).parent / "resources" / plate).read_bytes(), path
+                for name in entries:
+                    if name.endswith(".class") and name != scene:
+                        code = jar.read(name)
+                        assert not any(ref in code for ref in references), (path, name)
+            for namespace in roots:
+                prefix = f"assets/{namespace}/blockstates/"
+                states = [Path(name).stem for name in entries if name.startswith(prefix) and name.endswith(".json")]
+                if not states:
+                    continue
+                language = json.loads(jar.read(f"assets/{namespace}/lang/en_us.json"))
+                for item in states:
+                    key = f"machinometry.ponder.{namespace}_{item}"
+                    for suffix in (".header", ".text_1", ".text_2"):
+                        assert language[key + suffix].strip(), (path, key)
+                checked += len(states)
+    assert foundation and checked >= 6
+    print(f"Found {checked} translated instrument lessons and an isolated Ponder adapter.")
+
+
+if __name__ == "__main__":
+    check(sys.argv[1:])

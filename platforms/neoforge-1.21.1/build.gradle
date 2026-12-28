@@ -30,3 +30,16 @@ ext.jadeReleaseId = 'eYz2YBGT' // Jade 15.10.6
 ext.wthitApiVersion = '12.10.2'
 apply from: '../../shared/tooltips/providers.gradle'
 sourceSets.main.resources.srcDir '../../shared/1.21.1'
+
+// Ponder is optional. On 1.16.5 the API is part of Create.
+sourceSets.main.java.srcDirs += ['../../shared/ponder/common', '../../shared/ponder/modern']
+sourceSets.main.resources.srcDir '../../shared/ponder/resources'
+repositories {
+    maven {
+        url = 'https://maven.createmod.net'
+        content { includeGroup 'net.createmod.ponder'; includeGroup 'net.createmod.catnip' }
+    }
+}
+dependencies {
+    compileOnly('net.createmod.ponder:ponder-neoforge:1.0.82+mc1.21.1') { transitive = false }
+}

@@ -49,3 +49,12 @@ shaft bearing and pipe clamp. The pickup sits behind the dial in the same
 space as the existing native line. It has no inventory or kinetic connection
 of its own. The shaft aperture is ten pixels across to clear the diagonal
 of a rotating six-pixel shaft. The pipe pads meet the eight-pixel tube.
+
+## Meter markings
+
+PackBadges.java samples the workshop sheet’s V6 steel, enamel and iron
+tiles at native resolution. The bolt, arrows, parcel and droplet have a
+ten-pixel stencil with solid colours sampled inside the source emblems.
+A twelve-pixel back plate includes the whole stencil. Keep emblems off
+narrow faces and hidden channels. Changing texture filtering on the
+Minecraft atlas would also affect neighbouring sprites.

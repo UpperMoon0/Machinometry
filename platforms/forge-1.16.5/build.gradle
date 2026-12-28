@@ -68,3 +68,16 @@ if (providers.gradleProperty('smoke').isPresent()) {
     }
     tasks.withType(Jar).configureEach { exclude '**/MeterSmoke*', '**/ClientSmoke*' }
 }
+
+// Ponder is optional. On 1.16.5 the API is part of Create.
+sourceSets.main.java.srcDirs += ['../../shared/ponder/common', '../../shared/ponder/legacy']
+sourceSets.main.resources.srcDir '../../shared/ponder/resources'
+repositories {
+    maven {
+        url = 'https://www.cursemaven.com'
+        content { includeGroup 'curse.maven' }
+    }
+}
+dependencies {
+    compileOnly fg.deobf('curse.maven:create-328085:3536025')
+}

@@ -37,6 +37,8 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 public final class Rig {
     private final String side = System.getProperty("rig.side", "benchmark");
     private final SyncTest sync = new SyncTest();
+    // The recipe fixture installs this callback only when its JEI runtime is available.
+    static Runnable inspectRecipes;
     boolean started;
     int ticks;
     final String[] probes = {"machinometry_create:precision_tachometer", "machinometry_ae2:cell_occupancy",
@@ -61,11 +63,25 @@ public final class Rig {
         if (!started && mc.screen instanceof TitleScreen && mc.getOverlay() == null) {
             started = true;
             var rules = new GameRules();
-            var settings = new LevelSettings("Inspection", "catalogue".equals(side) ? GameType.CREATIVE : GameType.SPECTATOR, false, Difficulty.PEACEFUL, true, rules, WorldDataConfiguration.DEFAULT);
+            var settings = new LevelSettings("Inspection", ("catalogue".equals(side) || "recipes".equals(side)) ? GameType.CREATIVE : GameType.SPECTATOR, false, Difficulty.PEACEFUL, true, rules, WorldDataConfiguration.DEFAULT);
             mc.createWorldOpenFlows().createFreshLevel("Inspection-" + System.currentTimeMillis(), settings,
                 new WorldOptions(83, false, false), r -> r.registryOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).createWorldDimensions(), mc.screen);
         }
         if (mc.player == null || mc.level == null || mc.getSingleplayerServer() == null) return;
+        if ("guides".equals(side)) {
+            GuideInspection.tick(mc, ++ticks);
+            return;
+        }
+        if ("recipes".equals(side)) {
+            if (++ticks == 60) {
+                if (inspectRecipes == null) throw new AssertionError("JEI runtime unavailable");
+                inspectRecipes.run();
+            }
+            if (ticks == 90) Screenshot.grab(mc.gameDirectory, "recipes.png", mc.getMainRenderTarget(),
+                    msg -> System.out.println("RIG " + msg));
+            if (ticks == 115) mc.stop();
+            return;
+        }
         if ("catalogue".equals(side)) {
             inspectTab(mc, ++ticks);
             return;

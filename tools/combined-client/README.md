@@ -74,3 +74,33 @@ world and open the Machinometry tab. This checks that the localized tab
 contains each registered ecosystem item exactly once, with the six foundation
 items first. Look for `RIG catalogue` in the log and inspect
 `run-catalogue/screenshots/catalogue.png` on a fresh run.
+
+## JEI recipe inspection
+
+Download the [NeoForge 1.21.1 release of Just Enough Items 19.51.0.418](https://modrinth.com/mod/jei/version/ufHUqt9b)
+to a directory outside the eleven inspection JARs. This version runs on
+NeoForge 21.1.240 without a separate configuration mod. Keep JEI confined to
+the client by supplying its path through `rigJei`. The build checks the JAR's
+SHA-256 before loading it.
+
+```sh
+DISPLAY=:97 LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null \
+  gradle --max-workers=2 -PrigLibraries=/absolute/path/to/jars \
+  -PrigJei=/absolute/path/to/jei-1.21.1-neoforge-19.51.0.418.jar \
+  -PrigSide=recipes runClient -x downloadAssets > recipes.log 2>&1
+grep -F 'RIG JEI crafting outputs 121' recipes.log
+```
+
+The fixture looks up each registered instrument as a crafting output through
+JEI's public API. It then opens the Chemical Tank Gauge recipe and captures
+`run-recipes/screenshots/recipes.png`. For a manual check in a normal client,
+search for `@machinometry` in JEI and hover over an instrument. The default
+keys are **R** for recipes and **U** for uses.
+
+## Guide inspection
+
+Use `-PrigSide=guides` with the eleven combined binaries. The client checks
+121 registry items against Ponder and both GuideME indices, including the
+Create and AE2 exclusions. It opens example pages and scenes from the
+foundation, Mekanism and Refined Storage. Inspect the six images under
+`run-guides/screenshots`.
