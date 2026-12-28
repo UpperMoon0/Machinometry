@@ -43,6 +43,16 @@ public final class MeterSmoke {
             level.setBlockState(flow.south(), Blocks.CHEST.getDefaultState());
             ((net.minecraft.tileentity.TileEntityChest) level.getTileEntity(flow.south())).setInventorySlotContents(0, new ItemStack(Blocks.STONE, 13));
         } else if (age == 5) {
+            // Emulate a saved receiver with a stale destination. The next sample must use the chest.
+            ProbeBlockEntity dial = (ProbeBlockEntity) level.getTileEntity(gauge);
+            NBTTagCompound previous = dial.writeToNBT(new NBTTagCompound());
+            previous.setString("SourceId", "retired");
+            previous.setInteger("SourceX", Integer.MAX_VALUE);
+            previous.setInteger("Threshold", 90);
+            dial.readFromNBT(previous);
+            NBTTagCompound saved = dial.writeToNBT(new NBTTagCompound());
+            check(saved.getInteger("Threshold") == 90 && !saved.hasKey("SourceId") && !saved.hasKey("SourceX"),
+                    "Old receiver data survived or the local threshold was lost");
             MachinometryForge.FlowMeterBlockEntity meter = (MachinometryForge.FlowMeterBlockEntity) level.getTileEntity(flow);
             IItemHandler port = meter.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, EnumFacing.SOUTH);
             check(port.insertItem(0, new ItemStack(Blocks.STONE, 60), true).isEmpty(), "Simulation refused");

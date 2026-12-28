@@ -20,29 +20,6 @@ class ProbeTest {
         }
     }
 
-    @Test void loadedButUntickedSourcesExpire() {
-        assertFalse(PanelLink.fresh(Long.MIN_VALUE, 0, 10));
-        assertTrue(PanelLink.fresh(30, 30, 10));
-        assertTrue(PanelLink.fresh(30, 40, 10));
-        assertFalse(PanelLink.fresh(30, 41, 10));
-        assertFalse(PanelLink.fresh(30, 29, 10));
-    }
-
-    @Test void selectionExpiresAndDoesNotLeakAcrossPlayers() {
-        Object a = new Object(), b = new Object(), source = new Object(), other = new Object();
-        assertNull(PanelLink.select(a, source, 10));
-        assertNull(PanelLink.select(b, other, 15));
-        assertSame(source, PanelLink.select(a, other, 1209));
-        assertNull(PanelLink.select(b, source, 1215));
-        PanelLink.cancel(b);
-        assertNull(PanelLink.select(b, source, 1216));
-        PanelLink.cancel(b);
-        assertTrue(PanelLink.withinRange(-64, 0, 0));
-        assertFalse(PanelLink.withinRange(64, 1, 0));
-        assertFalse(PanelLink.withinRange(0, 0, 0));
-        assertFalse(PanelLink.withinRange(4294967295L, 0, 0));
-    }
-
     @Test void inspectionShowsOnlyTheCurrentWindow() {
         History h = new History(2);
         h.add(Reading.of(100));
