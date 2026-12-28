@@ -2,7 +2,13 @@
 
 Use **plain paper** on a Machinometry gauge or flow meter to open its controls. Install the matching [OpenUI MC](https://github.com/UpperMoon0/OpenUI-MC) 0.0.20 client mod for the dedicated settings screen. The server manages the settings and does not need OpenUI.
 
-![An OpenUI alarm rule for a Chemical Tank Gauge](controls.png)
+Use the **sun or moon** in the header to switch between light and dark mode. Machinometry remembers your choice on this client across instruments and worlds. Changing the theme leaves edits in place.
+
+| Dark mode | Light mode |
+| --- | --- |
+| ![Chemical Tank Gauge in dark mode](controls.png) | ![Chemical Tank Gauge in light mode](controls-light.png) |
+
+On modern OpenUI screens, the item beside the title identifies the instrument. The signal diagrams in **Mode** show how the alarm behaves. Level follows the condition, Pulse sends a short signal, and Latch holds power until reset.
 
 On Create, Mekanism, AE2, Refined Storage and standalone instruments, the same settings control the comparator and alarm. On 1.20.1 and newer, enter the exact numbers and select **Apply**. **Cancel** discards the draft. **Reset latch** immediately clears a latch or cancels a pulse and closes the panel. Leave Full scale blank for automatic scaling. Pulse ticks only affects pulse mode.
 

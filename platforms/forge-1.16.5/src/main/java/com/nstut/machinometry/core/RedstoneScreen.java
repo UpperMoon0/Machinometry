@@ -37,8 +37,10 @@ final class RedstoneScreen extends ContainerScreen<ChestContainer> {
             public void add(Widget widget) {}
             public void remove(Widget widget) {}
         });
-        new LegacyPanelLayout(this::label, this::press).mount(ui, leftPos, topPos,
-                getTitle(), new TranslationTextComponent("gui.done"), this::onClose);
+        new LegacyPanelLayout(this::label, this::press, i -> menu.getSlot(i).getItem(),
+                minecraft.gameDirectory.toPath().resolve("config")).mount(ui, leftPos, topPos,
+                getTitle(), new TranslationTextComponent("gui.done"),
+                new TranslationTextComponent("machinometry.panel.theme"), this::onClose);
     }
 
     private ITextComponent label(int slot) {

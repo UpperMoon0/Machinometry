@@ -31,3 +31,4 @@ machinometry.redstone.20=Hysteresis %s
 machinometry.redstone.24=Shorten pulse
 machinometry.redstone.25=Pulse length %s
 machinometry.redstone.26=Lengthen pulse
+machinometry.panel.theme=Switch theme

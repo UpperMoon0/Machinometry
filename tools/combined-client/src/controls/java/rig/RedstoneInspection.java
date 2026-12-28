@@ -50,7 +50,7 @@ public final class RedstoneInspection {
             player.gameMode.useItemOn(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND,
                     new BlockHitResult(target.getCenter(), Direction.SOUTH, target, false));
         });
-        if (tick == 120 || tick == 150 || tick == 205) {
+        if (tick == 120 || tick == 133 || tick == 150 || tick == 199 || tick == 205) {
             if (!(mc.screen instanceof UiScreen ui)) throw new AssertionError("Expected OpenUI, got " + mc.screen);
             var all = new ArrayList<UIComponent>();
             collect(ui.uiRuntime().root(), all);
@@ -63,11 +63,18 @@ public final class RedstoneInspection {
                 }
                 return;
             }
+            if (tick == 150 || tick == 199) {
+                if (!ui.uiRuntime().theme().equals(com.nstut.openui.theme.Theme.light()))
+                    throw new AssertionError("Light theme was not retained");
+                if (!fields.get(0).getValue().equals("80")) throw new AssertionError("Theme lost threshold");
+            }
             if (tick == 205) {
+                if (!ui.uiRuntime().theme().equals(com.nstut.openui.theme.Theme.dark()))
+                    throw new AssertionError("Dark theme was not restored");
                 if (!fields.get(0).getValue().equals("80")) throw new AssertionError("Did not restore threshold");
                 fields.get(0).setValue("10");
             }
-            String label = tick == 150 ? "Apply" : "Cancel";
+            String label = tick == 150 ? "Apply" : tick == 205 ? "Cancel" : "Switch theme";
             var button = all.stream().filter(ButtonWidget.class::isInstance).map(ButtonWidget.class::cast)
                     .filter(b -> label.equals(b.getLabel().getString())).findFirst().orElseThrow();
             double x = button.getX() + button.getWidth() / 2.0, y = button.getY() + button.getHeight() / 2.0;
@@ -75,7 +82,7 @@ public final class RedstoneInspection {
             ui.mouseClicked(x, y, 0);
             ui.mouseReleased(x, y, 0);
         }
-        if (tick == 141) Screenshot.grab(mc.gameDirectory, "controls.png", mc.getMainRenderTarget(),
+        if (tick == 127 || tick == 141) Screenshot.grab(mc.gameDirectory, tick == 141 ? "controls-light.png" : "controls.png", mc.getMainRenderTarget(),
                 message -> System.out.println("RIG " + message));
         if (tick == 170 || tick == 225) {
             if (mc.screen != null || mc.player.containerMenu != mc.player.inventoryMenu)

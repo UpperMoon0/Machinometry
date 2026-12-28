@@ -1,4 +1,7 @@
 {
+  "machinometry.panel.theme": "Switch theme",
+  "machinometry.panel.light": "Switch to light mode",
+  "machinometry.panel.dark": "Switch to dark mode",
   "machinometry.panel.explain_level": "Power stays on while the condition holds.",
   "machinometry.panel.explain_pulse": "Send one %s-tick pulse when the condition becomes true.",
   "machinometry.panel.explain_latch": "Power stays on until you reset the latch.",

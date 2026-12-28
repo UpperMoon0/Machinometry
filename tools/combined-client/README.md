@@ -118,6 +118,9 @@ The server suite checks the Display Source registry on all 121 blocks. It mounts
 
 Include OpenUI MC 0.0.20 for NeoForge 1.21.1 in the rig libraries and run with
 `-PrigSide=controls`. The client opens a Chemical Tank Gauge with plain paper,
-changes its threshold, hysteresis and output face, and selects Apply. It checks
+changes its threshold, hysteresis and output face, switches from dark to light
+and selects Apply. Start with the default dark theme in a fresh test directory.
+The test checks that the next panel opens in light mode and switches back to
+dark before cancelling. It checks
 the server rule after closing, opens the gauge again and verifies that Cancel
-discards a new edit. Inspect `run-controls/screenshots/controls.png`.
+discards a new edit. Inspect `controls.png` and `controls-light.png` in `run-controls/screenshots`.
