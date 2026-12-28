@@ -58,6 +58,10 @@ public final class WorkshopScenes implements PonderPlugin {
                 for (Assembly.Part part : plan.parts) {
                     int px = x + part.x, py = y + part.y, pz = z + part.z;
                     scene.world().setBlock(util.grid().at(px, py, pz), resolve(part), false);
+                    var initialize = WorkshopPreview.initializer(part.block);
+                    if (initialize != null)
+                        scene.world().modifyBlockEntity(util.grid().at(px, py, pz),
+                                net.minecraft.world.level.block.entity.BlockEntity.class, initialize);
                     // Ponder invokes the miner's area renderer without the normal
                     // shouldRender check. Confine its preview to the floor below it.
                     if (part.block.equals("mekanism:digital_miner"))

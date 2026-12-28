@@ -50,17 +50,29 @@ final class GuideInspection {
             mc.setScreen(screen);
             var scene = ui.getMethod("getActiveScene").invoke(screen);
             int length = (int) scene.getClass().getMethod("getTotalTime").invoke(scene);
-            boolean panel = item.getNamespace().equals("machinometry_create") && length > 450;
-            int time = panel ? 343 : Math.min(length - 10, item.getNamespace().equals("machinometry_create") ? 112 : length - 189);
+            boolean create = item.getNamespace().equals("machinometry_create");
+            String title = (String) scene.getClass().getMethod("getTitle").invoke(scene);
+            if (create) {
+                String key = item.getNamespace() + ".ponder." + item.getPath() + ".header";
+                if (!net.minecraft.client.resources.language.I18n.exists(key)
+                        || !title.equals(net.minecraft.client.resources.language.I18n.get(key)))
+                    throw new AssertionError("Wrong title for " + item + " " + title);
+            }
+            int time = create ? length - 58 : length - 189;
             ui.getMethod("seekToTime", int.class).invoke(screen, time);
             var world = (net.minecraft.world.level.Level) scene.getClass().getMethod("getWorld").invoke(scene);
-            int matches = 0;
+            int matches = 0, links = 0, boards = 0;
             for (var pos : net.minecraft.core.BlockPos.betweenClosed(0, 1, 0, 10, 11, 10)) {
                 var block = world.getBlockState(pos).getBlock();
-                if (BuiltInRegistries.BLOCK.getKey(block).equals(item)) matches++;
+                var id = BuiltInRegistries.BLOCK.getKey(block);
+                if (id.equals(item)) matches++;
+                if (id.toString().equals("create:display_link")) links++;
+                if (id.toString().equals("create:display_board")) boards++;
             }
-            if (matches != (panel ? 2 : 1)) throw new AssertionError("Wrong instrument count " + item + " " + matches);
-            System.out.println("RIG mounted " + item + " " + matches);
+            if (create && (links != 1 || boards == 0))
+                throw new AssertionError("Missing display hardware for " + item);
+            if (matches != 1) throw new AssertionError("Wrong instrument count " + item + " " + matches);
+            System.out.println("RIG mounted " + item + " " + matches + " " + title);
         } catch (ReflectiveOperationException ex) {
             throw new AssertionError(item.toString(), ex);
         }

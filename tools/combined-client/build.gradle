@@ -70,6 +70,14 @@ tasks.matching { it.name == 'runClient' }.configureEach {
 }
 
 if (providers.gradleProperty('serverInspection').isPresent()) {
+    // Create ships Ponder nested. javac needs it to resolve the motor and link types.
+    def createJar = fileTree(providers.gradleProperty('rigLibraries').getOrElse('libs')) {
+        include 'create-*.jar'
+        exclude '*-sources.jar', '*-javadoc.jar'
+    }.singleFile
+    dependencies {
+        compileOnly files(zipTree(createJar).matching { include 'META-INF/jarjar/ponder-*.jar' })
+    }
     sourceSets.main.java.setSrcDirs(['src/server/java'])
     if (providers.gradleProperty('computerInspection').isPresent()) sourceSets.main.java.srcDir 'src/computers/java'
     sourceSets.main.resources.setSrcDirs(['src/server/resources'])

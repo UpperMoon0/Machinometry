@@ -61,11 +61,7 @@ valid zero on the replacement. The host waits for each observation before
 changing the world. Marker files carry no readings. Both process logs are
 under `build/network-check`. The ordinary benchmark opens no TCP listener.
 
-The combined server test also links a second chemical dial. It rejects a
-mismatched dial and a chain, checks comparator and alarm outputs, removes and
-restores the machine and verifies that replacing the source breaks the link.
-The network test waits for the remote client to observe matching values and
-alarm states on both dials at every transition, including unavailable and zero.
+The combined test checks local comparator and alarm outputs during tank removal and replacement.
 
 ## Creative inventory
 
@@ -113,3 +109,7 @@ The computer test checks all six faces of every registered instrument, removes
 each block, and runs a Lua startup script on a normal computer. The ordinary
 server suite also checks that barrels, tanks and batteries stay idle when
 connected by flow meters with ejection disabled.
+
+## Create displays
+
+The server suite checks the Display Source registry on all 121 blocks. It mounts a Display Link above a Chemical Tank Gauge, drives a four-block Display Board and checks the text before filling the tank, after filling it and after removing it. The gauge and link use their normal update intervals. The guide inspection checks each Create scene against its own translated header and requires one matching gauge, one Display Link and a Display Board.

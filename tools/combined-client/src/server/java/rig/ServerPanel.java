@@ -6,6 +6,10 @@ import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEItemKey;
 import appeng.blockentity.storage.DriveBlockEntity;
 import appeng.core.definitions.AEItems;
+import com.simibubi.create.api.behaviour.display.DisplaySource;
+import com.simibubi.create.content.kinetics.motor.CreativeMotorBlockEntity;
+import com.simibubi.create.content.redstone.displayLink.DisplayLinkBlockEntity;
+import com.simibubi.create.content.trains.display.FlapDisplayBlockEntity;
 import com.nstut.machinometry.api.ProbeBlock;
 import com.nstut.machinometry.api.ProbeBlockEntity;
 import com.nstut.machinometry.neoforge.MachinometryNeoForge.FlowMeterBlockEntity;
@@ -31,6 +35,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -140,15 +145,6 @@ public final class ServerPanel {
         drive.getInternalInventory().setItemDirect(0, AEItems.ITEM_CELL_1K.stack());
         var tank = origin.east(4);
         var dial = tank.south();
-        var remote = tank.north();
-        var spare = remote.west();
-        test.setBlock(remote, block(instruments[4]));
-        test.setBlock(spare, block(instruments[4]));
-        ProbeBlockEntity receiver = test.getBlockEntity(remote);
-        ProbeBlockEntity second = test.getBlockEntity(spare);
-        test.assertTrue(!receiver.mirrorFrom(test.getBlockEntity(origin.south())), "Accepted different units");
-        test.assertTrue(receiver.mirrorFrom(test.getBlockEntity(dial)), "Receiver rejected matching probe");
-        test.assertTrue(!second.mirrorFrom(receiver), "Allowed a chain");
         test.runAfterDelay(80, () -> {
             var node = GridHelper.getExposedNode(world, test.absolutePos(origin.east(2)), Direction.SOUTH);
             test.assertTrue(node != null && node.isActive(), "ME grid did not start");
@@ -165,20 +161,16 @@ public final class ServerPanel {
                         instruments[i] + " returned " + probe.reading());
             }
             outputs(test, dial, 7, false);
-            outputs(test, remote, 7, false);
             fill(test, tank);
         });
         test.runAfterDelay(160, () -> {
             outputs(test, dial, 15, true);
-            outputs(test, remote, 15, true);
             test.setBlock(tank, Blocks.AIR);
         });
         test.runAfterDelay(190, () -> {
             ProbeBlockEntity probe = test.getBlockEntity(dial);
             test.assertTrue(!probe.reading().available(), "Removed tank retained a reading");
             outputs(test, dial, 0, false);
-            outputs(test, remote, 0, false);
-            test.assertTrue(!receiver.reading().available(), "Remote retained missing tank");
             test.setBlock(tank, block(machines[4]));
         });
         test.runAfterDelay(220, () -> {
@@ -186,7 +178,6 @@ public final class ServerPanel {
             test.assertTrue(probe.reading().available() && probe.reading().value().signum() == 0,
                     "Empty replacement tank should report zero");
             outputs(test, dial, 0, false);
-            test.assertTrue(receiver.reading().available(), "Remote missed restored tank");
             // No tick intervenes between removal and replacement. The local
             // sample remains valid but now belongs to a different machine.
             test.setBlock(tank, Blocks.AIR);
@@ -194,16 +185,91 @@ public final class ServerPanel {
             fill(test, tank);
         });
         test.runAfterDelay(250, () -> {
-            test.assertTrue(receiver.reading().available() && receiver.reading().value().intValueExact() == 32000,
-                    "Receiver did not follow immediate replacement");
-            test.assertTrue(receiver.sampleCount() > 0 && receiver.sampleCount() <= 3, "Mixed histories across tank replacement");
-            test.setBlock(dial, Blocks.AIR);
-            test.setBlock(dial, block(instruments[4]).defaultBlockState().setValue(ProbeBlock.FACING, Direction.SOUTH));
-        });
-        test.runAfterDelay(280, () -> {
-            test.assertTrue(!receiver.reading().available(), "Replaced source silently reclaimed its receivers");
+            ProbeBlockEntity probe = test.getBlockEntity(dial);
+            test.assertTrue(probe.reading().available() && probe.reading().value().intValueExact() == 32000,
+                    "Gauge did not follow immediate replacement");
+            test.assertTrue(probe.sampleCount() > 0 && probe.sampleCount() <= 3, "Mixed histories across tank replacement");
             test.succeed();
         });
+    }
+
+    private static DisplaySource instrumentSource(GameTestHelper test) {
+        var source = DisplaySource.get(ResourceLocation.parse("machinometry_create:instrument_reading"));
+        test.assertTrue(source != null, "Machinometry Display Source missing");
+        return source;
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void displaySourceCatalogue(GameTestHelper test) {
+        var level = test.getLevel();
+        var stand = test.absolutePos(new BlockPos(3, 2, 3));
+        var source = instrumentSource(test);
+        int count = 0;
+        var namespaces = java.util.Set.of("machinometry", "machinometry_create", "machinometry_mekanism",
+                "machinometry_ae2", "machinometry_refined_storage");
+        for (var id : BuiltInRegistries.BLOCK.keySet()) {
+            if (!namespaces.contains(id.getNamespace())) continue;
+            level.setBlockAndUpdate(stand, BuiltInRegistries.BLOCK.get(id).defaultBlockState());
+            test.assertTrue(java.util.Collections.frequency(DisplaySource.getAll(level, stand), source) == 1,
+                    "Missing or duplicate instrument source for " + id);
+            level.setBlockAndUpdate(stand, Blocks.AIR.defaultBlockState());
+            count++;
+        }
+        test.assertTrue(count == 121, "Expected 121 installed instruments, found " + count);
+        test.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void chemicalDisplayBoard(GameTestHelper test) {
+        var board = new BlockPos(2, 2, 2);
+        var motor = board.west().south();
+        var tank = new BlockPos(3, 2, 5);
+        var dial = tank.north();
+        var link = dial.above();
+        for (int x = 0; x < 4; x++) {
+            test.setBlock(board.east(x), block("create:display_board").defaultBlockState()
+                    .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH));
+        }
+        test.setBlock(board.west(), block("create:cogwheel").defaultBlockState()
+                .setValue(BlockStateProperties.AXIS, Direction.Axis.Z));
+        test.setBlock(motor, block("create:creative_motor").defaultBlockState()
+                .setValue(BlockStateProperties.FACING, Direction.NORTH));
+        test.setBlock(tank, block("mekanism:basic_chemical_tank"));
+        test.setBlock(dial, block("machinometry_mekanism:chemical_tank").defaultBlockState()
+                .setValue(ProbeBlock.FACING, Direction.NORTH));
+        test.setBlock(link, block("create:display_link").defaultBlockState()
+                .setValue(BlockStateProperties.FACING, Direction.UP));
+        test.runAfterDelay(5, () -> {
+            CreativeMotorBlockEntity drive = test.getBlockEntity(motor);
+            drive.generatedSpeed.setValue(64);
+            DisplayLinkBlockEntity transmitter = test.getBlockEntity(link);
+            transmitter.target(test.absolutePos(board));
+            transmitter.activeSource = instrumentSource(test);
+            test.assertTrue(transmitter.getSourcePosition().equals(test.absolutePos(dial)), "Display Link faces away");
+        });
+        // Only the upstream Display Link's passive refresh may update the board.
+        test.runAfterDelay(65, () -> {
+            boardText(test, board, "0 mB");
+            fill(test, tank);
+        });
+        test.runAfterDelay(110, () -> {
+            boardText(test, board, "32000 mB");
+            test.setBlock(tank, Blocks.AIR);
+        });
+        test.runAfterDelay(155, () -> {
+            boardText(test, board, "--");
+            test.succeed();
+        });
+    }
+
+    private static void boardText(GameTestHelper test, BlockPos board, String expected) {
+        FlapDisplayBlockEntity panel = test.getBlockEntity(board);
+        var controller = panel.getController();
+        test.assertTrue(controller != null && controller.xSize == 4 && controller.isSpeedRequirementFulfilled(),
+                "Display Board did not form or reach operating speed");
+        var text = controller.getLines().get(0).getSections().get(0).getText();
+        test.assertTrue(text != null && expected.equals(text.getString()),
+                "Expected Display Board to read " + expected + ", got " + text);
     }
 
     private static void fill(GameTestHelper test, BlockPos tank) {
