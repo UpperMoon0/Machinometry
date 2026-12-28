@@ -22,7 +22,11 @@ import team.reborn.energy.api.EnergyStorage;
 import java.util.Collections;
 import java.util.Iterator;
 
-final class FlowMeterBlockEntity extends BlockEntity {
+final class FlowMeterBlockEntity extends BlockEntity implements com.nstut.machinometry.api.ComputerReadings.Source {
+    @Override public java.util.Map<String, Object> computerReading() {
+        return com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, true);
+    }
+
     private final RateTracker rateTracker = new RateTracker();
     private final Storage<ItemVariant> itemInput = new ItemProxy(true);
     private final Storage<ItemVariant> itemOutput = new ItemProxy(false);

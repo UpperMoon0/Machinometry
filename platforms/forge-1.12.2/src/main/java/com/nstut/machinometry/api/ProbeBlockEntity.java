@@ -14,7 +14,7 @@ import net.minecraft.network.play.server.SPacketUpdateTileEntity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.text.*;
 
-public class ProbeBlockEntity extends TileEntity implements ITickable {
+public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerReadings.Source {
     private Reading current = Reading.unavailable();
     private final History history = new History(60);
     private WeakReference<TileEntity> lastTarget = new WeakReference<>(null);
@@ -39,6 +39,10 @@ public class ProbeBlockEntity extends TileEntity implements ITickable {
     @Override public void update() {
         if (world != null && !world.isRemote && world.getBlockState(pos).getBlock() instanceof ProbeBlock)
             tick((ProbeBlock) world.getBlockState(pos).getBlock(), world.getBlockState(pos));
+    }
+
+    @Override public java.util.Map<String, Object> computerReading() {
+        return ComputerReadings.probe(instrument(), current, history, threshold);
     }
 
     public Reading reading() { return current; }

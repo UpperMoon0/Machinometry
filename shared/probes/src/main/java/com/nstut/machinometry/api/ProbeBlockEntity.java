@@ -12,7 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 
-public final class ProbeBlockEntity extends ProbeData {
+public final class ProbeBlockEntity extends ProbeData implements ComputerReadings.Source {
     private Reading current = Reading.unavailable();
     private final History history = new History(60);
     private WeakReference<BlockEntity> lastTarget = new WeakReference<>(null);
@@ -34,6 +34,10 @@ public final class ProbeBlockEntity extends ProbeData {
 
     public ProbeBlockEntity(BlockPos pos, BlockState state) {
         super(pos, state);
+    }
+
+    @Override public java.util.Map<String, Object> computerReading() {
+        return ComputerReadings.probe(instrument(), current, history, threshold);
     }
 
     public Reading reading() { return current; }

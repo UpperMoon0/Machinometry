@@ -16,7 +16,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.text.*;
 import com.nstut.machinometry.forge.MachinometryForge;
 
-public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity {
+public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity, ComputerReadings.Source {
     private Reading current = Reading.unavailable();
     private final History history = new History(60);
     private WeakReference<TileEntity> lastTarget = new WeakReference<>(null);
@@ -42,6 +42,10 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity 
     @Override public void tick() {
         if (level != null && !level.isClientSide && getBlockState().getBlock() instanceof ProbeBlock)
             tick((ProbeBlock) getBlockState().getBlock(), getBlockState());
+    }
+
+    @Override public java.util.Map<String, Object> computerReading() {
+        return ComputerReadings.probe(instrument(), current, history, threshold);
     }
 
     public Reading reading() { return current; }

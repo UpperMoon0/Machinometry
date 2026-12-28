@@ -45,13 +45,52 @@ public final class MeterTest {
             outer.commit();
         }
         test.assertTrue(inventory.getItem(0).getCount() == 7 && entity.readout().contains("total 7 items"), "Double-counted transfer");
+        if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("computercraft")) {
+            ComputerCheck.checkTransfer(test, meter);
+        }
         test.setBlock(barrel, Blocks.AIR);
         try (var tx = Transaction.openOuter()) {
             test.assertTrue(input.insert(iron, 5, tx) == 0, "Removed receiver accepted items");
             tx.commit();
         }
         test.assertTrue(entity.readout().contains("total 7 items"), "Rejected transfer counted");
-        test.succeed();
+        // Only external transport may move items, even with both ports connected.
+        test.setBlock(barrel, Blocks.BARREL);
+        test.setBlock(meter.west(), Blocks.BARREL);
+        var source = test.getBlockEntity(meter.west(), BarrelBlockEntity.class);
+        var sink = test.getBlockEntity(barrel, BarrelBlockEntity.class);
+        source.setItem(0, new net.minecraft.world.item.ItemStack(Items.IRON_INGOT, 13));
+        test.runAfterDelay(40, () -> {
+            test.assertTrue(source.getItem(0).getCount() == 13, "Idle meter pulled from source");
+            test.assertTrue(sink.isEmpty(), "Idle meter pushed to receiver");
+            test.assertTrue(entity.readout().contains("total 7 items"), "Idle meter counted a transfer");
+            test.succeed();
+        });
+    }
+
+    // Keep CC references out of the game-test class when running without CC.
+    private static final class ComputerCheck {
+        static void checkTransfer(GameTestHelper test, BlockPos meter) {
+            var lookup = dan200.computercraft.api.peripheral.PeripheralLookup.get();
+            var pos = test.absolutePos(meter);
+            var peripheral = lookup.find(test.getLevel(), pos, Direction.DOWN);
+            test.assertTrue(peripheral instanceof ComputerPeripheral, "No CC peripheral on meter");
+            var reader = (ComputerPeripheral) peripheral;
+            test.assertTrue(reader.isAvailable() && "7".equals(reader.getReading().get("totalExact")),
+                    "CC did not report committed transfers");
+            for (var side : Direction.values()) {
+                test.assertTrue(reader.equals(lookup.find(test.getLevel(), pos, side)), "CC peripheral changed by face");
+            }
+            var sample = meter.above();
+            for (var block : new InstrumentBlock[] {FabricContent.FLUID_FLOW_METER, FabricContent.ENERGY_FLOW_METER,
+                    FabricContent.INVENTORY_GAUGE, FabricContent.ENERGY_GAUGE, FabricContent.TANK_GAUGE}) {
+                test.setBlock(sample, block);
+                var attached = lookup.find(test.getLevel(), test.absolutePos(sample), Direction.NORTH);
+                test.assertTrue(attached instanceof ComputerPeripheral, "Missing CC support for " + block);
+                test.setBlock(sample, Blocks.AIR);
+                test.assertTrue(!((ComputerPeripheral) attached).isAvailable(), "Removed meter still available");
+            }
+        }
     }
 
     @GameTest(maxTicks = 100)

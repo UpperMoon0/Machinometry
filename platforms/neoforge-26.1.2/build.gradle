@@ -59,3 +59,6 @@ dependencies {
     compileOnly 'net.createmod.catnip:catnip-neoforge:1.0.52+mc26.1.2@jar'
 }
 sourceSets.main.java.srcDir '../../shared/ponder/neoforge26'
+
+ext.computerCraftVersion = '1.120.0'
+apply from: '../neoforge-1.21.1/computercraft.gradle'

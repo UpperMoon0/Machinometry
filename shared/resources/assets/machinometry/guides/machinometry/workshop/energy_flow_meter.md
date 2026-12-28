@@ -12,12 +12,12 @@ item_ids:
 
 <ItemImage id="machinometry:energy_flow_meter" scale="2" />
 
-Point the front at an energy input. Connect a source behind the meter.
+Point the front at an energy input. The source or receiver must move the energy.
 
 Measures energy delivered through the meter. A charged battery can stop drawing power.
 
 ## Try it
 
-Use the meter to inspect the rate and lifetime total. Try stopping the input. The rate falls while the total stays recorded.
+The meter never starts a transfer or stores resources. Use the meter to inspect the rate and lifetime total. Try stopping the input. The rate falls while the total stays recorded.
 
 <Recipe id="machinometry:energy_flow_meter" />

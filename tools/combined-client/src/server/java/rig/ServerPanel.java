@@ -8,6 +8,16 @@ import appeng.blockentity.storage.DriveBlockEntity;
 import appeng.core.definitions.AEItems;
 import com.nstut.machinometry.api.ProbeBlock;
 import com.nstut.machinometry.api.ProbeBlockEntity;
+import com.nstut.machinometry.neoforge.MachinometryNeoForge.FlowMeterBlockEntity;
+import mekanism.common.lib.transmitter.TransmissionType;
+import mekanism.common.tile.TileEntityEnergyCube;
+import mekanism.common.tile.TileEntityFluidTank;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
 import mekanism.api.Action;
 import mekanism.api.AutomationType;
 import mekanism.common.registries.MekanismChemicals;
@@ -31,6 +41,59 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class ServerPanel {
     private static Block block(String id) {
         return BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id));
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void passiveMeters(GameTestHelper test) {
+        var level = test.getLevel();
+        var item = test.absolutePos(new BlockPos(1, 2, 3));
+        var fluid = item.east(2);
+        var energy = item.east(4);
+        for (var pos : new BlockPos[]{item.north(), item.south()})
+            level.setBlockAndUpdate(pos, Blocks.BARREL.defaultBlockState());
+        for (var pos : new BlockPos[]{fluid.north(), fluid.south()})
+            level.setBlockAndUpdate(pos, block("mekanism:basic_fluid_tank").defaultBlockState());
+        for (var pos : new BlockPos[]{energy.north(), energy.south()}) {
+            level.setBlockAndUpdate(pos, block("mekanism:basic_energy_cube").defaultBlockState());
+            var cube = (TileEntityEnergyCube) level.getBlockEntity(pos);
+            cube.setFacing(Direction.NORTH);
+            var ports = cube.getConfig().getConfig(TransmissionType.ENERGY);
+            ports.setDataType(mekanism.common.tile.component.config.DataType.OUTPUT, mekanism.api.RelativeSide.FRONT);
+            ports.setDataType(mekanism.common.tile.component.config.DataType.INPUT, mekanism.api.RelativeSide.BACK);
+            cube.getConfig().getConfig(TransmissionType.ENERGY).setEjecting(false);
+        }
+        var source = (BarrelBlockEntity) level.getBlockEntity(item.south());
+        var tank = (TileEntityFluidTank) level.getBlockEntity(fluid.south());
+        var battery = (TileEntityEnergyCube) level.getBlockEntity(energy.south());
+        source.setItem(0, new ItemStack(Items.IRON_INGOT, 13));
+        tank.fluidTank.setStack(new FluidStack(Fluids.WATER, 4000));
+        battery.getEnergyContainer().setEnergy(10000);
+        level.setBlockAndUpdate(item, block("machinometry:item_flow_meter").defaultBlockState());
+        level.setBlockAndUpdate(fluid, block("machinometry:fluid_flow_meter").defaultBlockState());
+        level.setBlockAndUpdate(energy, block("machinometry:energy_flow_meter").defaultBlockState());
+
+        test.runAfterDelay(40, () -> {
+            test.assertTrue(source.getItem(0).getCount() == 13 &&
+                    ((BarrelBlockEntity) level.getBlockEntity(item.north())).isEmpty(), "Idle item transfer");
+            test.assertTrue(tank.fluidTank.getFluidAmount() == 4000 &&
+                    ((TileEntityFluidTank) level.getBlockEntity(fluid.north())).fluidTank.isEmpty(), "Idle fluid transfer");
+            test.assertTrue(battery.getEnergyContainer().getEnergy() == 10000 &&
+                    ((TileEntityEnergyCube) level.getBlockEntity(energy.north())).getEnergyContainer().isEmpty(), "Idle energy transfer");
+            // Prove the endpoints really are usable without committing a transfer.
+            test.assertTrue(level.getCapability(Capabilities.ItemHandler.BLOCK, item, Direction.NORTH)
+                    .extractItem(0, 1, true).getCount() == 1 && level.getCapability(Capabilities.ItemHandler.BLOCK, item, Direction.SOUTH)
+                    .insertItem(0, new ItemStack(Items.IRON_INGOT), true).isEmpty(), "Unusable item ports");
+            test.assertTrue(level.getCapability(Capabilities.FluidHandler.BLOCK, fluid, Direction.NORTH)
+                    .drain(100, FluidAction.SIMULATE).getAmount() == 100 && level.getCapability(Capabilities.FluidHandler.BLOCK, fluid, Direction.SOUTH)
+                    .fill(new FluidStack(Fluids.WATER, 100), FluidAction.SIMULATE) == 100, "Unusable fluid ports");
+            test.assertTrue(level.getCapability(Capabilities.EnergyStorage.BLOCK, energy, Direction.NORTH)
+                    .extractEnergy(10, true) > 0 && level.getCapability(Capabilities.EnergyStorage.BLOCK, energy, Direction.SOUTH)
+                    .receiveEnergy(10, true) > 0, "Unusable energy ports");
+            for (var pos : new BlockPos[]{item, fluid, energy})
+                test.assertTrue(((FlowMeterBlockEntity) level.getBlockEntity(pos)).readout().contains("total 0 "),
+                        "Idle or simulated transfer counted at " + pos);
+            test.succeed();
+        });
     }
 
     @GameTest(template = "empty", timeoutTicks = 100)

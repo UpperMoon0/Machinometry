@@ -70,6 +70,17 @@ public final class MeterTest {
             tx.commit();
         }
         test.assertTrue(entity.readout().contains("total 7 items"), "Rejected transfer counted");
-        test.succeed();
+        // Only external transport may move items, even with both ports connected.
+        test.setBlock(barrel, Blocks.BARREL);
+        test.setBlock(meter.west(), Blocks.BARREL);
+        var source = test.getBlockEntity(meter.west(), BarrelBlockEntity.class);
+        var sink = test.getBlockEntity(barrel, BarrelBlockEntity.class);
+        source.setItem(0, new net.minecraft.world.item.ItemStack(Items.IRON_INGOT, 13));
+        test.runAfterDelay(40, () -> {
+            test.assertTrue(source.getItem(0).getCount() == 13, "Idle meter pulled from source");
+            test.assertTrue(sink.isEmpty(), "Idle meter pushed to receiver");
+            test.assertTrue(entity.readout().contains("total 7 items"), "Idle meter counted a transfer");
+            test.succeed();
+        });
     }
 }

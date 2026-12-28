@@ -67,6 +67,7 @@ public final class MachinometryForge {
     };
 
     public MachinometryForge() {
+        if (net.minecraftforge.fml.ModList.get().isLoaded("computercraft")) MeterPeripheral.register();
         DeferredRegister<Block> blocks = DeferredRegister.create(ForgeRegistries.BLOCKS, "machinometry");
         DeferredRegister<Item> items = DeferredRegister.create(ForgeRegistries.ITEMS, "machinometry");
         for (InstrumentKind kind : InstrumentKind.values()) {
@@ -132,7 +133,11 @@ public final class MachinometryForge {
         }
     }
 
-    public static final class FlowMeterBlockEntity extends ProbeBlockEntity {
+    public static final class FlowMeterBlockEntity extends ProbeBlockEntity implements com.nstut.machinometry.api.ComputerReadings.Source {
+        @Override public java.util.Map<String, Object> computerReading() {
+            return com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, false);
+        }
+
         private final RateTracker rateTracker = new RateTracker();
         private final IItemHandler itemInput = new ItemProxy(true);
         private final IItemHandler itemOutput = new ItemProxy(false);

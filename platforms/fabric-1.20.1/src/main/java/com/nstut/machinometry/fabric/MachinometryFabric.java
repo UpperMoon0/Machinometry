@@ -1,6 +1,7 @@
 package com.nstut.machinometry.fabric;
 
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.loader.api.FabricLoader;
 
 public final class MachinometryFabric implements ModInitializer {
     public static final String MOD_ID = "machinometry";
@@ -10,5 +11,6 @@ public final class MachinometryFabric implements ModInitializer {
         FabricContent.register();
         net.minecraft.core.Registry.register(net.minecraft.core.registries.BuiltInRegistries.BLOCK_ENTITY_TYPE,
                 new net.minecraft.resources.ResourceLocation(MOD_ID, "probe"), com.nstut.machinometry.api.ProbeTypes.create());
+        if (FabricLoader.getInstance().isModLoaded("computercraft")) ComputerPeripheral.register();
     }
 }

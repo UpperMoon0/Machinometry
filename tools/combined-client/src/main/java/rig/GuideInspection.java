@@ -18,6 +18,9 @@ final class GuideInspection {
         "machinometry_refined_storage:device_counter"
     };
 
+    private static final java.util.List<ResourceLocation> scenes = new java.util.ArrayList<>();
+    private static final int FRAMES = 16;
+
     static void tick(Minecraft mc, int tick) {
         if (tick == 30) verify();
         if (tick >= 40 && tick < 115) {
@@ -31,21 +34,36 @@ final class GuideInspection {
             if (frame % 25 == 19) capture(mc, "guide-" + item.getPath());
         }
         if (tick == 116) mc.setScreen(null);
-        if (tick >= 130 && tick < 670) {
+        if (tick >= 130 && tick < 130 + scenes.size() * FRAMES) {
             int frame = tick - 130;
-            var item = ResourceLocation.parse(TARGETS[frame / 180]);
-            if (frame % 180 == 0) {
-                try {
-                    var open = Class.forName("net.createmod.ponder.foundation.ui.PonderUI")
-                            .getMethod("of", ResourceLocation.class);
-                    mc.setScreen((Screen) open.invoke(null, item));
-                } catch (ReflectiveOperationException ex) {
-                    throw new AssertionError(ex);
-                }
-            }
-            if (frame % 180 == 132) capture(mc, "ponder-" + item.getPath());
+            var item = scenes.get(frame / FRAMES);
+            if (frame % FRAMES == 0) inspect(mc, item);
+            if (frame % FRAMES == FRAMES - 2) capture(mc, "ponder-" + item.getPath());
         }
-        if (tick == 675) mc.stop();
+        if (tick == 135 + scenes.size() * FRAMES) mc.stop();
+    }
+
+    private static void inspect(Minecraft mc, ResourceLocation item) {
+        try {
+            Class<?> ui = Class.forName("net.createmod.ponder.foundation.ui.PonderUI");
+            Screen screen = (Screen) ui.getMethod("of", ResourceLocation.class).invoke(null, item);
+            mc.setScreen(screen);
+            var scene = ui.getMethod("getActiveScene").invoke(screen);
+            int length = (int) scene.getClass().getMethod("getTotalTime").invoke(scene);
+            boolean panel = item.getNamespace().equals("machinometry_create") && length > 450;
+            int time = panel ? 343 : Math.min(length - 10, item.getNamespace().equals("machinometry_create") ? 112 : length - 189);
+            ui.getMethod("seekToTime", int.class).invoke(screen, time);
+            var world = (net.minecraft.world.level.Level) scene.getClass().getMethod("getWorld").invoke(scene);
+            int matches = 0;
+            for (var pos : net.minecraft.core.BlockPos.betweenClosed(0, 1, 0, 10, 11, 10)) {
+                var block = world.getBlockState(pos).getBlock();
+                if (BuiltInRegistries.BLOCK.getKey(block).equals(item)) matches++;
+            }
+            if (matches != (panel ? 2 : 1)) throw new AssertionError("Wrong instrument count " + item + " " + matches);
+            System.out.println("RIG mounted " + item + " " + matches);
+        } catch (ReflectiveOperationException ex) {
+            throw new AssertionError(item.toString(), ex);
+        }
     }
 
     private static void capture(Minecraft mc, String name) {
@@ -74,11 +92,17 @@ final class GuideInspection {
                     throw new AssertionError("Unexpected guide registration for " + id);
                 if (anchor != null && workshop.getPage(anchor.pageId()) == null)
                     throw new AssertionError("Missing guide page for " + id);
+                if (scene) scenes.add(id);
                 checked++;
             }
         } catch (ReflectiveOperationException ex) {
             throw new AssertionError(ex);
         }
+        scenes.sort(java.util.Comparator.comparingInt(id -> switch (id.getPath()) {
+            case "matrix_output_fe", "chemical_flow", "cable_flow", "pump_flow_meter",
+                 "engine_efficiency_meter", "disk_occupancy" -> 0;
+            default -> 1;
+        }));
         if (checked != 121) throw new AssertionError("Unexpected instrument count " + checked);
         System.out.println("RIG guide routes " + checked);
     }

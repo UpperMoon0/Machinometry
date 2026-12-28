@@ -70,6 +70,10 @@ The core instruments work without any of these viewers. Only installed add-ons c
 
 The guide table covers available hooks and page formats. Each add-on has its own [Minecraft and loader requirements](#add-ons).
 
+### Assembly and readings
+
+A Ponder lesson needs the blocks it demonstrates. If an optional machine mod is absent, its lesson is omitted. For a multiblock, watch the layers go in before the front wall closes. Mount the gauge on the highlighted machine block. In a real world the machine must be formed and its chunk loaded before the gauge can report a reading.
+
 ## Placement and readings
 
 The gauge faces you when placed. Put the monitored machine behind it and
@@ -79,11 +83,17 @@ configuration and make sure the target chunk is loaded.
 
 ![Item, energy and fluid flow meters. Red marks input and white marks output.](docs/ports.png)
 
-Flow meters accept input from the rear and expose output at the front.
+Flow meters never initiate transfers or store resources. A machine or pipe
+can push into the rear or pull from the front. Two passive inventories with
+a meter between them stay idle.
 For example, aim an item meter toward a chest and push items into the
 opposite side. A rejected or simulated insertion adds nothing to the count.
 A partly accepted stack adds only the accepted items. Changes inside the
 chest do not count as transfers through the meter.
+
+## Computers
+
+Use CC: Tweaked, ComputerCraft or OpenComputers on supported versions to read every installed instrument from Lua. The [computer guide](docs/computers.md) covers wiring, example programs and precision.
 
 ## Add-ons
 

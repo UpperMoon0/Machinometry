@@ -86,6 +86,7 @@ public final class MachinometryForge {
         ITEMS.register(bus);
         BLOCK_ENTITIES.register("probe", com.nstut.machinometry.api.ProbeTypes::create);
         BLOCK_ENTITIES.register(bus);
+        if (net.minecraftforge.fml.ModList.get().isLoaded("computercraft")) ComputerCraftBridge.register();
     }
 
     private static RegistryObject<Block> registerBlock(InstrumentKind kind) {
@@ -178,7 +179,11 @@ public final class MachinometryForge {
         }
     }
 
-    public static final class FlowMeterBlockEntity extends BlockEntity {
+    public static final class FlowMeterBlockEntity extends BlockEntity implements com.nstut.machinometry.api.ComputerReadings.Source {
+        @Override public java.util.Map<String, Object> computerReading() {
+            return com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, false);
+        }
+
         private final RateTracker rateTracker = new RateTracker();
         private final IItemHandler itemInput = new ItemProxy(true);
         private final IItemHandler itemOutput = new ItemProxy(false);
@@ -479,7 +484,12 @@ public final class MachinometryForge {
         }
     }
 
-    public static final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge {
+    public static final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge implements com.nstut.machinometry.api.ComputerReadings.Source {
+        @Override public java.util.Map<String, Object> computerReading() {
+            return com.nstut.machinometry.api.ComputerReadings.storage(kind(), MeasurementFormatter.unit(kind().unit()),
+                reading.available(), reading.amount(), reading.capacity(), reading.comparatorSignal());
+        }
+
         private GaugeReading reading = GaugeReading.unavailable();
         private int sampleDelay;
 

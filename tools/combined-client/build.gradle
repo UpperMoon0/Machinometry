@@ -71,6 +71,7 @@ tasks.matching { it.name == 'runClient' }.configureEach {
 
 if (providers.gradleProperty('serverInspection').isPresent()) {
     sourceSets.main.java.setSrcDirs(['src/server/java'])
+    if (providers.gradleProperty('computerInspection').isPresent()) sourceSets.main.java.srcDir 'src/computers/java'
     sourceSets.main.resources.setSrcDirs(['src/server/resources'])
     neoForge.runs {
         gameTestServer {

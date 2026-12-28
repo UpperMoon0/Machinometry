@@ -45,3 +45,6 @@ if (providers.gradleProperty('gameTests').isPresent()) {
         assetProperties.fileValue(project.file('../neoforge-26.1.2/src/gameTest/server-assets.properties'))
     }
 }
+
+ext.computerCraftVersion = '1.120.2'
+apply from: '../neoforge-1.21.1/computercraft.gradle'

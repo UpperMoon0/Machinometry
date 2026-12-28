@@ -5,6 +5,8 @@ Pass a single platform's JARs in any order. Does not require a running client.
 import json
 from pathlib import Path
 import sys
+import subprocess
+import tempfile
 from zipfile import ZipFile
 
 
@@ -12,6 +14,7 @@ def check(paths):
     roots = {"machinometry", "machinometry_refined_storage", "machinometry_mekanism"}
     references = (b"net/createmod/ponder/", b"net/createmod/catnip/", b"com/simibubi/create/foundation/ponder/")
     checked = 0
+    instruments = []
     foundation = False
     for path in paths:
         with ZipFile(path) as jar:
@@ -21,8 +24,9 @@ def check(paths):
                 scene = "com/nstut/machinometry/ponder/WorkshopScenes.class"
                 assert scene in entries, path
                 assert any(ref in jar.read(scene) for ref in references), path
-                plate = "assets/machinometry/ponder/workshop.nbt"
-                assert jar.read(plate) == (Path(__file__).parent / "resources" / plate).read_bytes(), path
+                for suffix in ("", "_7", "_9", "_11"):
+                    plate = f"assets/machinometry/ponder/workshop{suffix}.nbt"
+                    assert jar.read(plate) == (Path(__file__).parent / "resources" / plate).read_bytes(), path
                 for name in entries:
                     if name.endswith(".class") and name != scene:
                         code = jar.read(name)
@@ -34,11 +38,18 @@ def check(paths):
                     continue
                 language = json.loads(jar.read(f"assets/{namespace}/lang/en_us.json"))
                 for item in states:
+                    instruments.append(namespace + ":" + item)
                     key = f"machinometry.ponder.{namespace}_{item}"
                     for suffix in (".header", ".text_1", ".text_2"):
                         assert language[key + suffix].strip(), (path, key)
                 checked += len(states)
     assert foundation and checked >= 6
+    folder = Path(__file__).parent
+    with tempfile.TemporaryDirectory() as classes:
+        subprocess.run(["javac", "-d", classes, *sorted((folder/"common").rglob("*.java")),
+                        folder/"AssemblyCheck.java"], check=True)
+        subprocess.run(["java", "-cp", classes, "com.nstut.machinometry.ponder.AssemblyCheck",
+                        *instruments], check=True)
     print(f"Found {checked} translated instrument lessons and an isolated Ponder adapter.")
 
 

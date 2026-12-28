@@ -40,6 +40,8 @@ public final class MeterSmoke {
                     new ResourceLocation("machinometry:item_flow_meter")).getDefaultState());
             level.setBlockState(gauge, ForgeRegistries.BLOCKS.getValue(
                     new ResourceLocation("machinometry:inventory_gauge")).getDefaultState());
+            level.setBlockState(flow.south(), Blocks.CHEST.getDefaultState());
+            ((net.minecraft.tileentity.TileEntityChest) level.getTileEntity(flow.south())).setInventorySlotContents(0, new ItemStack(Blocks.STONE, 13));
         } else if (age == 5) {
             MachinometryForge.FlowMeterBlockEntity meter = (MachinometryForge.FlowMeterBlockEntity) level.getTileEntity(flow);
             IItemHandler port = meter.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, EnumFacing.SOUTH);
@@ -54,8 +56,15 @@ public final class MeterSmoke {
             check(meter.getUpdateTag().getBoolean("Powered"), "Missing full-scale lamp on initial sync");
             check(meter.getUpdatePacket().getNbtCompound().getBoolean("Powered"), "Missing full-scale lamp on update");
         } else if (age == 35) {
+            // A populated rear chest and a receiver with empty slots must stay idle.
+            check(((net.minecraft.tileentity.TileEntityChest) level.getTileEntity(flow.south())).getStackInSlot(0).getCount() == 13,
+                    "Idle meter pulled items from the source");
+            check(((MachinometryForge.FlowMeterBlockEntity) level.getTileEntity(flow))
+                    .writeToNBT(new NBTTagCompound()).getLong("TotalTransferred") == 64, "Idle meter counted a transfer");
             ProbeBlockEntity dial = (ProbeBlockEntity) level.getTileEntity(gauge);
             check(dial.reading().available() && dial.reading().value().intValueExact() == 64, "Bad inventory reading");
+            if (net.minecraftforge.fml.common.Loader.isModLoaded("computercraft")) ComputerSmoke.check(level, flow, gauge, true);
+            if (net.minecraftforge.fml.common.Loader.isModLoaded("opencomputers")) AdapterSmoke.check(level, flow, gauge, true);
             check(!dial.getUpdateTag().getBoolean("Powered"), "Unexpected low-stock lamp");
             IItemHandler slots = level.getTileEntity(chest).getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, EnumFacing.NORTH);
             for (int slot = 1; slot < slots.getSlots(); slot++)
@@ -73,6 +82,8 @@ public final class MeterSmoke {
             level.setBlockState(chest, Blocks.AIR.getDefaultState());
         } else if (age == 65) {
             check(!((ProbeBlockEntity) level.getTileEntity(gauge)).reading().available(), "Stale reading");
+            if (net.minecraftforge.fml.common.Loader.isModLoaded("computercraft")) ComputerSmoke.check(level, flow, gauge, false);
+            if (net.minecraftforge.fml.common.Loader.isModLoaded("opencomputers")) AdapterSmoke.check(level, flow, gauge, false);
             System.out.println("MACHINOMETRY_FORGE_1122_TRANSFER_PASS");
             passed = true;
             if (level.getMinecraftServer().isDedicatedServer()) level.getMinecraftServer().initiateShutdown();

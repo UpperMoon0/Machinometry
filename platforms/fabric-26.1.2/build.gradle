@@ -64,3 +64,7 @@ dependencies {
     compileOnly 'net.createmod.ponder:ponder-fabric:1.0.52+mc26.1.2@jar'
     compileOnly 'net.createmod.catnip:catnip-fabric:1.0.52+mc26.1.2@jar'
 }
+
+ext.ccMinecraft = '26.1.2'
+ext.ccVersion = '1.120.0'
+apply from: '../../shared/fabric/cc.gradle'

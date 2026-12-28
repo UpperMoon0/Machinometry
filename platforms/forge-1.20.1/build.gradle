@@ -51,3 +51,6 @@ repositories {
 dependencies {
     compileOnly fg.deobf('net.createmod.ponder:Ponder-Forge-1.20.1:1.0.91@jar')
 }
+
+ext.computerCraftVersion = '1.123.0'
+apply from: '../neoforge-1.21.1/computercraft.gradle'

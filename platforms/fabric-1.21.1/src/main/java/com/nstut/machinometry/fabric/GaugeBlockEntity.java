@@ -15,7 +15,12 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import team.reborn.energy.api.EnergyStorage;
 
-final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge {
+final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge implements com.nstut.machinometry.api.ComputerReadings.Source {
+    @Override public java.util.Map<String, Object> computerReading() {
+        return com.nstut.machinometry.api.ComputerReadings.storage(kind(), MeasurementFormatter.fabricUnit(kind()),
+            reading.available(), reading.amount(), reading.capacity(), reading.comparatorSignal());
+    }
+
     private GaugeReading reading = GaugeReading.unavailable();
     private int sampleDelay;
 

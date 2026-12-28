@@ -1,5 +1,7 @@
 package com.nstut.machinometry.ponder;
 
+import java.util.function.Predicate;
+
 /** Registry names only. No integration or target mod classes are linked here. */
 final class Workshop {
     private Workshop() {}
@@ -9,16 +11,46 @@ final class Workshop {
                 || namespace.equals("machinometry_refined_storage");
     }
 
-    // Ponder runs in a virtual world. Use a coloured socket and a target item
-    // instead of constructing an unformed reactor, drive or network in it.
-    static String target(String namespace, String id) {
+    // Resolve against the running block registry. Missing optional modules
+    // (notably Mekanism Generators) must never resolve to the default air block.
+    static String target(String namespace, String id, Predicate<String> registered) {
+        if (namespace.equals("machinometry")) {
+            switch (id) {
+                case "item_flow_meter": case "inventory_gauge":
+                    return first(registered, "minecraft:barrel");
+                case "fluid_flow_meter": case "tank_gauge":
+                    return first(registered, "mekanism:basic_fluid_tank", "create:fluid_tank", "ae2:sky_stone_tank");
+                case "energy_flow_meter": case "energy_gauge":
+                    return first(registered, "mekanism:basic_energy_cube", "ae2:controller", "refinedstorage:controller");
+                default: return null;
+            }
+        }
+        if (namespace.equals("machinometry_refined_storage") && id.equals("crafter_slots"))
+            return first(registered, "refinedstorage:autocrafter", "refinedstorage:crafter");
+        String block = integrationTarget(namespace, id);
+        return block != null && registered.test(block) ? block : null;
+    }
+
+    private static String first(Predicate<String> registered, String... candidates) {
+        for (String candidate : candidates) if (registered.test(candidate)) return candidate;
+        return null;
+    }
+
+    static String endpoint(String id) {
+        switch (id) {
+            case "chemical_flow": return "mekanism:basic_chemical_tank";
+            case "cable_flow": case "cable_buffer": return "mekanism:basic_energy_cube";
+            default: return null;
+        }
+    }
+
+    private static String integrationTarget(String namespace, String id) {
         if (namespace.equals("machinometry_refined_storage")) {
             if (id.contains("disk") || id.equals("saturation_alarm")) return "refinedstorage:disk_drive";
             switch (id) {
                 case "selected_item_stock": return "refinedstorage:storage_monitor";
                 case "wireless_range": return "refinedstorage:wireless_transmitter";
                 case "external_item_storage": return "refinedstorage:external_storage";
-                case "crafter_slots": return "refinedstorage:autocrafter";
                 default: return "refinedstorage:controller";
             }
         }
@@ -47,8 +79,6 @@ final class Workshop {
                 default: return "mekanism:basic_chemical_tank";
             }
         }
-        if (id.startsWith("item_") || id.equals("inventory_gauge")) return "minecraft:barrel";
-        if (id.startsWith("fluid_") || id.equals("tank_gauge")) return "minecraft:water_bucket";
-        return "minecraft:redstone";
+        return null;
     }
 }

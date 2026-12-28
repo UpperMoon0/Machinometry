@@ -31,6 +31,12 @@ import net.minecraftforge.items.*;
 @Mod(modid = "machinometry", name = "Machinometry", version = "0.1.0", acceptedMinecraftVersions = "[1.12.2]")
 @Mod.EventBusSubscriber(modid = "machinometry")
 public final class MachinometryForge {
+    @Mod.EventHandler
+    public void computers(net.minecraftforge.fml.common.event.FMLInitializationEvent event) {
+        if (net.minecraftforge.fml.common.Loader.isModLoaded("computercraft")) MeterPeripheral.register();
+        if (net.minecraftforge.fml.common.Loader.isModLoaded("opencomputers")) MeterDriver.register();
+    }
+
     public static final List<Block> METERS = new ArrayList<>();
 
     private static final CreativeTabs INSTRUMENTS = new CreativeTabs("machinometry") {
@@ -117,7 +123,11 @@ public final class MachinometryForge {
         return Reading.unavailable();
     }
 
-    public static final class FlowMeterBlockEntity extends ProbeBlockEntity {
+    public static final class FlowMeterBlockEntity extends ProbeBlockEntity implements com.nstut.machinometry.api.ComputerReadings.Source {
+        @Override public java.util.Map<String, Object> computerReading() {
+            return com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, false);
+        }
+
         private final RateTracker rateTracker = new RateTracker();
         private final IItemHandler itemInput = new ItemProxy(true);
         private final IItemHandler itemOutput = new ItemProxy(false);

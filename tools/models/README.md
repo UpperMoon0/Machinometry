@@ -1,7 +1,7 @@
 # Workshop materials
 
-The 32 original material and emblem tiles in this folder were generated as
-two 4×4 ImageGen sheets. Each tile was center-cropped to a 312-pixel square
+The original material tiles and revised metal inlays were generated on
+4×4 ImageGen sheets. Each tile was center-cropped to a 312-pixel square
 before CPU inference with PixelArt-Downsampler V6. The selected checkpoint
 has SHA-256 `93e0559652d948b833de1735789f4a33e0eeef9997152b51baf5d7379a5f87bc`.
 The resulting 16×16 PNGs are the artwork sources for this compiler.
@@ -54,7 +54,9 @@ of a rotating six-pixel shaft. The pipe pads meet the eight-pixel tube.
 
 PackBadges.java samples the workshop sheet’s V6 steel, enamel and iron
 tiles at native resolution. The bolt, arrows, parcel and droplet have a
-ten-pixel stencil with solid colours sampled inside the source emblems.
+ten-pixel relief stencil. Five tones of the V6 enamel define polished edges,
+midtones and shaded returns. A one-pixel shadow separates the inlay from
+the recessed steel. The other motifs retain the sheet’s interior detail.
 A twelve-pixel back plate includes the whole stencil. Keep emblems off
 narrow faces and hidden channels. Changing texture filtering on the
 Minecraft atlas would also affect neighbouring sprites.

@@ -52,3 +52,7 @@ repositories {
 dependencies {
     modCompileOnly('net.createmod.ponder:ponder-fabric:1.0.82+mc1.21.1') { transitive = false }
 }
+
+ext.ccMinecraft = '1.21.1'
+ext.ccVersion = '1.115.0'
+apply from: '../../shared/fabric/cc.gradle'

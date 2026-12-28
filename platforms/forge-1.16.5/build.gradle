@@ -6,7 +6,7 @@ sourceSets {
     main.java.srcDir '../../shared/core/src/main/java'
     main.java.exclude { file ->
         file.file.toPath().startsWith(project.file('../../shared/core/src/main/java').toPath()) &&
-            !(file.name in ['DialDetail.java', 'History.java', 'PanelLink.java', 'InstrumentKind.java', 'RateTracker.java']) && !file.directory
+            !(file.name in ['ComputerReadings.java', 'DialDetail.java', 'History.java', 'PanelLink.java', 'InstrumentKind.java', 'RateTracker.java']) && !file.directory
     }
     main.resources.srcDirs += ['../../shared/resources']
     test.java.srcDirs += ['../../shared/core/src/test/java']
@@ -15,7 +15,13 @@ minecraft {
     mappings channel: 'official', version: '1.16.5'
     runs { client { workingDirectory project.file('run'); mods { machinometry { source sourceSets.main } } }; server { workingDirectory project.file('run'); mods { machinometry { source sourceSets.main } } } }
 }
-repositories { mavenCentral() }
+repositories {
+    mavenCentral()
+    maven { url = 'https://squiddev.cc/maven/'; content { includeGroup 'org.squiddev' } }
+}
+dependencies {
+    compileOnly 'org.squiddev:cc-tweaked-1.16.5:1.101.3:api@jar'
+}
 dependencies {
     minecraft 'net.minecraftforge:forge:1.16.5-36.2.42'
     testImplementation platform('org.junit:junit-bom:5.11.4')
@@ -56,6 +62,9 @@ tasks.withType(JavaExec).matching { it.name in ['runClient', 'runServer'] }.conf
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(8) }
 }
 if (providers.gradleProperty('smoke').isPresent()) {
+    if (providers.gradleProperty('computerSmoke').isPresent()) {
+        dependencies { runtimeOnly fg.deobf('org.squiddev:cc-tweaked-1.16.5:1.101.3') { transitive = false } }
+    }
     sourceSets.main.java.srcDir 'src/smoke/java'
     minecraft.runs.client {
         workingDirectory project.file('build/smoke')
@@ -66,7 +75,7 @@ if (providers.gradleProperty('smoke').isPresent()) {
         property 'machinometry.smoke', 'true'
         args 'nogui'
     }
-    tasks.withType(Jar).configureEach { exclude '**/MeterSmoke*', '**/ClientSmoke*' }
+    tasks.withType(Jar).configureEach { exclude '**/*Smoke*' }
 }
 
 // Ponder is optional. On 1.16.5 the API is part of Create.

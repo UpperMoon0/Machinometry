@@ -43,3 +43,6 @@ repositories {
 dependencies {
     compileOnly('net.createmod.ponder:ponder-neoforge:1.0.82+mc1.21.1') { transitive = false }
 }
+
+ext.computerCraftVersion = '1.120.2'
+apply from: '../neoforge-1.21.1/computercraft.gradle'

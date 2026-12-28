@@ -51,3 +51,7 @@ if (providers.gradleProperty('gameTests').isPresent()) {
 
 sourceSets.main.java.srcDir '../../shared/fabric/src/main/java'
 sourceSets.test.java.srcDir '../../shared/fabric/src/test/java'
+
+ext.ccMinecraft = '26.2'
+ext.ccVersion = '1.120.2'
+apply from: '../../shared/fabric/cc.gradle'

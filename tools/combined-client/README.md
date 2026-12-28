@@ -101,6 +101,15 @@ keys are **R** for recipes and **U** for uses.
 
 Use `-PrigSide=guides` with the eleven combined binaries. The client checks
 121 registry items against Ponder and both GuideME indices, including the
-Create and AE2 exclusions. It opens example pages and scenes from the
-foundation, Mekanism and Refined Storage. Inspect the six images under
-`run-guides/screenshots`.
+Create and AE2 exclusions. It opens three example guide pages and the first
+Ponder scene for every instrument with a storyboard. Inspect the mounted
+block checks and the 93 captures in `run-guides/screenshots`.
+
+## Computer inspection
+
+Add CC: Tweaked 1.120.2 for NeoForge 1.21.1 to the rig libraries and pass
+`-PserverInspection -PcomputerInspection` to the GameTest server task.
+The computer test checks all six faces of every registered instrument, removes
+each block, and runs a Lua startup script on a normal computer. The ordinary
+server suite also checks that barrels, tanks and batteries stay idle when
+connected by flow meters with ejection disabled.

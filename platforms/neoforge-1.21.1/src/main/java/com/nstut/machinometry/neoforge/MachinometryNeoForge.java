@@ -86,6 +86,9 @@ public final class MachinometryNeoForge {
     }
 
     private static void capabilities(RegisterCapabilitiesEvent event) {
+        if (net.neoforged.fml.ModList.get().isLoaded("computercraft")) {
+            ComputerCraftBridge.register(event);
+        }
         var type = FLOW_METER_BLOCK_ENTITY.get();
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, type, (meter, side) ->
                 meter.port(InstrumentKind.ITEM_FLOW, side, meter.itemInput, meter.itemOutput));
@@ -185,7 +188,11 @@ public final class MachinometryNeoForge {
         }
     }
 
-    public static final class FlowMeterBlockEntity extends BlockEntity {
+    public static final class FlowMeterBlockEntity extends BlockEntity implements com.nstut.machinometry.api.ComputerReadings.Source {
+        @Override public java.util.Map<String, Object> computerReading() {
+            return com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, false);
+        }
+
         private final RateTracker rateTracker = new RateTracker();
         private final IItemHandler itemInput = new ItemProxy(true);
         private final IItemHandler itemOutput = new ItemProxy(false);
@@ -455,7 +462,12 @@ public final class MachinometryNeoForge {
         }
     }
 
-    public static final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge {
+    public static final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge implements com.nstut.machinometry.api.ComputerReadings.Source {
+        @Override public java.util.Map<String, Object> computerReading() {
+            return com.nstut.machinometry.api.ComputerReadings.storage(kind(), MeasurementFormatter.unit(kind().unit()),
+                reading.available(), reading.amount(), reading.capacity(), reading.comparatorSignal());
+        }
+
         private GaugeReading reading = GaugeReading.unavailable();
         private int sampleDelay;
 
