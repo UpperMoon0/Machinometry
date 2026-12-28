@@ -47,7 +47,7 @@ final class InstrumentBlock extends BaseEntityBlock {
             net.minecraft.world.level.BlockGetter level, BlockPos pos,
             net.minecraft.world.phys.shapes.CollisionContext context) {
         return com.nstut.machinometry.api.ProbeBlock.housing(
-                state.getValue(com.nstut.machinometry.api.ProbeBlock.FACING), kind.isFlowMeter());
+                state.getValue(com.nstut.machinometry.api.ProbeBlock.FACING), kind.registryId());
     }
 
     @Override

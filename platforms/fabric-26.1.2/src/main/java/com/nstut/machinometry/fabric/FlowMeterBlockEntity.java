@@ -26,7 +26,10 @@ final class FlowMeterBlockEntity extends com.nstut.machinometry.api.InlineMeter 
     @Override public com.nstut.machinometry.core.RedstoneControl control() { return control; }
 
     @Override public java.util.Map<String, Object> computerReading() {
-        return control.annotate(com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, true, control.window()));
+        java.util.Map<String, Object> reading = com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, true, control.window());
+        reading.put("outputFace", outputDirection().toString());
+        reading.put("inputFace", outputDirection().getOpposite().toString());
+        return control.annotate(reading);
     }
 
     final RedstoneControl control;

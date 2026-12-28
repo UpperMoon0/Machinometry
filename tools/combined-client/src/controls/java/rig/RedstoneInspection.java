@@ -1,6 +1,8 @@
 package rig;
 
 import com.nstut.machinometry.api.ComputerReadings;
+import com.nstut.machinometry.api.ProbeBlock;
+import com.nstut.machinometry.core.ConfiguratorScreen;
 import com.nstut.openui.api.ButtonWidget;
 import com.nstut.openui.api.UIComponent;
 import com.nstut.openui.controls.Select;
@@ -50,9 +52,12 @@ public final class RedstoneInspection {
             var player = server.getPlayerList().getPlayers().getFirst();
             var level = player.serverLevel();
             if (tick == 90) {
-                target = player.blockPosition().north(2).above();
+                target = player.blockPosition().north(3).above();
+                level.setBlockAndUpdate(target.south(), BuiltInRegistries.BLOCK.get(
+                        ResourceLocation.parse("mekanism:basic_chemical_tank")).defaultBlockState());
                 level.setBlockAndUpdate(target, BuiltInRegistries.BLOCK.get(
-                        ResourceLocation.parse("machinometry_mekanism:chemical_tank")).defaultBlockState());
+                        ResourceLocation.parse("machinometry_mekanism:chemical_tank")).defaultBlockState()
+                        .setValue(ProbeBlock.FACING, Direction.NORTH));
             }
             player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             player.gameMode.useItemOn(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND,
@@ -134,7 +139,57 @@ public final class RedstoneInspection {
                     .get("redstone").toString()).join();
             if (!rule.startsWith(">=80% h=5 north,up ")) throw new AssertionError("Unexpected rule " + rule);
             System.out.println("RIG redstone " + tick + " " + rule);
-            if (tick == 225) mc.stop();
+        }
+        if (tick == 225) server.submit(() -> {
+            var player = server.getPlayerList().getPlayers().getFirst();
+            var level = player.serverLevel();
+            var data = ComputerReadings.read(level.getBlockEntity(target));
+            if (!"machine".equals(data.get("scope")) || !"level".equals(data.get("measurement"))
+                    || !(data.get("sampleTick") instanceof Number))
+                throw new AssertionError("Chemical tank measurement metadata " + data);
+            System.out.println("RIG measurement " + data);
+            level.setBlockAndUpdate(target.east(), level.getBlockState(target).setValue(ProbeBlock.FACING, Direction.EAST));
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(BuiltInRegistries.ITEM.get(
+                    ResourceLocation.parse("machinometry:gauge_configurator"))));
+            player.setShiftKeyDown(true);
+            try {
+                player.gameMode.useItemOn(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND,
+                        new BlockHitResult(target.getCenter(), Direction.NORTH, target, false));
+            } finally {
+                player.setShiftKeyDown(false);
+            }
+            player.setXRot(-90);
+            player.gameMode.useItem(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND);
+        }).join();
+        if (tick == 240 || tick == 243 || tick == 270 || tick == 275 || tick == 278) {
+            if (!(mc.screen instanceof ConfiguratorScreen ui))
+                throw new AssertionError("Expected configurator at " + tick + ", got " + mc.screen);
+            var all = new ArrayList<UIComponent>();
+            collect(ui.uiRuntime().root(), all);
+            if (tick == 240 || tick == 275) Screenshot.grab(mc.gameDirectory,
+                    tick == 240 ? "relative.png" : "absolute.png", mc.getMainRenderTarget(),
+                    message -> System.out.println("RIG " + message));
+            if (tick == 270) click(ui, all, "Absolute");
+            if (tick == 243 || tick == 278) click(ui, all, "Apply");
+        }
+        if (tick == 255 || tick == 290) {
+            if (mc.screen != null || mc.player.containerMenu != mc.player.inventoryMenu)
+                throw new AssertionError("Configurator did not close");
+            server.submit(() -> {
+                var player = server.getPlayerList().getPlayers().getFirst();
+                var level = player.serverLevel();
+                var dst = target.east();
+                player.gameMode.useItemOn(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND,
+                        new BlockHitResult(dst.getCenter(), Direction.EAST, dst, false));
+                String rule = ComputerReadings.read(level.getBlockEntity(dst)).get("redstone").toString();
+                String expected = tick == 255 ? "east,up" : "north,up";
+                if (!rule.startsWith(">=80% h=5 " + expected + " "))
+                    throw new AssertionError("Expected " + expected + ", got " + rule);
+                System.out.println("RIG configurator " + tick + " " + rule);
+                player.setXRot(-90);
+                if (tick == 255) player.gameMode.useItem(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND);
+            }).join();
+            if (tick == 290) mc.stop();
         }
     }
 

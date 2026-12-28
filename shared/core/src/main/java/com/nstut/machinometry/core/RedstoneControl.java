@@ -351,32 +351,103 @@ public final class RedstoneControl {
         RedstoneControl control();
     }
 
+    // Each row names the world directions of the north-facing model's
+    // N,E,S,W,U,D faces after the blockstate rotation. Floor and ceiling
+    // mounts pitch around east, with no player-dependent roll.
+    private static final int[][] MOUNT = {
+        {0,1,2,3,4,5}, // north
+        {1,2,3,0,4,5}, // east
+        {2,3,0,1,4,5}, // south
+        {3,0,1,2,4,5}, // west
+        {4,1,5,3,2,0}, // up
+        {5,1,4,3,0,2}  // down
+    };
+
+    private static int[] mount(String facing) {
+        int bit = faceBit(facing);
+        if (bit == 0) throw new IllegalArgumentException("Invalid instrument facing");
+        return MOUNT[Integer.numberOfTrailingZeros(bit)];
+    }
+
+    static int rotateMask(int mask, String source, String destination) {
+        if ((mask & ~ALL) != 0) throw new IllegalArgumentException();
+        int[] from = mount(source), to = mount(destination);
+        int rotated = 0;
+        for (int i = 0; i < FACES.length; i++) {
+            if ((mask & (1 << from[i])) != 0) rotated |= 1 << to[i];
+        }
+        return rotated;
+    }
+
+    // A clipboard is id|mode:sourceFacing|rule. The middle field is absent on
+    // existing items. Never infer their source facing from the destination.
+    private static final String ABSOLUTE = "absolute";
+    private static final String RELATIVE = "relative";
+    private static final Pattern CLIPBOARD = Pattern.compile(
+            "([^|]{1,128})\\|(?:(relative|absolute):(north|east|south|west|up|down)\\|)?([^|]{1,192})");
+
     public static String copiedType(String rule) {
+        if (rule == null) return "";
         int end = rule.indexOf('|');
         if (end <= 0 || end > 128) return "";
         String key = rule.substring(0, end);
         return key.matches("machinometry[a-z0-9_]*:[a-z0-9_]+") ? key.replace(':', '.') : "";
     }
 
-    /** A portable rule never includes the live latch, pulse or measured state. */
+    public static boolean legacyCopy(String payload) {
+        if (payload == null) return false;
+        Matcher clip = CLIPBOARD.matcher(payload);
+        return clip.matches() && clip.group(2) == null;
+    }
+
+    /** An unused tool defaults to relative. Old clips paste in world directions. */
+    public static boolean relativeMode(String payload) {
+        if (payload == null || payload.isEmpty()) return true;
+        Matcher clip = CLIPBOARD.matcher(payload);
+        return clip.matches() && RELATIVE.equals(clip.group(2));
+    }
+
+    /** Change the tool preference without rewriting the stored world-side mask. */
+    public static String withRelativeMode(String payload, boolean relative) {
+        if (payload == null || payload.isEmpty() || ABSOLUTE.equals(payload))
+            return relative ? "" : ABSOLUTE;
+        Matcher clip = CLIPBOARD.matcher(payload);
+        if (!clip.matches() || clip.group(2) == null) return payload;
+        return payload.substring(0, clip.start(2)) + (relative ? RELATIVE : ABSOLUTE)
+                + payload.substring(clip.end(2));
+    }
+
+    /** Portable rules never include the live latch, pulse or measured state. */
     public String copyRule(String id) {
         return id + "|" + rule();
     }
 
-    /** Validate the entire untrusted stack payload before changing the destination. */
+    public String copyRule(String id, String sourceFacing, boolean relative) {
+        mount(sourceFacing);
+        return id + "|" + (relative ? RELATIVE : ABSOLUTE) + ":" + sourceFacing + "|" + rule();
+    }
+
     public String pasteRule(String id, String payload) {
-        if (payload == null || payload.isEmpty()) return "empty";
+        return pasteRule(id, payload, null);
+    }
+
+    /** Validate the original before rotating, then compare the final world rule. */
+    public String pasteRule(String id, String payload, String targetFacing) {
+        if (payload == null || payload.isEmpty() || ABSOLUTE.equals(payload)) return "empty";
         if (!payload.startsWith(id + "|")) return "wrong";
-        String text = payload.substring(id.length() + 1);
-        if (text.length() > 192) return "invalid";
+        Matcher clip = CLIPBOARD.matcher(payload);
+        if (!clip.matches()) return "invalid";
+        String text = clip.group(4);
         Settings next = new Settings(defaultEnabled);
         try {
             next.parse(text);
             if (!text.equals(rule(next)) || (!isFlow() && next.window != 1)) return "invalid";
+            if (RELATIVE.equals(clip.group(2)))
+                next.side = sideName(rotateMask(sideMask(next.side), clip.group(3), targetFacing));
         } catch (IllegalArgumentException invalid) {
             return "invalid";
         }
-        if (!rule().equals(text)) apply(next);
+        if (!rule().equals(rule(next))) apply(next);
         return "pasted";
     }
 

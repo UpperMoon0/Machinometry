@@ -16,7 +16,7 @@ Forge 1.12.2 and 1.16.5 use an OpenUI button panel with immediate updates. Witho
 
 ## Copy a complete rule
 
-Use the [Gauge Configurator](../README.md#copy-settings-with-the-gauge-configurator) for repeated setups. Sneak-use copies the saved rule. Use without sneaking applies it immediately to another instance of the exact same instrument, including add-on gauges. Output sides keep their world directions. Applying an identical rule again leaves an active pulse or latch alone.
+Use the [Gauge Configurator](../README.md#copy-settings-with-the-gauge-configurator) for repeated setups. Sneak-use copies the saved rule. Use without sneaking applies it immediately to another instance of the exact same instrument, including add-on gauges. Right-click air with the tool to choose **Relative** (rotate sides with the dial, the default) or **Absolute** (keep world directions). Vertical placements follow the dial face. For example, the top output on a north-facing source points south on an upward-facing copy and north on a downward-facing copy. Applying an identical rule again leaves an active pulse or latch alone.
 
 ## Choose a flow interval
 

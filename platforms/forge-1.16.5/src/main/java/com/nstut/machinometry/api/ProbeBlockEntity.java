@@ -20,6 +20,9 @@ import com.nstut.machinometry.forge.MachinometryForge;
 public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity, ComputerReadings.Source, com.nstut.machinometry.core.RedstoneControl.Target {
     @Override public com.nstut.machinometry.core.RedstoneControl control() { return control; }
 
+    private long sampleTick = Long.MIN_VALUE;
+    private int sampleInterval;
+    private boolean targetLoaded;
     private Reading current = Reading.unavailable();
     private final History history = new History(60);
     private WeakReference<TileEntity> lastTarget = new WeakReference<>(null);
@@ -54,7 +57,8 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
     }
 
     @Override public java.util.Map<String, Object> computerReading() {
-        return control.annotate(ComputerReadings.probe(instrument(), current, history, control.percent()));
+        return control.annotate(ComputerReadings.probe(instrument(), current, history, control.percent(),
+                sampleTick, sampleInterval, targetLoaded));
     }
 
     public Reading reading() { return current; }
@@ -95,6 +99,9 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
             }
             Reading next = control.isFlow() || loaded
                     ? sample(block, server, target, face) : Reading.unavailable();
+            sampleTick = now;
+            sampleInterval = block.interval;
+            targetLoaded = loaded;
             history.add(next);
             changed = !current.equals(next) || displayedWindow != control.window();
             displayedWindow = control.window();
@@ -135,7 +142,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
     }
 
     public ITextComponent display() {
-        if (!current.available()) return new TranslationTextComponent("machinometry.unavailable");
+        if (!current.available()) return new TranslationTextComponent(current.warming() ? "machinometry.warming" : "machinometry.unavailable");
         return new StringTextComponent(DialDetail.fullReading(current, instrument()));
     }
 
@@ -175,6 +182,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
         tag.putInt("PowerMask", powerMask);
         tag.putInt("Signal", signal);
         tag.putBoolean("Available", current.available());
+        tag.putBoolean("Warming", current.warming());
         if (control.isFlow()) {
             tag.putInt("RateWindow", displayedWindow);
             tag.putBoolean("RateAlarm", control.powered());
@@ -225,7 +233,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
             displayAlarm = tag.getBoolean("RateAlarm");
             current = tag.getBoolean("Available")
                     ? Reading.of(new BigDecimal(tag.getString("Value")), new BigDecimal(tag.getString("Capacity")))
-                    : Reading.unavailable();
+                    : tag.getBoolean("Warming") ? Reading.warmingUp() : Reading.unavailable();
             updatePointer();
         }
     }

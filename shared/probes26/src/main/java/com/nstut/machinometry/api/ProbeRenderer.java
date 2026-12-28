@@ -78,7 +78,8 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T,
                 ? 0 : camera.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5);
         state.far = distanceSq >= DialDetail.SOLID * DialDetail.SOLID;
         state.plate = state.fraction < 0 && distanceSq < DialDetail.LEGEND * DialDetail.LEGEND
-                ? DialDetail.nameplate(entity.getBlockState().getBlock().getName().getString()) : null;
+                ? DialDetail.nameplate(entity instanceof ProbeBlockEntity probe && probe.reading().warming()
+                    ? probe.display().getString() : entity.getBlockState().getBlock().getName().getString()) : null;
         state.label = entity instanceof ProbeBlockEntity probe && distanceSq < DialDetail.LEGEND * DialDetail.LEGEND
                 ? probe.legend() : "";
     }

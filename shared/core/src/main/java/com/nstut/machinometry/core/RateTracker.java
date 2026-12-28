@@ -69,6 +69,9 @@ public final class RateTracker {
         total = saturatingAdd(total, amount);
     }
 
+    /** End of the last completed transfer bucket, or MIN_VALUE before timed sampling. */
+    public long sampleTick() { return published == Long.MIN_VALUE ? published : published - 1; }
+
     public void tick(long time) {
         if (published == time) return;
         if (published != Long.MIN_VALUE && time != published + 1) {

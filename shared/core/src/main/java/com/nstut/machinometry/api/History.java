@@ -27,14 +27,20 @@ public final class History {
     public int size() { return count; }
 
     /** Compute extrema on inspection only. */
+    private BigDecimal extreme(boolean high) {
+        if (count == 0) throw new IllegalStateException("Empty history");
+        BigDecimal value = samples[0];
+        for (int i = 1; i < count; i++)
+            value = high ? value.max(samples[i]) : value.min(samples[i]);
+        return value;
+    }
+
+    public BigDecimal minimum() { return extreme(false); }
+    public BigDecimal maximum() { return extreme(true); }
+
     public String summary() {
         if (count == 0) return "—";
-        BigDecimal low = samples[0], high = samples[0];
-        for (int i = 1; i < count; i++) {
-            low = low.min(samples[i]);
-            high = high.max(samples[i]);
-        }
-        return compact(mean()) + " [" + compact(low) + "…" + compact(high) + "]";
+        return compact(mean()) + " [" + compact(minimum()) + "…" + compact(maximum()) + "]";
     }
 
     private static String compact(BigDecimal value) {

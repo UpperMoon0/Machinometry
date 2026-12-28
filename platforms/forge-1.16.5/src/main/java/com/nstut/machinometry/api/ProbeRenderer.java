@@ -86,7 +86,8 @@ public final class ProbeRenderer<T extends ProbeBlockEntity> extends TileEntityR
             int vertical = face.getStepY();
             if (vertical != 0) poses.mulPose(Vector3f.ZP.rotationDegrees(
                     DialDetail.plateRotation(client.gameRenderer.getMainCamera().getYRot(), vertical)));
-            String[] words = DialDetail.nameplate(entity.getBlockState().getBlock().getName().getString());
+            String[] words = DialDetail.nameplate(entity.reading().warming()
+                    ? entity.display().getString() : entity.getBlockState().getBlock().getName().getString());
             for (int i = 0; i < words.length; i++) {
                 poses.pushPose();
                 poses.translate(0, words.length == 1 ? 0 : 0.068 - i * 0.136, 0);

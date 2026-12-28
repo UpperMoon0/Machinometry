@@ -9,17 +9,20 @@ public enum InstrumentKind {
     ENERGY_GAUGE("energy_gauge", "Energy Gauge", Mode.GAUGE, Unit.ENERGY);
 
     private final String id;
+    private final String registryId;
     private final String displayName;
     private final Mode mode;
     private final Unit unit;
 
     InstrumentKind(String id, String displayName, Mode mode, Unit unit) {
         this.id = id;
+        this.registryId = "machinometry:" + id;
         this.displayName = displayName;
         this.mode = mode;
         this.unit = unit;
     }
 
+    public String registryId() { return registryId; }
     public String id() { return id; }
     public String displayName() { return displayName; }
     public Mode mode() { return mode; }

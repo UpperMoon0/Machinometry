@@ -1,5 +1,6 @@
 package com.nstut.machinometry.fabric;
 
+import com.nstut.machinometry.core.ConfiguratorScreen;
 import com.nstut.machinometry.core.RedstoneScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -33,13 +34,22 @@ public final class RedstoneClient implements ClientModInitializer {
     private static final class OpenUi {
         static void replacePanel(Minecraft client) {
             if (client.player == null || !(ScreenAccess.current(client) instanceof ContainerScreen chest)
-                    || chest.getClass() != ContainerScreen.class
-                    || !translated(chest.getTitle(), "machinometry.redstone")) return;
+                    || chest.getClass() != ContainerScreen.class) return;
 
             var menu = chest.getMenu();
             if (client.player.containerMenu != menu || menu.getType() != MenuType.GENERIC_9x3) return;
             // A renamed chest must never be sufficient to intercept a player's inventory.
-            if (!translated(menu.getSlot(0).getItem().getHoverName(), "machinometry.redstone.0")
+            if (translated(chest.getTitle(), "machinometry.selector.title")) {
+                var rotate = menu.getSlot(11).getItem().getHoverName();
+                if ((!translated(rotate, "machinometry.selector.slot.relative")
+                        && !translated(rotate, "machinometry.selector.legacy"))
+                        || !translated(menu.getSlot(15).getItem().getHoverName(), "machinometry.selector.slot.absolute")) return;
+                var selector = ConfiguratorScreen.from(menu, chest.getTitle());
+                if (selector != null) ScreenAccess.replace(client, selector);
+                return;
+            }
+            if (!translated(chest.getTitle(), "machinometry.redstone")
+                    || !translated(menu.getSlot(0).getItem().getHoverName(), "machinometry.redstone.0")
                     || !translated(menu.getSlot(1).getItem().getHoverName(), "machinometry.redstone.1")) return;
 
             // Preserve the container ID and its live slots. Calling onClose would send a close packet.

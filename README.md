@@ -119,7 +119,11 @@ Craft a **Gauge Configurator** with two iron ingots, one redstone dust and one p
 2. Hold the Configurator and **sneak-right-click** the source. The tool keeps one saved configuration until you copy another.
 3. **Right-click** any number of other instruments of the same type to paste. A Tank Gauge accepts settings from another Tank Gauge. An Energy Gauge keeps its own settings if you try to paste that copy.
 
-The tool copies alarm settings, output faces, scale and flow interval. North stays north even when the new dial faces another direction. Machine bindings, placement, readings, counters and active alarm state stay out of the copy. A changed trigger can reset the destination alarm. Check the connected machinery before applying it.
+The tool copies alarm settings, output faces, scale and flow interval. By default, **Relative** rotates the outputs with the dial. If a north-facing gauge powers its front and you paste onto an east-facing gauge, the east side receives power. **Absolute** keeps north pointing north.
+
+**Right-click air** to choose a mode, then apply it. On Forge 1.12.2 and 1.16.5 the same action switches modes immediately. Older copies lack a source direction and keep world directions until you copy again.
+
+Machine bindings, placement, readings, counters and active alarm state stay out of the copy. A changed trigger can reset the destination alarm. Check the connected machinery before applying it.
 
 ## Computers
 

@@ -4,10 +4,17 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 
 /** Signed native value. Capacity zero means unspecified, never clamp the actual value. */
-public record Reading(BigDecimal value, BigDecimal capacity, boolean available) {
+public record Reading(BigDecimal value, BigDecimal capacity, boolean available, boolean warming) {
+    public Reading(BigDecimal value, BigDecimal capacity, boolean available) {
+        this(value, capacity, available, false);
+    }
+
+    private static final Reading WARMING = new Reading(BigDecimal.ZERO, BigDecimal.ZERO, false, true);
+    public static Reading warmingUp() { return WARMING; }
     private static final Reading MISSING = new Reading(BigDecimal.ZERO, BigDecimal.ZERO, false);
 
     public Reading {
+        if (available && warming) throw new IllegalArgumentException("Incomplete observation window");
         if (capacity.signum() < 0) throw new IllegalArgumentException("Negative capacity");
         value = value.stripTrailingZeros();
         capacity = capacity.stripTrailingZeros();

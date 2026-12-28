@@ -16,6 +16,9 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class ProbeBlockEntity extends ProbeData implements ComputerReadings.Source, com.nstut.machinometry.core.RedstoneControl.Target {
     @Override public com.nstut.machinometry.core.RedstoneControl control() { return control; }
 
+    private long sampleTick = Long.MIN_VALUE;
+    private int sampleInterval;
+    private boolean targetLoaded;
     private Reading current = Reading.unavailable();
     private final History history = new History(60);
     private WeakReference<BlockEntity> lastTarget = new WeakReference<>(null);
@@ -45,7 +48,8 @@ public final class ProbeBlockEntity extends ProbeData implements ComputerReading
     }
 
     @Override public java.util.Map<String, Object> computerReading() {
-        return control.annotate(ComputerReadings.probe(instrument(), current, history, control.percent()));
+        return control.annotate(ComputerReadings.probe(instrument(), current, history, control.percent(),
+                sampleTick, sampleInterval, targetLoaded));
     }
 
     public Reading reading() { return current; }
@@ -72,6 +76,9 @@ public final class ProbeBlockEntity extends ProbeData implements ComputerReading
             }
             Reading next = loaded
                     ? block.provider.sample(server, target, face) : Reading.unavailable();
+            sampleTick = now;
+            sampleInterval = block.interval;
+            targetLoaded = loaded;
             history.add(next);
             changed = !current.equals(next);
             current = next;
@@ -106,7 +113,7 @@ public final class ProbeBlockEntity extends ProbeData implements ComputerReading
     }
 
     public Component display() {
-        if (!current.available()) return Component.translatable("machinometry.unavailable");
+        if (!current.available()) return Component.translatable(current.warming() ? "machinometry.warming" : "machinometry.unavailable");
         return Component.literal(DialDetail.fullReading(current, instrument()));
     }
 
@@ -126,6 +133,7 @@ public final class ProbeBlockEntity extends ProbeData implements ComputerReading
         tag.putInt("PowerMask", powerMask);
         tag.putInt("Signal", signal);
         tag.putBoolean("Available", current.available());
+        tag.putBoolean("Warming", current.warming());
         if (current.available()) {
             tag.putString("Value", current.value().toString());
             tag.putString("Capacity", current.capacity().toString());
@@ -168,7 +176,7 @@ public final class ProbeBlockEntity extends ProbeData implements ComputerReading
             changedAt = level.getGameTime();
             current = tag.getBoolean("Available")
                     ? Reading.of(new BigDecimal(tag.getString("Value")), new BigDecimal(tag.getString("Capacity")))
-                    : Reading.unavailable();
+                    : tag.getBoolean("Warming") ? Reading.warmingUp() : Reading.unavailable();
             updatePointer();
         }
     }

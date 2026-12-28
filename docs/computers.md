@@ -49,8 +49,13 @@ Use `isAvailable()` for a quick check, or read `getReading()` once and use its `
 | `id`, `kind`, `unit` | Instrument identifier, reading type and native unit |
 | `available` | False if the instrument has no valid reading. A disconnected peripheral can return only this field |
 | `displayValueExact`, `displayValue`, `displayUnit` | Selected inline rate and unit when the window is complete |
-| `windowTicks`, `status` | Inline interval of 1, 20 or 200 ticks and `warming_up` or `available` |
-| `mount`, `scope` | Inline meters observe their own transfer boundary. A zero does not prove a receiver is connected. |
+| `status` | `available`, `warming_up` for incomplete observation windows, `unloaded` for an unloaded probe target, or `unavailable` |
+| `sampleTick`, `sampleIntervalTicks` | Game tick of the latest sample and polling interval when known. Inline meters publish the previous completed tick. |
+| `windowTicks` | Observation window when specified. Inline rates use 1, 20 or 200 ticks. |
+| `measurement`, `estimated` | Quantity type and whether the provider reports an estimate |
+| `direction`, `inputFace`, `outputFace` | Measurement direction. The two world faces on inline meters describe transport independently of redstone. |
+| `minimumExact`, `maximumExact` | Smallest and largest readings in the current probe history, up to 60 valid samples. A lost or replaced target starts a new series. |
+| `mount`, `scope` | A clamp can observe an entire network. Inline meters observe their own transfer boundary. A zero does not prove a receiver is connected. |
 | `value`, `valueExact` | Numeric reading and lossless decimal text. For inline flow meters this is the last completed tick |
 | `capacity`, `capacityExact` | Reported capacity when known and positive |
 | `scale`, `scaleExact` | Dial range for a sampled probe. A nominal scale need not be a storage capacity |

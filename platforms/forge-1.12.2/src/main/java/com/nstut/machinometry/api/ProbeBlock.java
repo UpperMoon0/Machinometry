@@ -51,16 +51,47 @@ public class ProbeBlock extends Block {
     @Override public boolean isFullCube(IBlockState state) { return false; }
     @Override public boolean isOpaqueCube(IBlockState state) { return false; }
     protected boolean inline() { return false; }
-    @Override public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
-        double a = 1.0 / 16, b = 1 - a, d = inline() ? 0 : 2 * a;
-        switch (state.getValue(FACING)) {
-            case NORTH: return new AxisAlignedBB(a, a, d, b, b, 1);
-            case SOUTH: return new AxisAlignedBB(a, a, 0, b, b, 1 - d);
-            case EAST: return new AxisAlignedBB(0, a, a, 1 - d, b, b);
-            case WEST: return new AxisAlignedBB(d, a, a, 1, b, b);
-            case UP: return new AxisAlignedBB(a, 0, a, b, 1 - d, b);
-            default: return new AxisAlignedBB(a, d, a, b, 1, b);
+    private static final class Parts {
+        final AxisAlignedBB[] boxes;
+        final AxisAlignedBB bounds;
+
+        Parts(int[][] parts) {
+            boxes = new AxisAlignedBB[parts.length];
+            AxisAlignedBB joined = null;
+            for (int i = 0; i < parts.length; i++) {
+                int[] c = parts[i];
+                boxes[i] = new AxisAlignedBB(c[0]/16d, c[1]/16d, c[2]/16d, c[3]/16d, c[4]/16d, c[5]/16d);
+                joined = joined == null ? boxes[i] : joined.union(boxes[i]);
+            }
+            bounds = joined;
         }
+    }
+
+    private static final Housing.Cache<Parts> SHAPES = new Housing.Cache<>(Parts::new);
+
+    private Parts parts(IBlockState state) {
+        return SHAPES.get(instrument.id(), state.getValue(FACING).name());
+    }
+
+    // The legacy outline only accepts a single box. Use the union for that outline
+    // but keep actual collisions and targeting exact, including the recessed edges.
+    @Override public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
+        return parts(state).bounds;
+    }
+
+    @Override public void addCollisionBoxToList(IBlockState state, World world, BlockPos pos, AxisAlignedBB area,
+            java.util.List<AxisAlignedBB> result, net.minecraft.entity.Entity entity, boolean actual) {
+        for (AxisAlignedBB box : parts(state).boxes) addCollisionBoxToList(pos, area, result, box);
+    }
+
+    @Override public RayTraceResult collisionRayTrace(IBlockState state, World world, BlockPos pos, Vec3d from, Vec3d to) {
+        RayTraceResult nearest = null;
+        for (AxisAlignedBB box : parts(state).boxes) {
+            RayTraceResult hit = rayTrace(pos, from, to, box);
+            if (hit != null && (nearest == null || from.squareDistanceTo(hit.hitVec) < from.squareDistanceTo(nearest.hitVec)))
+                nearest = hit;
+        }
+        return nearest;
     }
 
     @Override public boolean canProvidePower(IBlockState state) { return true; }

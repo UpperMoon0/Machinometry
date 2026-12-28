@@ -48,7 +48,7 @@ final class InstrumentBlock extends net.minecraft.world.level.block.Block implem
             net.minecraft.world.level.BlockGetter level, BlockPos pos,
             net.minecraft.world.phys.shapes.CollisionContext context) {
         return com.nstut.machinometry.api.ProbeBlock.housing(
-                state.getValue(com.nstut.machinometry.api.ProbeBlock.FACING), kind.isFlowMeter());
+                state.getValue(com.nstut.machinometry.api.ProbeBlock.FACING), kind.registryId());
     }
 
     @Override

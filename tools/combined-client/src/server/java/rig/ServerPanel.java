@@ -78,6 +78,65 @@ public final class ServerPanel {
         };
     }
 
+    @GameTest(template = "empty")
+    public static void configuratorSelection(GameTestHelper test) {
+        var actor = operator(test);
+        var hand = InteractionHand.OFF_HAND;
+        var stack = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("machinometry:gauge_configurator")));
+        actor.setItemInHand(hand, stack);
+        var sky = test.absolutePos(new BlockPos(3, 3, 3));
+        actor.setPos(sky.getX() + .5, sky.getY(), sky.getZ() + .5);
+        actor.setXRot(-90);
+        actor.gameMode.useItem(actor, test.getLevel(), stack, hand);
+        var menu = actor.containerMenu;
+        test.assertTrue(menu instanceof com.nstut.machinometry.core.ConfiguratorMenu, "Missing selector");
+        var original = stack.copy();
+        test.assertTrue(!menu.clickMenuButton(actor, 14) && !menu.clickMenuButton(operator(test), 15),
+                "Accepted an invalid choice or different player");
+        test.assertTrue(ItemStack.isSameItemSameComponents(stack, original), "Invalid choice changed the tool");
+        menu.clicked(15, 0, net.minecraft.world.inventory.ClickType.PICKUP, actor);
+        test.assertTrue(!ItemStack.isSameItemSameComponents(stack, original) && menu.getCarried().isEmpty(),
+                "Vanilla selector did not change mode cleanly");
+        var replacement = stack.copy();
+        actor.setItemInHand(hand, replacement);
+        test.assertTrue(!menu.stillValid(actor) && !menu.clickMenuButton(actor, 11), "Accepted a stale menu");
+        menu.clicked(11, 0, net.minecraft.world.inventory.ClickType.PICKUP, actor);
+        test.assertTrue(ItemStack.isSameItemSameComponents(stack, replacement), "Changed a replacement tool");
+        test.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void housingCatalogue(GameTestHelper test) {
+        var level = test.getLevel();
+        var pos = test.absolutePos(new BlockPos(3, 2, 3));
+        int checked = 0;
+        for (var id : BuiltInRegistries.BLOCK.keySet()) {
+            if (!id.getNamespace().startsWith("machinometry")) continue;
+            var block = BuiltInRegistries.BLOCK.get(id);
+            int volume = -1;
+            for (Direction face : Direction.values()) {
+                var state = block.defaultBlockState().setValue(ProbeBlock.FACING, face);
+                var outline = state.getShape(level, pos);
+                var collision = state.getCollisionShape(level, pos);
+                test.assertTrue(!net.minecraft.world.phys.shapes.Shapes.joinIsNotEmpty(outline, collision,
+                        net.minecraft.world.phys.shapes.BooleanOp.NOT_SAME), "Collision mismatch " + id + " " + face);
+                var boxes = outline.toAabbs();
+                test.assertTrue(boxes.size() > 1, "Missing housing " + id + " " + face);
+                double total = 0;
+                for (var box : boxes) {
+                    test.assertTrue(box.minX >= 0 && box.minY >= 0 && box.minZ >= 0
+                            && box.maxX <= 1 && box.maxY <= 1 && box.maxZ <= 1, "Host intrusion " + id);
+                    total += box.getXsize() * box.getYsize() * box.getZsize() * 4096;
+                }
+                if (volume < 0) volume = (int) total;
+                test.assertTrue(volume == total, "Rotated volume " + id + " " + face);
+                checked++;
+            }
+        }
+        test.assertTrue(checked == 121 * 6, "Unexpected pose count " + checked);
+        test.succeed();
+    }
+
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void configuratorCatalogue(GameTestHelper test) {
         var level = test.getLevel();
@@ -94,6 +153,14 @@ public final class ServerPanel {
             var state = BuiltInRegistries.BLOCK.get(id).defaultBlockState();
             level.setBlockAndUpdate(pos, state);
             var source = ((com.nstut.machinometry.core.RedstoneControl.Target) level.getBlockEntity(pos)).control();
+            var snapshot = ComputerReadings.read(level.getBlockEntity(pos));
+            for (var key : java.util.List.of("mount", "scope", "direction", "measurement", "estimated", "displayUnit"))
+                test.assertTrue(snapshot.containsKey(key), "Missing " + key + " on " + id);
+            if ("flow".equals(snapshot.get("kind"))) {
+                var facing = state.getValue(ProbeBlock.FACING);
+                test.assertTrue(facing.toString().equals(snapshot.get("outputFace"))
+                        && facing.getOpposite().toString().equals(snapshot.get("inputFace")), "Ports " + id);
+            }
             source.configure(">=33% h=5 north,up pulse=7 missing=hold");
             String wanted = source.save();
             actor.setShiftKeyDown(true);

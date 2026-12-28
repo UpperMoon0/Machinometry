@@ -51,4 +51,43 @@ class ComputerReadingsTest {
         assertEquals("mB", ComputerReadings.flow(InstrumentKind.FLUID_FLOW, tracker, false).get("unit"));
         assertEquals(Long.MAX_VALUE, tracker.lastTick());
     }
+
+    @Test void scopeIsIndependentOfMountAndSamplesExpire() {
+        Instrument dial = new Instrument("example:output", "J/t", BigDecimal.TEN);
+        new MeasurementProfile("clamp", "network", "rate", "output", 1, true).register(dial);
+        History h = new History(2);
+        h.add(Reading.of(500));
+        h.add(Reading.of(6));
+        h.add(Reading.of(0));
+        var waiting = ComputerReadings.probe(dial, Reading.warmingUp(), new History(2), 50, 41L, 1, true);
+        assertEquals("warming_up", waiting.get("status"));
+        assertFalse(waiting.containsKey("value"));
+        assertNotEquals(Reading.warmingUp(), Reading.unavailable());
+        var sample = ComputerReadings.probe(dial, Reading.of(0), h, 50, 42L, 1, true);
+        assertEquals("clamp", sample.get("mount"));
+        assertEquals("network", sample.get("scope"));
+        assertEquals("output", sample.get("direction"));
+        assertEquals(42L, sample.get("sampleTick"));
+        assertEquals(true, sample.get("estimated"));
+        assertEquals("6", sample.get("maximumExact"));
+        assertEquals("0", sample.get("minimumExact"));
+        h.add(Reading.unavailable());
+        var missing = ComputerReadings.probe(dial, Reading.unavailable(), h, 50, 43L, 1, false);
+        assertEquals("unloaded", missing.get("status"));
+        assertFalse(missing.containsKey("maximum"));
+        assertFalse(missing.containsKey("value"));
+    }
+
+    @Test void foundationProfilesAndCompletedBucketTimestamps() {
+        for (var kind : InstrumentKind.values()) {
+            var tracker = new RateTracker();
+            tracker.recordCommitted(9, 22);
+            tracker.tick(23);
+            var out = kind.isFlowMeter() ? ComputerReadings.flow(kind, tracker, false)
+                    : ComputerReadings.storage(kind, "items", true, 9, 10, 13, 22);
+            assertEquals(kind.isFlowMeter() ? "boundary" : "machine", out.get("scope"));
+            assertEquals(22L, out.get("sampleTick"));
+            assertEquals("9", out.get("valueExact"));
+        }
+    }
 }

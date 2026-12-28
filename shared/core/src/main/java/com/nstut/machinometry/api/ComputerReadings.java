@@ -25,6 +25,9 @@ public final class ComputerReadings {
         out.put("kind", kind);
         out.put("unit", unit);
         out.put("available", available);
+        out.put("status", available ? "available" : "unavailable");
+        out.put("displayUnit", unit);
+        MeasurementProfile.forId(id).describe(out);
         return out;
     }
 
@@ -37,14 +40,30 @@ public final class ComputerReadings {
     }
 
     static Map<String, Object> probe(Instrument instrument, Reading reading, History history, int threshold) {
+        return probe(instrument, reading, history, threshold, Long.MIN_VALUE, 0, true);
+    }
+
+    static Map<String, Object> probe(Instrument instrument, Reading reading, History history, int threshold,
+            long sampleTick, int interval, boolean loaded) {
         Map<String, Object> out = header(instrument.id(), "gauge", instrument.unit(), reading.available());
+        if (reading.warming()) out.put("status", "warming_up");
+        if (interval > 0) out.put("sampleIntervalTicks", interval);
+        if (sampleTick != Long.MIN_VALUE) {
+            out.put("sampleTick", sampleTick);
+            if (!loaded && !reading.available()) out.put("status", "unloaded");
+        }
         out.put("samples", history.size());
         out.put("threshold", threshold);
         if (reading.available()) {
             decimal(out, "value", reading.value());
             decimal(out, "scale", reading.scale(instrument));
             if (reading.capacity().signum() > 0) decimal(out, "capacity", reading.capacity());
-            if (history.size() > 0) out.put("mean", history.mean().doubleValue());
+            if (history.size() > 0) {
+                double mean = history.mean().doubleValue();
+                if (Double.isFinite(mean)) out.put("mean", mean);
+                decimal(out, "minimum", history.minimum());
+                decimal(out, "maximum", history.maximum());
+            }
             out.put("signal", reading.signal(instrument));
             out.put("alarm", reading.alarm(instrument, threshold));
         }
@@ -53,7 +72,14 @@ public final class ComputerReadings {
 
     public static Map<String, Object> storage(InstrumentKind kind, String unit, boolean available,
             long amount, long capacity, int signal) {
+        return storage(kind, unit, available, amount, capacity, signal, Long.MIN_VALUE);
+    }
+
+    public static Map<String, Object> storage(InstrumentKind kind, String unit, boolean available,
+            long amount, long capacity, int signal, long sampleTick) {
         Map<String, Object> out = header("machinometry:" + kind.id(), "gauge", unit, available);
+        out.put("sampleIntervalTicks", 5);
+        if (sampleTick != Long.MIN_VALUE) out.put("sampleTick", sampleTick);
         if (available) {
             decimal(out, "value", BigDecimal.valueOf(amount));
             if (capacity > 0) decimal(out, "capacity", BigDecimal.valueOf(capacity));
@@ -71,8 +97,8 @@ public final class ComputerReadings {
                 : kind.unit() == InstrumentKind.Unit.FLUID ? (fabric ? "droplets" : "mB")
                 : (fabric ? "E" : "FE");
         Map<String, Object> out = header("machinometry:" + kind.id(), "flow", unit, tracker.ready(ticks));
-        out.put("mount", "inline");
-        out.put("scope", "boundary");
+        out.put("sampleIntervalTicks", 1);
+        if (tracker.sampleTick() != Long.MIN_VALUE) out.put("sampleTick", tracker.sampleTick());
         out.put("windowTicks", ticks);
         out.put("status", tracker.ready(ticks) ? "available" : "warming_up");
         out.put("displayUnit", unit + (ticks == 1 ? "/t" : "/s"));

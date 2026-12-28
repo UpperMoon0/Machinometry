@@ -59,9 +59,23 @@ public class ProbeBlock extends Block {
     }
 
     @Override public VoxelShape getShape(BlockState state, IBlockReader world, BlockPos pos, ISelectionContext context) {
-        return housing(state.getValue(facing()), false);
+        return housing(state.getValue(facing()), instrument.id());
     }
 
+    private static final Housing.Cache<VoxelShape> SHAPES = new Housing.Cache<>(parts -> {
+        VoxelShape shape = VoxelShapes.empty();
+        for (int[] c : parts) {
+            shape = VoxelShapes.joinUnoptimized(shape, box(c[0], c[1], c[2], c[3], c[4], c[5]), IBooleanFunction.OR);
+        }
+        return shape.optimize();
+    });
+
+    public static VoxelShape housing(Direction face, String instrumentId) {
+        return SHAPES.get(instrumentId, face.name());
+    }
+
+    /** Compatibility for callers without an instrument identifier. */
+    @Deprecated
     public static VoxelShape housing(Direction face, boolean inline) {
         if (inline && face.getAxis() == Direction.Axis.Y) return box(1,0,1,15,16,15);
         if (inline) return face.getAxis() == Direction.Axis.X

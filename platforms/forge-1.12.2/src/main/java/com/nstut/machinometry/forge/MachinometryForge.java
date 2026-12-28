@@ -129,7 +129,10 @@ public final class MachinometryForge {
 
     public static final class FlowMeterBlockEntity extends ProbeBlockEntity implements com.nstut.machinometry.api.ComputerReadings.Source {
         @Override public java.util.Map<String, Object> computerReading() {
-            return control.annotate(com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, false, control.window()));
+            java.util.Map<String, Object> reading = com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, false, control.window());
+            reading.put("outputFace", outputDirection().toString());
+            reading.put("inputFace", outputDirection().getOpposite().toString());
+            return control.annotate(reading);
         }
 
         private final RateTracker rateTracker = new RateTracker();

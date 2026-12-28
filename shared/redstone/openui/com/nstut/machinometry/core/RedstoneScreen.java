@@ -1,20 +1,16 @@
 package com.nstut.machinometry.core;
 
+import com.nstut.machinometry.api.MeasurementProfile;
 import com.nstut.openui.api.UIComponent;
 import com.nstut.openui.controls.IconWidget;
 import com.nstut.openui.controls.TextField;
 import net.minecraft.client.gui.components.EditBox;
 import java.util.function.Consumer;
 import com.nstut.openui.layout.Alignment;
-import com.nstut.openui.theme.Theme;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.io.IOException;
 import com.nstut.openui.api.Ui;
-import com.nstut.openui.minecraft.UiScreen;
 import com.nstut.openui.state.Signal;
 import com.nstut.openui.state.Signals;
 import net.minecraft.network.chat.Component;
@@ -22,15 +18,16 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.inventory.ChestMenu;
 
 /** Edits remain local until Apply. The menu owns the server-side validation. */
-public final class RedstoneScreen extends UiScreen {
-    private static final Path LIGHT = Path.of("config", "machinometry-light.flag");
-    private static boolean light = Files.exists(LIGHT);
+public final class RedstoneScreen extends InstrumentScreen {
     private final ItemStack gauge;
     private final Consumer<EditBox> configureField;
-    private final ChestMenu menu;
     private final Component instrument;
     private final String unit;
     private final boolean flow;
+    private final MeasurementProfile profile;
+    private final boolean overload;
+    private final RedstoneControl.Settings original;
+    private final Signal<String> state;
     private final Signal<Boolean> enabled;
     private final Signal<String> op, threshold, side, mode, missing, units, band, scale, duration;
     private final Signal<String> error = Signals.of("");
@@ -40,9 +37,8 @@ public final class RedstoneScreen extends UiScreen {
     }
 
     RedstoneScreen(ChestMenu menu, Component title, Consumer<EditBox> configureField) {
-        super(title);
+        super(menu, title);
         this.configureField = configureField;
-        this.menu = menu;
         Object[] args = ((TranslatableContents) title.getContents()).getArgs();
         RedstoneControl control = RedstoneControl.probe();
         if (args.length > 0) control.load(args[0].toString(), 100);
@@ -54,7 +50,12 @@ public final class RedstoneScreen extends UiScreen {
         unit = args.length > 2 ? args[2].toString() : "";
         flow = !gauge.isEmpty() && BuiltInRegistries.ITEM.getKey(gauge.getItem()).getNamespace().equals("machinometry")
                 && BuiltInRegistries.ITEM.getKey(gauge.getItem()).getPath().endsWith("_flow_meter");
+        String id = BuiltInRegistries.ITEM.getKey(gauge.getItem()).toString();
+        profile = MeasurementProfile.forId(id);
+        overload = id.equals("machinometry_create:overstress_indicator");
         var s = control.snapshot();
+        original = s;
+        state = Signals.of(AlarmForm.state(s));
         enabled = Signals.of(s.enabled);
         op = Signals.of(s.op);
         threshold = Signals.of(s.threshold.toPlainString());
@@ -65,52 +66,6 @@ public final class RedstoneScreen extends UiScreen {
         band = Signals.of(s.band.toPlainString());
         scale = Signals.of(s.scale == null ? "" : s.scale.toPlainString());
         duration = Signals.of(Integer.toString(s.duration));
-    }
-
-    @Override protected void init() {
-        super.init();
-        uiRuntime().theme(light ? Theme.light() : Theme.dark());
-    }
-
-    private UIComponent themeButton() {
-        var button = new com.nstut.openui.api.ButtonWidget(msg("theme"));
-        button.content(IconWidget.custom(14, g -> {
-            if (light) {
-                // Crescent between two circular arcs.
-                for (int y = 1; y < 13; y++) {
-                    double dy = y - 6.5;
-                    int radius = (int) Math.round(Math.sqrt(36 - dy * dy));
-                    double cut = y - 4.5;
-                    int end = Math.abs(cut) < 5 ? 10 - (int) Math.round(Math.sqrt(25 - cut * cut)) : 7 + radius;
-                    g.fill(7 - radius, y, Math.min(7 + radius, end), y + 1, 0xFF294989);
-                }
-            } else {
-                int gold = 0xFFFFCB61;
-                g.fill(4, 5, 10, 9, gold);
-                g.fill(5, 4, 9, 10, gold);
-                for (int i = 0; i <= 12; i += 12) {
-                    g.fill(i, 6, i + 2, 8, gold);
-                    g.fill(6, i, 8, i + 2, gold);
-                }
-                for (int x = 2; x <= 10; x += 8)
-                    for (int y = 2; y <= 10; y += 8) g.fill(x, y, x + 2, y + 2, gold);
-            }
-        }));
-        button.tooltip(msg(light ? "dark" : "light"));
-        button.onPress(() -> {
-            light = !light;
-            uiRuntime().theme(light ? Theme.light() : Theme.dark());
-            button.tooltip(msg(light ? "dark" : "light"));
-            try {
-                if (light) {
-                    Files.createDirectories(LIGHT.getParent());
-                    Files.writeString(LIGHT, "");
-                } else Files.deleteIfExists(LIGHT);
-            } catch (IOException ex) {
-                System.getLogger("Machinometry").log(System.Logger.Level.WARNING, "Cannot save client theme", ex);
-            }
-        });
-        return button.outline().width(24).height(22);
     }
 
     private TextField number(Signal<String> value, int length) {
@@ -155,22 +110,14 @@ public final class RedstoneScreen extends UiScreen {
         });
     }
 
-    @Override public boolean isPauseScreen() { return false; }
     @Override protected int uiWidth() { return Math.min(412, width - 12); }
     @Override protected int uiHeight() { return Math.min(232, height - 8); }
-    @Override protected int uiLeft() { return (width - uiWidth()) / 2; }
-    @Override protected int uiTop() { return (height - uiHeight()) / 2; }
-
-    private static Component msg(String key, Object... args) {
-        return Component.translatable("machinometry.panel." + key, args);
-    }
-
     private static Component tip(String name) { return msg("help." + name); }
 
     private UIComponent field(String label, UIComponent control) {
         Component help = tip(label);
         // The select arrow and waveform take space that a numeric input can use for text.
-        int weight = uiWidth() >= 372 ? 1 : switch (label) {
+        int weight = uiWidth() >= 372 || label.equals("state") ? 1 : switch (label) {
             case "condition", "mode" -> 88;
             case "threshold", "duration" -> 55;
             case "units", "missing" -> 77;
@@ -199,7 +146,9 @@ public final class RedstoneScreen extends UiScreen {
         if (!error.get().isEmpty() && draft() == null) return msg(error.get());
         if (!enabled.get()) return msg("disabled");
         if (side.get().equals("none")) return msg("unrouted");
-        return msg("summary", op.get(), threshold.get(), units.get().startsWith("%") ? "%" : selectedUnit(), msg(mode.get()));
+        if (binary() && !"stateSaved".equals(state.get()))
+            return msg("stateSummary", msg(mode.get()), msg(stateKey(state.get())));
+        return msg("summary", op.get(), threshold.get(), units.get().startsWith("%") ? "%" : " " + selectedUnit(), msg(mode.get()));
     }
 
     private final com.nstut.openui.api.ButtonWidget[] faces = new com.nstut.openui.api.ButtonWidget[6];
@@ -222,18 +171,7 @@ public final class RedstoneScreen extends UiScreen {
         var label = msg(RedstoneControl.sideName(bit));
         var button = Ui.button(label, () -> selectFaces(selectedMask ^ bit)).outline();
         faces[index] = button;
-        // The check stays visible independently of hover and keyboard focus.
-        var check = IconWidget.custom(12, g -> {
-            boolean selected = (selectedMask & bit) != 0;
-            int edge = selected ? (light ? 0xFF264BA2 : 0xFF62E6C4) : (light ? 0xFF757887 : 0xFF9899AA);
-            int ink = light ? 0xFFFFFFFF : 0xFF142E29;
-            g.fill(1, 0, 11, 12, edge);
-            g.fill(0, 1, 12, 11, edge);
-            if (selected) {
-                for (int i = 0; i < 3; i++) g.fill(2+i, 5+i, 4+i, 7+i, ink);
-                for (int i = 0; i < 5; i++) g.fill(4+i, 7-i, 6+i, 9-i, ink);
-            } else g.fill(1, 1, 11, 11, light ? 0xFFF4F5F9 : 0xFF19191F);
-        });
+        var check = selectionMark(() -> (selectedMask & bit) != 0);
         button.content(Ui.row(Ui.spacer().width(1), check, Ui.text(label).nowrap().ellipsis().flex())
                 .gap(5).align(Alignment.CENTER));
         return button.height(20).flex();
@@ -251,6 +189,48 @@ public final class RedstoneScreen extends UiScreen {
         return Ui.column(header, first, second).gap(3);
     }
 
+    private boolean binary() {
+        return "binary".equals(profile.type());
+    }
+
+    private String stateKey(String choice) {
+        return overload && !choice.equals("stateSaved") ? choice + "Overload" : choice;
+    }
+
+    private UIComponent stateCondition() {
+        var select = new HelpSelect(state);
+        for (String choice : new String[]{"stateOn", "stateOff", "stateSaved"}) {
+            if (choice.equals("stateSaved") && !AlarmForm.state(original).equals(choice)) continue;
+            select.choice(choice, msg(stateKey(choice)), tip(stateKey(choice)), null);
+        }
+        var detail = Ui.text(() -> state.get().equals("stateSaved")
+                ? msg("savedCondition", op.get(), threshold.get(), original.relative ? "%" : "", band.get(),
+                    scale.get().isEmpty() ? msg("auto") : scale.get())
+                : msg("stateHint")).nowrap().ellipsis();
+        return Ui.row(field("state", select),
+                Ui.column(Ui.text(msg("stateReading")), detail).gap(6).flex(2).tooltip(tip("state")))
+                .gap(6);
+    }
+
+    private String unitChoice() {
+        if ("rotation".equals(profile.type())) return "signed";
+        if (profile.estimated()) return profile.type().equals("duration") ? "estimated" : "estimatedRate";
+        return switch (unit) {
+            case "K" -> "kelvin";
+            case "jobs", "tasks" -> "jobCount";
+            case "%" -> "actualPercent";
+            default -> "native";
+        };
+    }
+
+    private static void enableDuration(TextField field, String mode) {
+        boolean pulse = mode.equals("pulse");
+        field.focusable(pulse);
+        field.getEditBox().active = pulse;
+        field.getEditBox().setEditable(pulse);
+        if (!pulse) field.getEditBox().setFocused(false);
+    }
+
     @Override protected UIComponent buildUI() {
         int gap = uiHeight() < 230 ? 2 : 3;
         var comparison = new HelpSelect(op);
@@ -264,16 +244,23 @@ public final class RedstoneScreen extends UiScreen {
                 measure.choice("native" + ticks, msg("window" + ticks, rate.replace("droplets", "dr")), help, null);
             }
         } else {
-            measure.choice("%", msg("percent"), tip("percent"), null);
-            measure.choice("native", uiWidth() < 372 ? msg("nativeShort") : msg("native", unit), msg("help.native", unit), null);
+            String choice = unitChoice();
+            String percent = choice.equals("signed") ? "magnitude" : "percent";
+            measure.choice("%", msg(percent), tip(percent), null);
+            Component label = choice.equals("native") && uiWidth() < 372 ? msg("nativeShort") : msg(choice, unit);
+            measure.choice("native", label, msg("help." + choice, unit), null);
         }
         var header = Ui.row(Ui.icon(gauge), Ui.heading(instrument).nowrap().ellipsis().flex(),
                 Ui.text(msg("alarm")).tooltip(tip("alarm")), Ui.toggle(enabled).tooltip(tip("alarm")), themeButton()).gap(7).align(Alignment.CENTER);
-        var condition = Ui.row(field("condition", comparison), field("threshold", number(threshold, 32)),
+        var condition = binary() ? stateCondition() : Ui.row(field("condition", comparison), field("threshold", number(threshold, 32)),
                 field("units", measure), field("hysteresis", number(band, 32))).gap(uiWidth() < 372 ? 4 : 6);
-        var response = Ui.row(field("mode", options(mode, PanelEdit.MODES)),
-                field("duration", number(duration, 4)), field("missing", options(missing, PanelEdit.MISSING)),
-                field("scale", number(scale, 32).placeholder(msg("auto").getString()))).gap(uiWidth() < 372 ? 4 : 6);
+        var ticks = number(duration, 4);
+        var modes = options(mode, PanelEdit.MODES);
+        enableDuration(ticks, mode.get());
+        modes.onChange(next -> enableDuration(ticks, next));
+        var response = Ui.row(field("mode", modes), field("duration", ticks),
+                field("missing", options(missing, PanelEdit.MISSING))).gap(uiWidth() < 372 ? 4 : 6);
+        if (!binary()) response.addChild(field("scale", number(scale, 32).placeholder(msg("auto").getString())));
         var preview = Ui.row(Ui.icon(new ItemStack(Items.COMPARATOR)),
                 Ui.text(this::summary).nowrap().ellipsis().flex()).gap(5).align(Alignment.CENTER).tooltip(tip("output"));
         var footer = Ui.row(Ui.button(msg("reset"), this::reset).outline().height(18).tooltip(tip("reset")), Ui.spacer().flex(),
@@ -282,13 +269,6 @@ public final class RedstoneScreen extends UiScreen {
         return Ui.card(Ui.column(header, Ui.divider(), condition, response, Ui.divider(), outputs(),
                 Ui.divider(), preview, footer).gap(gap)).padding(8).outlined(true);
     }
-
-    private boolean active() {
-        return minecraft != null && minecraft.player != null && minecraft.gameMode != null &&
-                minecraft.player.containerMenu == menu;
-    }
-
-    private void send(int id) { minecraft.gameMode.handleInventoryButtonClick(menu.containerId, id); }
 
     private void apply() {
         if (!active()) return;
@@ -299,7 +279,9 @@ public final class RedstoneScreen extends UiScreen {
     }
 
     private RedstoneControl.Settings draft() {
-        var draft = new RedstoneControl.Settings(enabled.get());
+        var draft = binary() ? new RedstoneControl.Settings(original) : new RedstoneControl.Settings(false);
+        draft.duration = original.duration;
+        draft.enabled = enabled.get();
         draft.relative = units.get().startsWith("%");
         draft.explicitWindow = flow;
         draft.window = selectedWindow();
@@ -307,7 +289,8 @@ public final class RedstoneScreen extends UiScreen {
         draft.side = side.get();
         draft.mode = mode.get();
         draft.missing = missing.get();
-        String[] numbers = {threshold.get(), band.get(), scale.get(), duration.get()};
+        if (binary()) AlarmForm.setState(draft, state.get());
+        String[] numbers = binary() ? new String[0] : new String[]{threshold.get(), band.get(), scale.get()};
         for (int i = 0; i < numbers.length; i++) {
             try {
                 PanelEdit.setNumber(draft, i + 5, numbers[i].trim());
@@ -316,21 +299,17 @@ public final class RedstoneScreen extends UiScreen {
                 return null;
             }
         }
+        try {
+            AlarmForm.pulseDuration(draft, duration.get());
+        } catch (IllegalArgumentException badInput) {
+            error.set("invalid3");
+            return null;
+        }
         return draft;
     }
 
     private void reset() {
         if (active()) send(102);
         onClose();
-    }
-
-    @Override public void tick() {
-        super.tick();
-        if (!active()) onClose();
-    }
-
-    @Override public void onClose() {
-        if (active()) minecraft.player.closeContainer();
-        else super.onClose();
     }
 }

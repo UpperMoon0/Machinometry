@@ -9,12 +9,21 @@ public final class Reading {
     public BigDecimal value() { return value; }
     private final BigDecimal capacity;
     public BigDecimal capacity() { return capacity; }
+    private final boolean warming;
+    public boolean warming() { return warming; }
     private final boolean available;
     public boolean available() { return available; }
 
+    private static final Reading WARMING = new Reading(BigDecimal.ZERO, BigDecimal.ZERO, false, true);
+    public static Reading warmingUp() { return WARMING; }
     private static final Reading MISSING = new Reading(BigDecimal.ZERO, BigDecimal.ZERO, false);
 
     public Reading(BigDecimal value, BigDecimal capacity, boolean available) {
+        this(value, capacity, available, false);
+    }
+
+    private Reading(BigDecimal value, BigDecimal capacity, boolean available, boolean warming) {
+        this.warming = warming;
         if (capacity.signum() < 0) throw new IllegalArgumentException("Negative capacity");
         value = value.stripTrailingZeros();
         capacity = capacity.stripTrailingZeros();
@@ -77,7 +86,7 @@ public final class Reading {
     @Override public boolean equals(Object obj) {
         if (!(obj instanceof Reading)) return false;
         Reading other = (Reading) obj;
-        return value.equals(other.value) && capacity.equals(other.capacity) && available == other.available;
+        return value.equals(other.value) && capacity.equals(other.capacity) && available == other.available && warming == other.warming;
     }
-    @Override public int hashCode() { return java.util.Objects.hash(value, capacity, available); }
+    @Override public int hashCode() { return java.util.Objects.hash(value, capacity, available, warming); }
 }

@@ -147,7 +147,7 @@ public final class MachinometryForge {
                 net.minecraft.world.level.BlockGetter level, BlockPos pos,
                 net.minecraft.world.phys.shapes.CollisionContext context) {
             return com.nstut.machinometry.api.ProbeBlock.housing(
-                    state.getValue(com.nstut.machinometry.api.ProbeBlock.FACING), kind.isFlowMeter());
+                    state.getValue(com.nstut.machinometry.api.ProbeBlock.FACING), kind.registryId());
         }
 
         @Override
@@ -213,7 +213,10 @@ public final class MachinometryForge {
 
     public static final class FlowMeterBlockEntity extends com.nstut.machinometry.api.InlineMeter implements ControlledInstrument {
         @Override public java.util.Map<String, Object> computerReading() {
-            return control.annotate(com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, false, control.window()));
+            java.util.Map<String, Object> reading = com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, false, control.window());
+            reading.put("outputFace", outputDirection().toString());
+            reading.put("inputFace", outputDirection().getOpposite().toString());
+            return control.annotate(reading);
         }
 
         @Override public net.minecraft.nbt.CompoundTag getUpdateTag() { return displayTag(); }
@@ -532,12 +535,13 @@ public final class MachinometryForge {
     public static final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge implements ControlledInstrument {
         @Override public java.util.Map<String, Object> computerReading() {
             return control.annotate(com.nstut.machinometry.api.ComputerReadings.storage(kind(), MeasurementFormatter.unit(kind().unit()),
-                reading.available(), reading.amount(), reading.capacity(), control.signal()));
+                reading.available(), reading.amount(), reading.capacity(), control.signal(), sampleTick));
         }
 
         private final RedstoneControl control = RedstoneControl.gauge();
         private GaugeReading reading = GaugeReading.unavailable();
         private int sampleDelay;
+        private long sampleTick = Long.MIN_VALUE;
 
         @Override public RedstoneControl control() { return control; }
 
@@ -570,6 +574,7 @@ public final class MachinometryForge {
                 return;
             }
             GaugeReading next = blockEntity.sample();
+            blockEntity.sampleTick = level.getGameTime();
             if (!next.equals(blockEntity.reading)) {
                 blockEntity.reading = next;
                 blockEntity.publishGauge(next);

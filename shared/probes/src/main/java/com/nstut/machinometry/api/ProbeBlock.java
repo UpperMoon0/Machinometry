@@ -54,9 +54,23 @@ public class ProbeBlock extends ProbeBase implements EntityBlock {
     }
 
     @Override public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
-        return housing(state.getValue(FACING), false);
+        return housing(state.getValue(FACING), instrument.id());
     }
 
+    private static final Housing.Cache<VoxelShape> SHAPES = new Housing.Cache<>(parts -> {
+        VoxelShape shape = Shapes.empty();
+        for (int[] c : parts) {
+            shape = Shapes.joinUnoptimized(shape, box(c[0], c[1], c[2], c[3], c[4], c[5]), BooleanOp.OR);
+        }
+        return shape.optimize();
+    });
+
+    public static VoxelShape housing(Direction face, String instrumentId) {
+        return SHAPES.get(instrumentId, face.name());
+    }
+
+    /** Compatibility for callers without an instrument identifier. */
+    @Deprecated
     public static VoxelShape housing(Direction face, boolean inline) {
         if (inline && face.getAxis() == Direction.Axis.Y) return box(1,0,1,15,16,15);
         if (inline) return face.getAxis() == Direction.Axis.X

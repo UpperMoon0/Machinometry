@@ -1,0 +1,56 @@
+package com.nstut.machinometry.api;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import com.nstut.machinometry.core.InstrumentKind;
+
+/** Immutable declarations supplied by the owning adapter during registration.
+ * A clamp may observe a whole network. Never infer scope from its shape. */
+public final class MeasurementProfile {
+    private static final Map<String, MeasurementProfile> TYPES = new ConcurrentHashMap<>();
+    private static final MeasurementProfile DEFAULT =
+            new MeasurementProfile("panel", "machine", "level", "none", 0, false);
+    static {
+        for (InstrumentKind kind : InstrumentKind.values()) {
+            TYPES.put("machinometry:" + kind.id(), kind.isFlowMeter()
+                ? new MeasurementProfile("inline", "boundary", "rate", "forward", 0, false)
+                : DEFAULT);
+        }
+    }
+
+    private final String mount, scope, type, direction;
+    private final int window;
+    private final boolean estimated;
+
+    public MeasurementProfile(String mount, String scope, String type, String direction, int window, boolean estimated) {
+        if (window < 0 || mount.isEmpty() || scope.isEmpty() || type.isEmpty() || direction.isEmpty())
+            throw new IllegalArgumentException("Incomplete measurement profile");
+        this.mount = mount;
+        this.scope = scope;
+        this.type = type;
+        this.direction = direction;
+        this.window = window;
+        this.estimated = estimated;
+    }
+
+    public void register(Instrument instrument) {
+        TYPES.put(instrument.id(), this);
+    }
+
+    public static MeasurementProfile forId(String id) { return TYPES.getOrDefault(id, DEFAULT); }
+    public String type() { return type; }
+    public String scope() { return scope; }
+    public String mount() { return mount; }
+    public String direction() { return direction; }
+    public int windowTicks() { return window; }
+    public boolean estimated() { return estimated; }
+
+    void describe(Map<String, Object> out) {
+        out.put("mount", mount);
+        out.put("scope", scope);
+        out.put("measurement", type);
+        out.put("direction", direction);
+        out.put("estimated", estimated);
+        if (window > 0) out.put("windowTicks", window);
+    }
+}

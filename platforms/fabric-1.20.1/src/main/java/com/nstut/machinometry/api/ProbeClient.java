@@ -5,6 +5,9 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 
 public final class ProbeClient implements ClientModInitializer {
     public void onInitializeClient() {
+        net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback.EVENT.register(
+                (stack, flag, lines) -> InstrumentHelp.append(stack, lines,
+                        net.minecraft.client.gui.screens.Screen.hasShiftDown(), true));
         if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("ponder")) {
             com.nstut.machinometry.ponder.WorkshopScenes.register();
         }
