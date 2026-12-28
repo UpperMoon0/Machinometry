@@ -17,6 +17,12 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 
@@ -26,6 +32,8 @@ final class SyncTest {
     private static final int PORT = 26553;
     private static final Path MARKERS = Path.of("../build/network-check");
     private static final int[] EXPECTED = {-16, 1, 508, 0, 32000, 1};
+    private net.minecraft.nbt.CompoundTag saved;
+    private net.minecraft.world.level.block.state.BlockState state;
     private boolean connected;
     private int phase;
     private int ticks;
@@ -40,6 +48,13 @@ final class SyncTest {
         System.out.println("SYNC " + event);
     }
 
+    private static void expectSlot(ChestMenu menu, int slot, String expected) {
+        var label = menu.getSlot(slot).getItem().getHoverName();
+        if (!(label.getContents() instanceof TranslatableContents text)
+                || text.getArgs().length != 1 || !expected.equals(text.getArgs()[0].toString()))
+            throw new AssertionError("Wrong setting in remote slot " + slot + ": " + label);
+    }
+
     void guest(Minecraft mc, BlockPos center) {
         if (!connected && mc.screen instanceof TitleScreen && mc.getOverlay() == null && saw("listening")) {
             connected = true;
@@ -52,6 +67,11 @@ final class SyncTest {
         if (++ticks > 1800) throw new AssertionError("Remote timeout at phase " + phase);
         if (ticks % 5 != 0) return;
         var pos = center.offset(2, 0, 1);
+        if (phase == 5 && mc.level.getBlockState(pos).isAir()) {
+            mark("cleared");
+            phase++;
+            return;
+        }
         if (!(mc.level.getBlockEntity(pos) instanceof ProbeBlockEntity meter)) return;
         var reading = meter.reading();
         boolean powered = mc.level.getBlockState(pos).getValue(ProbeBlock.POWERED);
@@ -71,14 +91,29 @@ final class SyncTest {
             mark("removed");
         } else if (phase == 4 && reading.available() && reading.value().signum() == 0 && !powered) {
             mark("replacement");
+        } else if (phase == 6 && saw("reloaded") && reading.available()
+                && mc.player.isCreative() && mc.player.distanceToSqr(pos.getCenter()) < 16) {
+            // Send an actual use packet after the guest has the restored block and is in reach.
+            mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(pos.getCenter(), Direction.SOUTH, pos, false));
+        } else if (phase == 7 && mc.player.containerMenu instanceof ChestMenu menu
+                && !menu.getSlot(10).getItem().isEmpty()) {
+            // The optional OpenUI client and the vanilla fallback share the same server menu.
+            expectSlot(menu, 3, "north,up");
+            expectSlot(menu, 4, "pulse");
+            expectSlot(menu, 5, "hold");
+            expectSlot(menu, 10, "73%");
+            expectSlot(menu, 19, "4%");
+            expectSlot(menu, 25, "9 t");
+            mark("settings");
             mc.stop();
         } else return;
         phase++;
     }
 
     void host(Minecraft mc, Rig rig, int tick) {
-        if (tick > 6500) throw new AssertionError("Host timeout");
-        if (saw("replacement")) { mc.stop(); return; }
+        if (tick > 13000) throw new AssertionError("Host timeout");
+        if (saw("settings")) { mc.stop(); return; }
         if (tick < 220 || tick % 10 != 0) return;
         var server = mc.getSingleplayerServer();
         server.execute(() -> {
@@ -109,6 +144,21 @@ final class SyncTest {
                 level.removeBlock(tank, false);
             } else if (phase == 3 && saw("removed")) {
                 level.setBlockAndUpdate(tank, BuiltInRegistries.BLOCK.get(ResourceLocation.parse(rig.targets[4])).defaultBlockState());
+            } else if (phase == 4 && saw("replacement")) {
+                var pos = tank.south();
+                var original = (ProbeBlockEntity) level.getBlockEntity(pos);
+                original.control().configure(">=73% h=4 north,up pulse=9 missing=hold");
+                saved = original.saveWithoutMetadata(level.registryAccess());
+                state = level.getBlockState(pos);
+                level.removeBlock(pos, false);
+            } else if (phase == 5 && saw("cleared")) {
+                var pos = tank.south();
+                level.setBlockAndUpdate(pos, state);
+                level.getBlockEntity(pos).loadWithComponents(saved, level.registryAccess());
+                var guest = players.get(1);
+                guest.setGameMode(GameType.CREATIVE);
+                guest.teleportTo(level, 2.5, 63, 4.5, 180f, 0f);
+                mark("reloaded");
             } else return;
             phase++;
         });
