@@ -107,7 +107,7 @@ public final class RedstoneScreen extends UiScreen {
                 System.getLogger("Machinometry").log(System.Logger.Level.WARNING, "Cannot save client theme", ex);
             }
         });
-        return button.width(24).height(22);
+        return button.ghost().width(24).height(22);
     }
 
     private TextField number(Signal<String> value, int length) {
@@ -153,8 +153,8 @@ public final class RedstoneScreen extends UiScreen {
     }
 
     @Override public boolean isPauseScreen() { return false; }
-    @Override protected int uiWidth() { return Math.min(396, width - 12); }
-    @Override protected int uiHeight() { return Math.min(242, height - 8); }
+    @Override protected int uiWidth() { return Math.min(412, width - 12); }
+    @Override protected int uiHeight() { return Math.min(232, height - 8); }
     @Override protected int uiLeft() { return (width - uiWidth()) / 2; }
     @Override protected int uiTop() { return (height - uiHeight()) / 2; }
 
@@ -166,8 +166,15 @@ public final class RedstoneScreen extends UiScreen {
 
     private UIComponent field(String label, UIComponent control) {
         Component help = tip(label);
-        return Ui.column(Ui.text(msg(label)).nowrap().ellipsis().tooltip(help), control.tooltip(help))
-                .gap(3).flex().tooltip(help);
+        // The select arrow and waveform take space that a numeric input can use for text.
+        int weight = uiWidth() >= 372 ? 1 : switch (label) {
+            case "condition", "mode" -> 88;
+            case "threshold", "duration" -> 55;
+            case "units", "missing" -> 77;
+            default -> 60;
+        };
+        return Ui.column(Ui.text(msg(label)).nowrap().ellipsis().tooltip(help), control.height(18).tooltip(help))
+                .gap(3).flex(weight).tooltip(help);
     }
 
     private HelpSelect options(Signal<String> value, String... names) {
@@ -180,99 +187,80 @@ public final class RedstoneScreen extends UiScreen {
     private Component summary() {
         if (!error.get().isEmpty() && draft() == null) return msg(error.get());
         if (!enabled.get()) return msg("disabled");
-        return msg("summary", op.get(), threshold.get(), units.get().equals("%") ? "%" : unit, faceLabel());
+        if (side.get().equals("none")) return msg("unrouted");
+        return msg("summary", op.get(), threshold.get(), units.get().equals("%") ? "%" : unit, msg(mode.get()));
     }
 
-    private Component faceLabel() {
-        int mask = RedstoneControl.sideMask(side.get());
-        if (mask == 0 || mask == 63 || Integer.bitCount(mask) == 1) return msg(side.get());
-        var label = Component.empty();
-        for (int i = 0; i < 6; i++) {
-            if ((mask & (1 << i)) == 0) continue;
-            if (!label.getSiblings().isEmpty()) label.append(", ");
-            label.append(msg(RedstoneControl.sideName(1 << i)));
-        }
-        return label;
-    }
-
-    private boolean editingFaces;
-    private String originalFaces;
     private final com.nstut.openui.api.ButtonWidget[] faces = new com.nstut.openui.api.ButtonWidget[6];
 
+    private int selectedMask;
+
     private void selectFaces(int mask) {
+        selectedMask = mask;
         side.set(RedstoneControl.sideName(mask));
         for (int i = 0; i < faces.length; i++) {
             boolean selected = (mask & (1 << i)) != 0;
-            var name = msg(RedstoneControl.sideName(1 << i));
             var button = faces[i];
             button.setActive(selected);
-            button.setLabel(selected ? msg("selected", name) : name);
-            button.tooltip(msg(selected ? "disconnect" : "connect", name));
+            button.tooltip(msg(selected ? "disconnect" : "connect", button.getLabel()));
         }
     }
 
     private UIComponent face(int index) {
-        var button = Ui.button("", () -> selectFaces(RedstoneControl.sideMask(side.get()) ^ (1 << index)))
-                .activeIndicator();
+        int bit = 1 << index;
+        var label = msg(RedstoneControl.sideName(bit));
+        var button = Ui.button(label, () -> selectFaces(selectedMask ^ bit)).ghost();
         faces[index] = button;
-        return button.height(26).flex();
+        // The check stays visible independently of hover and keyboard focus.
+        var check = IconWidget.custom(12, g -> {
+            boolean selected = (selectedMask & bit) != 0;
+            int edge = selected ? (light ? 0xFF264BA2 : 0xFF62E6C4) : (light ? 0xFF757887 : 0xFF9899AA);
+            int ink = light ? 0xFFFFFFFF : 0xFF142E29;
+            g.fill(1, 0, 11, 12, edge);
+            g.fill(0, 1, 12, 11, edge);
+            if (selected) {
+                for (int i = 0; i < 3; i++) g.fill(2+i, 5+i, 4+i, 7+i, ink);
+                for (int i = 0; i < 5; i++) g.fill(4+i, 7-i, 6+i, 9-i, ink);
+            } else g.fill(1, 1, 11, 11, light ? 0xFFF4F5F9 : 0xFF19191F);
+        });
+        button.content(Ui.row(Ui.spacer().width(1), check, Ui.text(label).nowrap().ellipsis().flex())
+                .gap(5).align(Alignment.CENTER));
+        return button.height(20).flex();
     }
 
-    private void editFaces(boolean open) {
-        if (open) originalFaces = side.get();
-        editingFaces = open;
-        uiRuntime().setRoot(buildUI());
-    }
-
-    private UIComponent facePicker() {
-        var compass = Ui.column(
-                Ui.row(Ui.spacer().flex(), face(0), Ui.spacer().flex()).gap(4).height(26),
-                Ui.row(face(3), Ui.icon(gauge).flex().tooltip(tip("compass")), face(1)).gap(4).height(26),
-                Ui.row(Ui.spacer().flex(), face(2), Ui.spacer().flex()).gap(4).height(26)
-        ).gap(5).flex();
-        var vertical = Ui.column(face(4), Ui.text(msg("vertical")).nowrap().ellipsis().tooltip(tip("vertical")),
-                face(5)).gap(7).width(uiWidth() / 5);
+    private UIComponent outputs() {
+        var header = Ui.row(Ui.heading(msg("side")).tooltip(tip("side")),
+                Ui.text(() -> msg("count", Integer.bitCount(selectedMask))).flex().tooltip(tip("side")),
+                Ui.button(msg("all"), () -> selectFaces(63)).ghost().height(18).tooltip(tip("all")),
+                Ui.button(msg("clear"), () -> selectFaces(0)).ghost().height(18).tooltip(tip("clear")))
+                .gap(6).align(Alignment.CENTER);
+        var first = Ui.row(face(0), face(3), face(4)).gap(5);
+        var second = Ui.row(face(2), face(1), face(5)).gap(5);
         selectFaces(RedstoneControl.sideMask(side.get()));
-        var header = Ui.row(Ui.heading(msg("side")).flex().tooltip(tip("side")),
-                Ui.button(msg("all"), () -> selectFaces(63)).tooltip(tip("all")),
-                Ui.button(msg("clear"), () -> selectFaces(0)).tooltip(tip("clear")))
-                .gap(5).align(Alignment.CENTER);
-        var actions = Ui.row(Ui.spacer().flex(), Ui.button(msg("cancel"), () -> {
-            side.set(originalFaces);
-            editFaces(false);
-        }).tooltip(tip("undoSides")), Ui.confirmButton(msg("done"), () -> editFaces(false))
-                .width(74).tooltip(tip("done"))).gap(5);
-        return Ui.card(Ui.column(header, Ui.text(msg("orientation")).tooltip(tip("compass")),
-                Ui.card(Ui.row(compass, vertical).gap(10).align(Alignment.CENTER)).padding(7).height(106),
-                Ui.text(() -> msg("routing", faceLabel())).nowrap().ellipsis().tooltip(tip("side")),
-                Ui.spacer().flex(), actions).gap(7)).padding(10);
+        return Ui.column(header, first, second).gap(3);
     }
 
     @Override protected UIComponent buildUI() {
-        if (editingFaces) return facePicker();
-        int gap = uiHeight() < 240 ? 3 : 5;
+        int gap = uiHeight() < 230 ? 2 : 3;
         var comparison = new HelpSelect(op);
         for (int i = 0; i < PanelEdit.OPS.length; i++) comparison.choice(PanelEdit.OPS[i], msg("op" + i), tip("op" + i), null);
         var measure = new HelpSelect(units);
         measure.choice("%", msg("percent"), tip("percent"), null);
-        measure.choice("native", msg("native", unit), msg("help.native", unit), null);
+        measure.choice("native", uiWidth() < 372 ? msg("nativeShort") : msg("native", unit), msg("help.native", unit), null);
         var header = Ui.row(Ui.icon(gauge), Ui.heading(instrument).nowrap().ellipsis().flex(),
                 Ui.text(msg("alarm")).tooltip(tip("alarm")), Ui.toggle(enabled).tooltip(tip("alarm")), themeButton()).gap(7).align(Alignment.CENTER);
         var condition = Ui.row(field("condition", comparison), field("threshold", number(threshold, 32)),
-                field("units", measure)).gap(8);
-        var output = Ui.row(field("side", Ui.button(() -> msg("editFaces", Integer.bitCount(RedstoneControl.sideMask(side.get()))), () -> editFaces(true))), field("mode", options(mode, PanelEdit.MODES)),
-                field("missing", options(missing, PanelEdit.MISSING))).gap(8);
-        var tuning = Ui.row(field("hysteresis", number(band, 32)),
-                field("scale", number(scale, 32).placeholder(msg("auto").getString())),
-                field("duration", number(duration, 4))).gap(8);
-        var footer = Ui.row(Ui.button(msg("reset"), this::reset).tooltip(tip("reset")), Ui.spacer().flex(),
-                Ui.button(msg("cancel"), this::onClose).tooltip(tip("cancel")), Ui.confirmButton(msg("apply"), this::apply).width(74).tooltip(tip("apply"))).gap(5);
-        return Ui.card(Ui.column(header, Ui.divider(), condition, output, tuning,
-                Ui.card(Ui.column(Ui.heading(msg("output")),
-                        Ui.text(this::summary).nowrap().ellipsis(),
-                        Ui.text(() -> msg("explain_" + mode.get(), duration.get())).nowrap().ellipsis())
-                        .gap(3)).padding(6).outlined(true).tooltip(tip("output")),
-                Ui.spacer().flex(), footer).gap(gap)).padding(10).outlined(true);
+                field("units", measure), field("hysteresis", number(band, 32))).gap(uiWidth() < 372 ? 4 : 6);
+        var response = Ui.row(field("mode", options(mode, PanelEdit.MODES)),
+                field("duration", number(duration, 4)), field("missing", options(missing, PanelEdit.MISSING)),
+                field("scale", number(scale, 32).placeholder(msg("auto").getString()))).gap(uiWidth() < 372 ? 4 : 6);
+        var preview = Ui.row(Ui.icon(new ItemStack(Items.COMPARATOR)),
+                Ui.text(this::summary).nowrap().ellipsis().flex()).gap(5).align(Alignment.CENTER).tooltip(tip("output"));
+        var footer = Ui.row(Ui.button(msg("reset"), this::reset).ghost().height(18).tooltip(tip("reset")), Ui.spacer().flex(),
+                Ui.button(msg("cancel"), this::onClose).ghost().height(18).tooltip(tip("cancel")),
+                Ui.confirmButton(msg("apply"), this::apply).width(74).height(18).tooltip(tip("apply"))).gap(5);
+        return Ui.card(Ui.column(header, Ui.divider(), condition, response, Ui.divider(), outputs(),
+                Ui.divider(), preview, footer).gap(gap)).padding(8).outlined(true);
     }
 
     private boolean active() {
@@ -320,11 +308,6 @@ public final class RedstoneScreen extends UiScreen {
     }
 
     @Override public void onClose() {
-        if (editingFaces && active()) {
-            side.set(originalFaces);
-            editFaces(false);
-            return;
-        }
         if (active()) minecraft.player.closeContainer();
         else super.onClose();
     }

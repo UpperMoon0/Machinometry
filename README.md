@@ -93,7 +93,7 @@ chest do not count as transfers through the meter.
 
 ## Redstone controls
 
-Install the matching [OpenUI MC](https://github.com/UpperMoon0/OpenUI-MC) 0.0.20 client mod for a dedicated settings screen where available.
+Install the matching [OpenUI MC](https://github.com/UpperMoon0/OpenUI-MC) client mod for a dedicated settings screen where available.
 Right-click any gauge or flow meter with an empty hand to set the trigger, output sides,
 hysteresis, pulse length and missing-reading behavior. Use a comparator for
 a proportional output. For a reusable preset, rename paper in an anvil to

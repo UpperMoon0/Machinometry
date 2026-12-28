@@ -1,6 +1,6 @@
 # Redstone controls
 
-**Right-click with an empty hand** on any gauge or flow meter to open its controls. Plain paper also works. Install the matching [OpenUI MC](https://github.com/UpperMoon0/OpenUI-MC) 0.0.20 client mod for the dedicated settings screen. The server manages the settings and does not need OpenUI.
+**Right-click with an empty hand** on any gauge or flow meter to open its controls. Plain paper also works. Install the matching [OpenUI MC](https://github.com/UpperMoon0/OpenUI-MC) client mod for the dedicated settings screen. The server manages the settings and does not need OpenUI.
 
 Use the **sun or moon** in the header to switch between light and dark mode. Machinometry remembers your choice on this client across instruments and worlds. Changing the theme leaves edits in place.
 
@@ -10,7 +10,7 @@ Use the **sun or moon** in the header to switch between light and dark mode. Mac
 
 On modern OpenUI screens, the item beside the title identifies the instrument. In **Mode**, a rising step means Level follows the condition. A short spike means Pulse sends a timed signal. A closed padlock means Latch holds power until reset. These symbols describe the rule, even when the alarm is off.
 
-On Create, Mekanism, AE2, Refined Storage and standalone instruments, the same settings control the comparator and alarm. On 1.20.1 and newer, enter the exact numbers and select **Apply**. **Cancel** discards the draft. **Reset latch** immediately clears a latch or cancels a pulse and closes the panel. Leave Full scale blank for automatic scaling. Pulse ticks only affects pulse mode.
+On Create, Mekanism, AE2, Refined Storage and standalone instruments, the same settings control the comparator and alarm. On 1.20.1 and newer, enter the exact numbers and select **Apply**. **Cancel** discards the draft. **Reset latch** immediately clears a latch or cancels a pulse and closes the panel. Leave **Full scale** blank for automatic scaling. With OpenUI 0.0.21, the Automatic hint disappears when you focus the field and returns when you leave it empty. Pulse ticks only affects pulse mode.
 
 Forge 1.12.2 and 1.16.5 use an OpenUI button panel with immediate updates. Without OpenUI, the same interaction opens a vanilla button panel. Fabric 26.1.2 uses that fallback because OpenUI 0.0.20 has no published build for this target.
 
@@ -18,11 +18,11 @@ Forge 1.12.2 and 1.16.5 use an OpenUI button panel with immediate updates. Witho
 
 Mount a Chemical Tank Gauge on a public tank. Put a lamp immediately north of the gauge. Enable the alarm. Choose **At least**, **Percent**, **Level** and the **North** output only. Enter **80** for the threshold and **5** for hysteresis. Choose **Apply**.
 
-On a 64,000 mB tank the lamp comes on at 51,200 mB. It stays on down to 48,000 mB and turns off below that. The gap prevents flickering near the trip point. Select a face away from machinery to avoid switching its redstone input. The compass uses world directions, even when a gauge faces up or down.
+On a 64,000 mB tank the lamp comes on at 51,200 mB. It stays on down to 48,000 mB and turns off below that. The gap prevents flickering near the trip point. Select a face away from machinery to avoid switching its redstone input. The directions stay fixed even when a gauge faces up or down.
 
 ## Output sides
 
-All six faces are selected by default. In modern OpenUI choose **Edit**, then **Clear all** and select the sides you need. The compass uses world directions. **Up** and **Down** control vertical connections. Choose **Done** to return to the draft, then **Apply** to save. Hover over a field or a menu option for help.
+All six faces are selected by default. Under **Output sides**, check the world directions that should send power. Each column pairs opposite faces. Use **Clear all** to start with no outputs or **Select all** to restore all six. **Apply** saves the sides and the alarm rule together. **Cancel** discards both. Hover over a field or a menu option for help.
 
 ![Output sides with North and Up selected](sides.png)
 

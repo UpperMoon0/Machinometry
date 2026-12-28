@@ -123,7 +123,7 @@ The server suite also opens an Item Flow Meter and a Chemical Tank Gauge
 with an empty hand, with and without Shift. Each must open silently without
 changing the saved rule.
 
-Include OpenUI MC 0.0.20 for NeoForge 1.21.1 in the rig libraries and run with
+Include OpenUI MC 0.0.21 for NeoForge 1.21.1 in the rig libraries and run with
 `-PrigSide=controls`. The client opens a Chemical Tank Gauge with an empty hand,
 changes its threshold, hysteresis and output sides to north and up, switches from dark to light
 and selects Apply. Start with the default dark theme in a fresh test directory.
@@ -131,5 +131,5 @@ The test checks that the next panel opens in light mode and switches back to
 dark before cancelling. It checks
 the server rule after closing, opens the gauge again and verifies that Cancel
 discards a new edit. It also checks that NeoForge text shadows remain disabled on all four fields.
-Inspect `sides.png`, `controls.png`, `controls-light.png` and the expanded Mode menu in
+In `focus.png` check that the empty Full scale input has a clear caret with no placeholder. Inspect `sides.png`, `controls.png`, `controls-light.png` and the expanded Mode menu in
 `modes.png` under `run-controls/screenshots`.

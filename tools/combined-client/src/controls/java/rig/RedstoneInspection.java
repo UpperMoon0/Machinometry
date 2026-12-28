@@ -63,11 +63,10 @@ public final class RedstoneInspection {
             var all = new ArrayList<UIComponent>();
             collect(ui.uiRuntime().root(), all);
             String sideAction = switch (tick) {
-                case 105 -> "Edit  6 / 6";
+                case 105 -> "Select all";
                 case 108 -> "Clear all";
                 case 110 -> "North";
                 case 112 -> "Up";
-                case 118 -> "Done";
                 default -> null;
             };
             if (sideAction != null) {
@@ -77,6 +76,15 @@ public final class RedstoneInspection {
             var fields = all.stream().filter(TextField.class::isInstance).map(TextField.class::cast).toList();
             if (fields.size() != 4 || fields.stream().anyMatch(field -> field.getEditBox().getTextShadow()))
                 throw new AssertionError("Expected four shadow-free numeric fields");
+            if (tick == 118) {
+                var scale = fields.get(3);
+                double x = scale.getX() + 5, y = scale.getY() + 6;
+                ui.mouseClicked(x, y, 0);
+                ui.mouseReleased(x, y, 0);
+                if (!scale.isFocused() || !scale.getValue().isEmpty())
+                    throw new AssertionError("Full scale must accept focus with no value");
+                return;
+            }
             if (tick == 143 || tick == 149) {
                 var modes = all.stream().filter(Select.class::isInstance).map(Select.class::cast)
                         .filter(select -> "level".equals(select.getValue())).findFirst().orElseThrow();
@@ -105,6 +113,8 @@ public final class RedstoneInspection {
             String label = tick == 150 ? "Apply" : tick == 205 ? "Cancel" : "Switch theme";
             click(ui, all, label);
         }
+        if (tick == 119) Screenshot.grab(mc.gameDirectory, "focus.png", mc.getMainRenderTarget(),
+                message -> System.out.println("RIG " + message));
         if (tick == 116) Screenshot.grab(mc.gameDirectory, "sides.png", mc.getMainRenderTarget(),
                 message -> System.out.println("RIG " + message));
         if (tick == 147) Screenshot.grab(mc.gameDirectory, "modes.png", mc.getMainRenderTarget(),
@@ -128,7 +138,10 @@ public final class RedstoneInspection {
                 .orElseThrow(() -> new AssertionError("Missing button " + label + " at " + ticks));
         if (button.tooltip() == null) throw new AssertionError("Missing tooltip " + label);
         double x = button.getX() + button.getWidth() / 2.0, y = button.getY() + button.getHeight() / 2.0;
-        if (y >= ui.height || x >= ui.width) throw new AssertionError("Clipped button");
+        var root = ui.uiRuntime().root();
+        if (button.getY() + button.getHeight() > root.getY() + root.getHeight()
+                || button.getX() + button.getWidth() > root.getX() + root.getWidth())
+            throw new AssertionError("Clipped button " + label);
         ui.mouseClicked(x, y, 0);
         ui.mouseReleased(x, y, 0);
     }
