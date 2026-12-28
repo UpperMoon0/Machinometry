@@ -106,9 +106,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerR
 
     public ITextComponent display() {
         if (!current.available()) return new TextComponentTranslation("machinometry.unavailable");
-        String amount = current.value().toPlainString();
-        if (current.capacity().signum() > 0) amount += " / " + current.capacity().toPlainString();
-        return new TextComponentString(amount + " " + instrument().unitFor(current.capacity().signum() > 0 ? current.capacity() : current.value()));
+        return new TextComponentString(DialDetail.fullReading(current, instrument()));
     }
 
     void configure(EntityPlayer player, String name) {
@@ -178,15 +176,9 @@ public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerR
             current = tag.getBoolean("Available")
                     ? Reading.of(new BigDecimal(tag.getString("Value")), new BigDecimal(tag.getString("Capacity")))
                     : Reading.unavailable();
-            needleTarget = current.needle(instrument());
-            String unit = instrument().unitFor(current.value());
-            if (!current.available()) legend = "";
-            else {
-                String number = current.value().toPlainString();
-                if (number.length() > 7) number = current.value()
-                        .round(new java.math.MathContext(3)).stripTrailingZeros().toString();
-                legend = number + " " + unit;
-            }
+            Instrument dial = instrument();
+            needleTarget = current.needle(dial);
+            legend = DialDetail.legend(current, dial);
         }
     }
 }

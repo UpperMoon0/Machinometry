@@ -7,6 +7,32 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProbeTest {
+    @Test void compactLegendKeepsSevenCharactersAndRoundsLongerSignedValues() {
+        Instrument rpm = new Instrument("test:speed", "RPM", BigDecimal.valueOf(256));
+        assertEquals("", DialDetail.legend(Reading.unavailable(), rpm));
+        assertEquals("0 RPM", DialDetail.legend(Reading.of(0), rpm));
+        assertEquals("1234567 RPM", DialDetail.legend(Reading.of(1234567), rpm));
+        assertEquals("-1.23E+6 RPM", DialDetail.legend(Reading.of(-1234567), rpm));
+        assertEquals("1.24E+7 RPM", DialDetail.legend(Reading.of(12350000), rpm));
+        assertEquals("-1234567 RPM", DialDetail.fullReading(Reading.of(-1234567), rpm));
+    }
+
+    @Test void legendInflectsTheAmountWhileFullReadingInflectsCapacity() {
+        Instrument stock = new Instrument("test:stock", "items", BigDecimal.TEN);
+        Reading one = Reading.of(1, 64);
+        assertEquals("1 item", DialDetail.legend(one, stock));
+        assertEquals("1 / 64 items", DialDetail.fullReading(one, stock));
+        assertEquals("0 / 1 item", DialDetail.fullReading(Reading.of(0, 1), stock));
+        assertEquals("1 ", DialDetail.legend(one, new Instrument("test:flag", "", BigDecimal.ONE)));
+    }
+
+    @Test void letteringShrinksToFitTheGlass() {
+        assertEquals(0.010f, DialDetail.legendScale(0));
+        assertEquals(0.013f, DialDetail.nameplateScale(12));
+        assertEquals(0.43f / 100, DialDetail.legendScale(100));
+        assertEquals(0.46f / 100, DialDetail.nameplateScale(100));
+    }
+
     @Test void idleNamesFitTheGlassAndFollowFloorAndCeilingViews() {
         assertArrayEquals(new String[]{"Precision", "Tachometer"}, DialDetail.nameplate("Precision Tachometer"));
         assertArrayEquals(new String[]{"回転計"}, DialDetail.nameplate("回転計"));

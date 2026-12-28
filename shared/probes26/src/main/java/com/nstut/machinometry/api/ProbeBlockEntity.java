@@ -99,22 +99,12 @@ public final class ProbeBlockEntity extends ProbeData implements ComputerReading
 
     public Component display() {
         if (!current.available()) return Component.translatable("machinometry.unavailable");
-        String amount = current.value().toPlainString();
-        if (current.capacity().signum() > 0) amount += " / " + current.capacity().toPlainString();
-        return Component.literal(amount + " " + instrument().unitFor(current.capacity().signum() > 0 ? current.capacity() : current.value()));
-    }
-
-    private boolean canConfigure(Player player) {
-        return player.mayBuild() && !player.isSpectator() && level != null && level.mayInteract(player, worldPosition);
+        return Component.literal(DialDetail.fullReading(current, instrument()));
     }
 
     void configure(Player player, String name) {
-        if (!canConfigure(player)) return;
-        if (name.isEmpty()) {
-            com.nstut.machinometry.core.RedstoneMenu.open(player, this, control);
-            return;
-        }
-        String message = control.configure(name);
+        String message = com.nstut.machinometry.core.RedstoneMenu.interact(player, this, control, name);
+        if (message == null) return;
         setChanged();
         player.sendOverlayMessage(Component.literal(message));
     }
@@ -144,15 +134,9 @@ public final class ProbeBlockEntity extends ProbeData implements ComputerReading
     }
 
     private void updatePointer() {
-        needleTarget = current.needle(instrument());
-        String unit = instrument().unitFor(current.value());
-        if (!current.available()) legend = "";
-        else {
-            String number = current.value().toPlainString();
-            if (number.length() > 7) number = current.value()
-                    .round(new java.math.MathContext(3)).stripTrailingZeros().toString();
-            legend = number + " " + unit;
-        }
+        Instrument dial = instrument();
+        needleTarget = current.needle(dial);
+        legend = DialDetail.legend(current, dial);
     }
 
     float needle(float partial) {

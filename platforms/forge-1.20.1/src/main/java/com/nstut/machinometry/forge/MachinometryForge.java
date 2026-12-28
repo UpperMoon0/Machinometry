@@ -175,15 +175,9 @@ public final class MachinometryForge {
             if (!level.isClientSide && level.getBlockEntity(pos) instanceof ControlledInstrument meter) {
                 BlockEntity entity = (BlockEntity) meter;
                 RedstoneControl control = meter.control();
-                String message;
-                boolean editable = player.mayBuild() && !player.isSpectator() && level.mayInteract(player, pos);
-                if (editable) {
-                    String name = stack.hasCustomHoverName() ? stack.getHoverName().getString() : "";
-                    if (name.isEmpty()) {
-                        com.nstut.machinometry.core.RedstoneMenu.open(player, entity, control);
-                        return InteractionResult.sidedSuccess(level.isClientSide);
-                    }
-                    message = control.configure(name);
+                String name = stack.hasCustomHoverName() ? stack.getHoverName().getString() : "";
+                String message = com.nstut.machinometry.core.RedstoneMenu.interact(player, entity, control, name);
+                if (message != null) {
                     if (meter.sampleOutput(level.getGameTime())) publishOutput(level, pos, state, entity);
                     player.displayClientMessage(Component.literal(message), false);
                 }

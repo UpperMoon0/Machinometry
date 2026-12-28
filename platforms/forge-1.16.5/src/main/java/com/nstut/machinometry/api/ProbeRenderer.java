@@ -72,7 +72,7 @@ public final class ProbeRenderer<T extends ProbeBlockEntity> extends TileEntityR
                 poses.translate(0, words.length == 1 ? 0 : 0.068 - i * 0.136, 0);
                 poses.mulPose(Vector3f.YP.rotationDegrees(180));
                 int width = font.width(words[i]);
-                float size = Math.min(0.013f, 0.46f / Math.max(1, width));
+                float size = DialDetail.nameplateScale(width);
                 poses.scale(size, -size, size);
                 font.drawInBatch(words[i], -width * 0.5f, -4, 0xFFFFEACA, false,
                         poses.last().pose(), buffers, false, 0, light);
@@ -87,7 +87,7 @@ public final class ProbeRenderer<T extends ProbeBlockEntity> extends TileEntityR
             poses.translate(0, -0.169, 0.005);
             poses.mulPose(Vector3f.YP.rotationDegrees(180));
             int width = font.width(entity.legend());
-            float size = Math.min(0.010f, 0.43f / Math.max(1, width));
+            float size = DialDetail.legendScale(width);
             poses.scale(size, -size, size);
             font.drawInBatch(entity.legend(), -width * 0.5f, -4, 0xFFFFEACA, false,
                     poses.last().pose(), buffers, false, 0, light);

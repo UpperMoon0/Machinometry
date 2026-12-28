@@ -61,7 +61,7 @@ public final class ProbeRenderer extends TileEntitySpecialRenderer<ProbeBlockEnt
                 for (int i = 0; i < words.length; i++) {
                     GlStateManager.pushMatrix();
                     int width = Minecraft.getMinecraft().fontRenderer.getStringWidth(words[i]);
-                    float scale = Math.min(0.013f, 0.46f / Math.max(1, width));
+                    float scale = DialDetail.nameplateScale(width);
                     GlStateManager.translate(0, words.length == 1 ? 0 : 0.068 - i * 0.136, 0);
                     GlStateManager.scale(scale, -scale, scale);
                     Minecraft.getMinecraft().fontRenderer.drawString(words[i], -width / 2, -4, 0xFFFFEACA);
@@ -86,7 +86,7 @@ public final class ProbeRenderer extends TileEntitySpecialRenderer<ProbeBlockEnt
         if (dx * dx + dy * dy + dz * dz < DialDetail.LEGEND * DialDetail.LEGEND && !entity.legend().isEmpty()) {
             GlStateManager.pushMatrix();
             int width = Minecraft.getMinecraft().fontRenderer.getStringWidth(entity.legend());
-            float scale = Math.min(0.010f, 0.43f / Math.max(1, width));
+            float scale = DialDetail.legendScale(width);
             GlStateManager.translate(0, -0.169, 0);
             GlStateManager.scale(scale, -scale, scale);
             Minecraft.getMinecraft().fontRenderer.drawString(entity.legend(), -width / 2, -4, 0xFFFFEACA);

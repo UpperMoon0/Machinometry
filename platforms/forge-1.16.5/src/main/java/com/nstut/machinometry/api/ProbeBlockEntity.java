@@ -118,9 +118,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
 
     public ITextComponent display() {
         if (!current.available()) return new TranslationTextComponent("machinometry.unavailable");
-        String amount = current.value().toPlainString();
-        if (current.capacity().signum() > 0) amount += " / " + current.capacity().toPlainString();
-        return new StringTextComponent(amount + " " + instrument().unitFor(current.capacity().signum() > 0 ? current.capacity() : current.value()));
+        return new StringTextComponent(DialDetail.fullReading(current, instrument()));
     }
 
     void configure(PlayerEntity player, String name) {
@@ -175,15 +173,9 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
     }
 
     private void updatePointer() {
-        needleTarget = current.needle(instrument());
-        String unit = instrument().unitFor(current.value());
-        if (!current.available()) legend = "";
-        else {
-            String number = current.value().toPlainString();
-            if (number.length() > 7) number = current.value()
-                    .round(new java.math.MathContext(3)).stripTrailingZeros().toString();
-            legend = number + " " + unit;
-        }
+        Instrument dial = instrument();
+        needleTarget = current.needle(dial);
+        legend = DialDetail.legend(current, dial);
     }
 
     float needle(float partial) {

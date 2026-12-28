@@ -1,12 +1,41 @@
 package com.nstut.machinometry.api;
 
-/** Camera coordinates relative to the center of a mounted dial, in blocks. */
+import java.math.MathContext;
+
+/** Dial lettering, scale and visibility shared by every renderer. */
 final class DialDetail {
     static final int VIEW = 32;
     static final int LEGEND = 9;
     static final int SOLID = 12;
 
+    private static final MathContext LEGEND_PRECISION = new MathContext(3);
+
     private DialDetail() {}
+
+    /** Compact lettering on the glass uses the measured amount, even on a capacity dial. */
+    static String legend(Reading reading, Instrument instrument) {
+        if (!reading.available()) return "";
+        String number = reading.value().toPlainString();
+        if (number.length() > 7)
+            number = reading.value().round(LEGEND_PRECISION).stripTrailingZeros().toString();
+        return number + " " + instrument.unitFor(reading.value());
+    }
+
+    /** Callers supply the localized unavailable message for a missing reading. */
+    static String fullReading(Reading reading, Instrument instrument) {
+        String amount = reading.value().toPlainString();
+        boolean hasCapacity = reading.capacity().signum() > 0;
+        if (hasCapacity) amount += " / " + reading.capacity().toPlainString();
+        return amount + " " + instrument.unitFor(hasCapacity ? reading.capacity() : reading.value());
+    }
+
+    static float legendScale(int width) {
+        return Math.min(0.010f, 0.43f / Math.max(1, width));
+    }
+
+    static float nameplateScale(int width) {
+        return Math.min(0.013f, 0.46f / Math.max(1, width));
+    }
 
     // Cache only translated instrument names, never live readings or world objects.
     // Divide on the nearest word boundary. A single long word is scaled to fit.

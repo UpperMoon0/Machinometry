@@ -24,6 +24,16 @@ public final class RedstoneMenu extends PanelMenuBase {
     private final RedstoneControl control;
     private final PanelEdit edit = new PanelEdit();
 
+    /** Empty hand and plain paper open settings. Only a named preset needs feedback and output refresh. */
+    public static String interact(Player player, BlockEntity entity, RedstoneControl control, String preset) {
+        var level = entity.getLevel();
+        if (level == null || player.isSpectator() || !player.mayBuild()
+                || !level.mayInteract(player, entity.getBlockPos())) return null;
+        if (preset != null && !preset.isEmpty()) return control.configure(preset);
+        open(player, entity, control);
+        return null;
+    }
+
     public static void open(Player player, BlockEntity entity, RedstoneControl control) {
         if (player.isSpectator() || !player.getAbilities().mayBuild) return;
         var reading = com.nstut.machinometry.api.ComputerReadings.read(entity);

@@ -47,14 +47,8 @@ final class InstrumentOutput {
         BlockEntity entity = level.getBlockEntity(pos);
         RedstoneControl control = control(entity);
         if (control == null) return null;
-        boolean canEdit = !player.isSpectator() && player.mayBuild() && level.mayInteract(player, pos);
-        if (!canEdit) return null;
-        if (paperName == null || paperName.isEmpty()) {
-            RedstoneMenu.open(player, entity, control);
-            return null;
-        }
-        String feedback = control.configure(paperName);
-        refresh(level, entity);
+        String feedback = RedstoneMenu.interact(player, entity, control, paperName);
+        if (feedback != null) refresh(level, entity);
         return feedback;
     }
 }

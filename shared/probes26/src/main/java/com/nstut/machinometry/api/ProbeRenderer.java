@@ -108,7 +108,7 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T,
                 poses.translate(0, words.length == 1 ? 0 : 0.068 - i * 0.136, 0);
                 poses.mulPose(Axis.YP.rotationDegrees(180));
                 int width = font.width(words[i]);
-                float size = Math.min(0.013f, 0.46f / Math.max(1, width));
+                float size = DialDetail.nameplateScale(width);
                 poses.scale(size, -size, size);
                 collector.submitText(poses, -width * 0.5f, -4, net.minecraft.network.chat.Component.literal(words[i])
                         .getVisualOrderText(), false, net.minecraft.client.gui.Font.DisplayMode.NORMAL, state.lightCoords,
@@ -123,7 +123,7 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T,
             poses.translate(0, -0.169, 0.005);
             poses.mulPose(Axis.YP.rotationDegrees(180));
             int width = font.width(state.label);
-            float size = Math.min(0.010f, 0.43f / Math.max(1, width));
+            float size = DialDetail.legendScale(width);
             poses.scale(size, -size, size);
             collector.submitText(poses, -width * 0.5f, -4, net.minecraft.network.chat.Component.literal(state.label)
                     .getVisualOrderText(), false, net.minecraft.client.gui.Font.DisplayMode.NORMAL, state.lightCoords,
