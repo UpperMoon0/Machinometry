@@ -93,8 +93,8 @@ def front(box, family):
     for low, high, inset, rim in RIMS[family]:
         def band(x, end):
             box('Dial rim', [x,low,2], [end,high,4], rim, north='face')
-        if low == 1:
-            start = 7 if family == 'create' else 6
+        if low == (14 if family == 'create' else 1):
+            start = 6
             band(inset, start)
             box('Relay window', [start,low,2], [16-start,high,4], 'lamp')
             band(16-start, 16-inset)
