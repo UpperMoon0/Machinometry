@@ -12,12 +12,12 @@ item_ids:
 
 <ItemImage id="machinometry:item_flow_meter" scale="2" />
 
-Aim the front at a chest. A hopper or pipe must push into the rear or pull from the front.
+Point the orange output at a container. Aim a hopper into the blue input.
 
-Counts accepted items. A rejected stack adds nothing and a partial transfer adds only the accepted amount.
+Select 1s in Units to match this example. Count only items the container accepts.
 
 ## Try it
 
-The meter never starts a transfer or stores resources. Right-click with an empty hand to set a rate alarm. Try stopping the input. The rate falls while the total stays recorded.
+The meter never starts a transfer or stores resources. The source must push or the receiver must pull. Right-click with an empty hand to open settings. The default interval is one tick. Choose 1s under Units and select Apply. After 20 ticks, compare the rate with the amount accepted in that second. Stop the input and watch the rate fall while the total stays recorded.
 
 <Recipe id="machinometry:item_flow_meter" />

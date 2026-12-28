@@ -1,6 +1,7 @@
 package rig;
 
 import appeng.items.tools.GuideItem;
+import com.nstut.machinometry.api.InlineMeter;
 import com.nstut.machinometry.api.ProbeBlockEntity;
 import com.nstut.machinometry.api.StorageGauge;
 import guideme.Guides;
@@ -27,6 +28,7 @@ final class GuideInspection {
     // of just these representative lessons on a software-rendered client.
     private static final boolean FOCUS = "1".equals(System.getenv("RIG_GUIDE_FOCUS"));
     private static final java.util.Set<String> EXAMPLES = java.util.Set.of(
+            "machinometry:item_flow_meter", "machinometry:fluid_flow_meter", "machinometry:energy_flow_meter",
             "machinometry_mekanism:chemical_tank", "machinometry:inventory_gauge",
             "machinometry_refined_storage:device_counter", "machinometry_create:precision_tachometer",
             "machinometry_create:fluid_tank_gauge", "machinometry_create:press_cycle_gauge");
@@ -65,12 +67,11 @@ final class GuideInspection {
             int length = (int) scene.getClass().getMethod("getTotalTime").invoke(scene);
             boolean create = item.getNamespace().equals("machinometry_create");
             String title = (String) scene.getClass().getMethod("getTitle").invoke(scene);
-            if (create) {
-                String key = item.getNamespace() + ".ponder." + item.getPath() + ".header";
-                if (!net.minecraft.client.resources.language.I18n.exists(key)
-                        || !title.equals(net.minecraft.client.resources.language.I18n.get(key)))
-                    throw new AssertionError("Wrong title for " + item + " " + title);
-            }
+            String key = (create ? item.getNamespace() + ".ponder." :
+                    "machinometry.ponder." + item.getNamespace() + "_") + item.getPath() + ".header";
+            if (!net.minecraft.client.resources.language.I18n.exists(key)
+                    || !title.equals(net.minecraft.client.resources.language.I18n.get(key)))
+                throw new AssertionError("Wrong title for " + item + " " + title);
             var seek = ui.getMethod("seekToTime", int.class);
             var world = (net.minecraft.world.level.Level) scene.getClass().getMethod("getWorld").invoke(scene);
             float initial = -1;
@@ -92,8 +93,19 @@ final class GuideInspection {
                 var id = BuiltInRegistries.BLOCK.getKey(block);
                 if (id.equals(item)) {
                     matches++;
-                    // Foundation flow meters have static faces, unlike the three storage gauges.
-                    if (id.getNamespace().equals("machinometry") && id.getPath().endsWith("_flow_meter")) continue;
+                    if (id.getNamespace().equals("machinometry") && id.getPath().endsWith("_flow_meter")) {
+                        String expected = switch (id.getPath()) {
+                            case "energy_flow_meter" -> "500 FE/s";
+                            case "item_flow_meter" -> "32 items/s";
+                            case "fluid_flow_meter" -> "500 mB/s";
+                            default -> throw new AssertionError("Missing flow example for " + id);
+                        };
+                        if (!(world.getBlockEntity(pos) instanceof InlineMeter meter)
+                                || mc.getBlockEntityRenderDispatcher().getRenderer(meter) == null
+                                || !expected.equals(meter.displayRate()))
+                            throw new AssertionError("Missing rendered " + expected + " on " + id);
+                        continue;
+                    }
                     float value = needle(mc, item, world.getBlockEntity(pos), time);
                     if (create && value != initial)
                         throw new AssertionError("Needle did not reset for " + item);
@@ -126,7 +138,7 @@ final class GuideInspection {
         if (!(value >= 0 && value <= 1)) throw new AssertionError("No needle for " + item + " at " + time);
         // Compare the displayed angle with the examples described in the captions.
         float expected = switch (item.getPath()) {
-            case "chemical_tank", "inventory_gauge", "device_counter" -> 0.5f;
+            case "chemical_tank", "inventory_gauge", "tank_gauge", "energy_gauge", "device_counter" -> 0.5f;
             case "precision_tachometer" -> time == 210 ? 0.5f : 0.25f;
             case "fluid_tank_gauge" -> time == 210 ? 0.75f : 0.25f;
             case "press_cycle_gauge" -> time == 210 ? 0.5f : 0;
@@ -151,20 +163,26 @@ final class GuideInspection {
             // Ponder is nested inside Create and unavailable on the compile classpath.
             var access = Class.forName("net.createmod.ponder.foundation.PonderIndex")
                     .getMethod("getSceneAccess").invoke(null);
-            var exists = Class.forName("net.createmod.ponder.api.registration.SceneRegistryAccess")
-                    .getMethod("doScenesExistForId", ResourceLocation.class);
+            var registry = Class.forName("net.createmod.ponder.api.registration.SceneRegistryAccess");
+            var entries = (java.util.Collection<?>) registry.getMethod("getRegisteredEntries").invoke(access);
+            var counts = new java.util.HashMap<Object, Integer>();
+            for (Object entry : entries)
+                counts.merge(((java.util.Map.Entry<?, ?>) entry).getKey(), 1, Integer::sum);
             for (var id : BuiltInRegistries.ITEM.keySet()) {
                 if (!id.getNamespace().startsWith("machinometry") || !BuiltInRegistries.BLOCK.containsKey(id)) continue;
                 boolean ae = id.getNamespace().equals("machinometry_ae2");
                 boolean create = id.getNamespace().equals("machinometry_create");
-                boolean scene = (boolean) exists.invoke(access, id);
+                int count = counts.getOrDefault(id, 0);
+                if (count != (ae ? 0 : 1)) throw new AssertionError(count + " Ponder scenes for " + id);
                 var anchor = workshop.getIndex(ItemIndex.class).get(id);
                 var article = aeGuide.getIndex(ItemIndex.class).get(id);
-                if (scene == ae || (anchor != null) != (!ae && !create) || (article != null) != ae)
+                if ((anchor != null) != (!ae && !create) || (article != null) != ae)
                     throw new AssertionError("Unexpected guide registration for " + id);
                 if (anchor != null && workshop.getPage(anchor.pageId()) == null)
                     throw new AssertionError("Missing guide page for " + id);
-                if (scene) scenes.add(id);
+                if (article != null && aeGuide.getPage(article.pageId()) == null)
+                    throw new AssertionError("Missing AE2 article for " + id);
+                if (count == 1) scenes.add(id);
                 checked++;
             }
         } catch (ReflectiveOperationException ex) {

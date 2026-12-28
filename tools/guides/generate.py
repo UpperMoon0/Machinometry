@@ -13,9 +13,9 @@ definition = root/'guideme_guides/workshop.json'
 definition.parent.mkdir(exist_ok=True)
 definition.write_text(json.dumps({'item_settings': {'display_name': {'text': 'Machinometry Workshop'}}}, indent=2)+'\n')
 basics = {
-    'item_flow_meter': ('Aim the front at a chest. A hopper or pipe must push into the rear or pull from the front.', 'Counts accepted items. A rejected stack adds nothing and a partial transfer adds only the accepted amount.'),
-    'fluid_flow_meter': ('Aim the front at a tank. Use an external pump to move fluid through the meter.', 'Measures fluid accepted by the destination. Filling the tank from a different pipe bypasses the meter.'),
-    'energy_flow_meter': ('Point the front at an energy input. The source or receiver must move the energy.', 'Measures energy delivered through the meter. A charged battery can stop drawing power.'),
+    'item_flow_meter': ('Point the orange output at a container. Aim a hopper into the blue input.', 'Select 1s in Units to match this example. Count only items the container accepts.'),
+    'fluid_flow_meter': ('Pump fluid into the blue input. Point the orange output at the receiving tank.', 'Select 1s in Units to see fluid accepted per second. Other pipes bypass the meter.'),
+    'energy_flow_meter': ('Connect the power source to the blue input. Point the orange output at the receiver.', 'Select 1s in Units to see energy delivered per second. A full battery can stop drawing power.'),
     'inventory_gauge': ('Attach to an accessible side of an inventory with the dial facing out.', 'Compares stored items with the capacity of the exposed slots. A comparator follows the fill level.'),
     'tank_gauge': ('Attach the back to an accessible tank face.', 'Compares stored fluid with tank capacity. Fill the tank to raise the needle.'),
     'energy_gauge': ('Place against a battery with the dial facing out.', 'Compares stored energy with capacity. A full battery can show a high reading even when no energy is moving.'),
@@ -32,7 +32,7 @@ def chapter(ns, title, language, folder, entries, position):
         if ns != base:
             action = 'Right-click the dial with an empty hand to open settings. Set the alarm threshold and choose which faces send power. Turn the alarm off to keep only the comparator output.'
         elif name.endswith('_flow_meter'):
-            action = 'The meter never starts a transfer or stores resources. Right-click with an empty hand to set a rate alarm. Try stopping the input. The rate falls while the total stays recorded.'
+            action = 'The meter never starts a transfer or stores resources. The source must push or the receiver must pull. Right-click with an empty hand to open settings. The default interval is one tick. Choose 1s under Units and select Apply. After 20 ticks, compare the rate with the amount accepted in that second. Stop the input and watch the rate fall while the total stays recorded.'
         else:
             action = 'Right-click with an empty hand to set a fill alarm. If the needle is missing, check the storage side configuration and keep the target loaded.'
         links.append(f'- [{label}]({name}.md)')

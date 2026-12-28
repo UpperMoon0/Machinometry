@@ -46,7 +46,7 @@ public final class WorkshopScenes {
                 int x = plan.x, y = plan.y, z = plan.z;
                 int edge = plan.size - 1;
                 scene.configureBasePlate(0, 0, plan.size);
-                scene.scaleSceneView(plan.height <= 2 ? 1.25f : plan.height >= 6 ? 0.75f : plan.height == 5 ? 0.87f : 1.0f);
+                scene.scaleSceneView(plan.inline ? 1.55f : plan.height <= 2 ? 1.25f : plan.height >= 6 ? 0.75f : plan.height == 5 ? 0.87f : 1.0f);
                 scene.showBasePlate();
                 scene.idle(8);
                 for (Assembly.Part part : plan.parts) {
@@ -94,8 +94,8 @@ public final class WorkshopScenes {
                 }
                 scene.idle(70);
                 if (plan.inline) {
-                    // Expose the front of the meter after demonstrating the connection.
-                    scene.world.hideSection(util.select.position(x, y, z - 2), Direction.UP);
+                    // Keep both ports connected and turn toward the live side display.
+                    scene.rotateCameraY(90);
                     scene.idle(20);
                 }
                 scene.overlay.showControls(new InputWindowElement(
