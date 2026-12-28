@@ -6,6 +6,9 @@ sourceSets {
     main.java.srcDirs += ['../../shared/core/src/main/java']
     main.resources.srcDirs += ['../../shared/resources']
     test.java.srcDirs += ['../../shared/core/src/test/java']
+    // Exercise the actual PoseStack transforms used by the client renderer.
+    test.compileClasspath += main.compileClasspath
+    test.runtimeClasspath += main.compileClasspath
 }
 neoForge {
     version = '21.1.240'
