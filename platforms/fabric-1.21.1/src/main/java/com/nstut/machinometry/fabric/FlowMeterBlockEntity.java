@@ -96,7 +96,7 @@ final class FlowMeterBlockEntity extends com.nstut.machinometry.api.InlineMeter 
     @Override
     protected void loadAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider lookup) {
         super.loadAdditional(tag, lookup);
-        if (readDisplay(tag.getString("RateLabel"), tag.getInt("RateColor"))) return;
+        if (!tag.contains("TotalTransferred") && readDisplay(tag.getString("RateLabel"), tag.getInt("RateColor"))) return;
         rateTracker.restoreTotal(tag.getLong("TotalTransferred"));
         rateTracker.resetRates();
         control.load(tag.getString("RedstoneControl"), 0);

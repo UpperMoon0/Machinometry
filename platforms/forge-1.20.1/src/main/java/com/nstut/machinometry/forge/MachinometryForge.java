@@ -272,7 +272,7 @@ public final class MachinometryForge {
         @Override
         public void load(CompoundTag tag) {
             super.load(tag);
-            if (readDisplay(tag.getString("RateLabel"), tag.getInt("RateColor"))) return;
+            if (!tag.contains("TotalTransferred") && readDisplay(tag.getString("RateLabel"), tag.getInt("RateColor"))) return;
             rateTracker.restoreTotal(tag.getLong("TotalTransferred"));
             rateTracker.resetRates();
             control.load(tag.getString("RedstoneControl"), 0);

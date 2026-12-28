@@ -119,13 +119,14 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
         boolean notifyPower = !initialized || mask != powerMask;
         powerMask = mask;
         initialized |= due;
-        if (control.powered() != state.getValue(ProbeBlock.POWERED)) {
+        boolean alarmChanged = control.powered() != state.getValue(ProbeBlock.POWERED);
+        if (alarmChanged) {
             server.setBlockAndUpdate(worldPosition, state.setValue(ProbeBlock.POWERED, control.powered()));
         } else if (notifyPower) {
             server.updateNeighborsAt(worldPosition, block);
         }
         if (notifyComparator) server.updateNeighbourForOutputSignal(worldPosition, block);
-        if (changed || notifyPower || notifyComparator)
+        if (changed || alarmChanged || notifyPower || notifyComparator)
             server.sendBlockUpdated(worldPosition, state, getBlockState(), 2);
     }
 
@@ -188,6 +189,8 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
     /** Position the pointer in a tutorial world without changing the measurement or its history. */
     public void setPonderReading(Reading reading) {
         if (level == null || !level.isClientSide) return;
+        // WorkshopReading supplies per-second rates independently of the saved dial settings.
+        if (control.isFlow()) displayedWindow = 20;
         current = reading;
         updatePointer();
         previous = needleTarget;

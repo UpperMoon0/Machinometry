@@ -275,7 +275,7 @@ public final class MachinometryNeoForge {
         @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider lookup) {
             super.loadAdditional(tag, lookup);
-            if (readDisplay(tag.getString("RateLabel"), tag.getInt("RateColor"))) return;
+            if (!tag.contains("TotalTransferred") && readDisplay(tag.getString("RateLabel"), tag.getInt("RateColor"))) return;
             rateTracker.restoreTotal(tag.getLong("TotalTransferred"));
             rateTracker.resetRates();
             control.load(tag.getString("RedstoneControl"), 0);

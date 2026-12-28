@@ -110,10 +110,11 @@ public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerR
         boolean notifyPower = !initialized || mask != powerMask;
         powerMask = mask;
         initialized |= due;
+        boolean alarmChanged = powered != control.powered();
         powered = control.powered();
         if (notifyPower) server.notifyNeighborsOfStateChange(pos, block, false);
         if (notifyComparator) server.updateComparatorOutputLevel(pos, block);
-        if (changed || notifyPower || notifyComparator)
+        if (changed || alarmChanged || notifyPower || notifyComparator)
             server.notifyBlockUpdate(pos, state, world.getBlockState(pos), 2);
     }
 

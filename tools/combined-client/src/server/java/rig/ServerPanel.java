@@ -219,6 +219,8 @@ public final class ServerPanel {
             verifyOutput(test, flow, 0, Direction.WEST, Direction.DOWN); // transfer ended, latch remains
             var entity = level.getBlockEntity(flow);
             var saved = entity.saveWithoutMetadata(level.registryAccess());
+            // A stray display key must never cause a world save to be treated as a client packet.
+            saved.putString("RateLabel", "stale");
             level.removeBlock(flow, false);
             level.setBlockAndUpdate(flow, block("machinometry:item_flow_meter").defaultBlockState());
             level.getBlockEntity(flow).loadWithComponents(saved, level.registryAccess());

@@ -282,7 +282,7 @@ public final class MachinometryNeoForge {
         @Override
         protected void loadAdditional(net.minecraft.world.level.storage.ValueInput tag) {
             super.loadAdditional(tag);
-            if (readDisplay(tag.getStringOr("RateLabel", ""), tag.getIntOr("RateColor", 0))) return;
+            if (tag.getLong("TotalTransferred").isEmpty() && readDisplay(tag.getStringOr("RateLabel", ""), tag.getIntOr("RateColor", 0))) return;
             rateTracker.restoreTotal(tag.getLongOr("TotalTransferred", 0L));
             rateTracker.resetRates();
             control.load(tag.getStringOr("RedstoneControl", ""), 0);
