@@ -23,7 +23,7 @@ def check(log):
         seen[key] = Decimal(value), Decimal(capacity)
     if seen != EXPECTED or "RIG inserted 4000" not in log:
         raise ValueError(f"Unexpected machine readings {seen}")
-    for name in ("panel200.png", "panel300.png"):
+    for name in ("panel200.png", "panel300.png", "wall1000.png"):
         if not any("screenshot.success" in line and name in line for line in log.splitlines()):
             raise ValueError(f"No screenshot confirmation for {name}")
     rows = []
@@ -39,6 +39,9 @@ def check(log):
             raise ValueError(f"Incomplete instrument panel in sample {row}")
         if not all(row[k] > 0 for k in ("meanMs", "p95Ms", "fps", "heapMiB", "duration")):
             raise ValueError(f"Missing performance measurements in sample {row}")
+        if not (row["frameIntervals"] >= 1 and 0 < row["frameP95Ms"] <= row["frameMaxMs"]
+                and row["p95Ms"] <= row["tickMaxMs"]):
+            raise ValueError(f"Invalid timing distribution in sample {row}")
         if bool(probes) != bool(row["packets"]) or bool(probes) != bool(row["payload"]):
             raise ValueError(f"Unexpected synchronization traffic in sample {row}")
     return rows
@@ -47,7 +50,10 @@ def check(log):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("log", type=Path, help="Gradle runClient console output")
-    rows = check(parser.parse_args().log.read_text(errors="replace"))
-    print("probes  mean ms  p95 ms     fps   heap MiB  packets  payload B per 100 ticks")
+    log = parser.parse_args().log.read_text(errors="replace")
+    rows = check(log)
+    if "RIG hidePointers true" in log:
+        print("DIAGNOSTIC ONLY | Dynamic dial layer disabled")
+    print("probes  mean ms  p95 ms     fps   heap MiB  packets  payload B  frame p95/max ms  tick max ms")
     for row in rows:
-        print("{probes:6} {meanMs:8} {p95Ms:7} {fps:7} {heapMiB:10} {packets:8} {payload:8}".format(**row))
+        print("{probes:6} {meanMs:8} {p95Ms:7} {fps:7} {heapMiB:10} {packets:8} {payload:8}  {frameP95Ms:8} {frameMaxMs:8} {tickMaxMs:11}".format(**row))

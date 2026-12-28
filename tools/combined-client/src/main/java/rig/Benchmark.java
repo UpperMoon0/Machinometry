@@ -10,7 +10,6 @@ import com.nstut.machinometry.api.ProbeBlock;
 import com.nstut.machinometry.api.ProbeBlockEntity;
 import java.util.Arrays;
 import java.util.Locale;
-import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -21,23 +20,38 @@ import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 public final class Benchmark {
-    private static final AtomicLong packets = new AtomicLong(), bytes = new AtomicLong(), frames = new AtomicLong();
+    public static volatile boolean hidePointers;
+    private static long packets, bytes;
     private static final int[] COUNTS = {10, 100, 1000};
     private final long[] samples = new long[100];
     private final Rig rig;
-    private long started, frameBase, byteBase, packetBase, startTick, heap;
+    private long started, byteBase, packetBase, startTick, heap;
     private int stage, time;
     private boolean measuringTick;
     volatile boolean running, done, captureWall;
 
     Benchmark(Rig rig) { this.rig = rig; }
 
-    public static void sent(int size) {
-        packets.incrementAndGet();
-        bytes.addAndGet(size);
+    public static synchronized void sent(int size) {
+        packets++;
+        bytes += size;
     }
 
-    void frame(RenderFrameEvent.Post event) { frames.incrementAndGet(); }
+    // Render and server events arrive on different threads. Keep only whole
+    // frame intervals between the two sampling boundaries, excluding warm-up.
+    private final long[] intervals = new long[16384];
+    private long lastFrame;
+    private int frames;
+    private boolean sampling;
+
+    synchronized void frame(RenderFrameEvent.Post event) {
+        if (!sampling) return;
+        long now = System.nanoTime();
+        if (frames > intervals.length) throw new IllegalStateException("Frame sample overflow");
+        if (frames > 0) intervals[frames - 1] = now - lastFrame;
+        lastFrame = now;
+        frames++;
+    }
 
     void pre(ServerTickEvent.Pre event) {
         measuringTick = running;
@@ -47,6 +61,8 @@ public final class Benchmark {
         boolean instrumented = stage % 2 == 1;
         if (time == 0) {
             if (stage == 0) {
+                hidePointers = "1".equals(System.getenv("RIG_HIDE_POINTERS"));
+                System.out.println("RIG hidePointers " + hidePointers);
                 event.getServer().getPlayerList().getPlayers().getFirst()
                         .teleportTo(world, 0, 126.9, 21, 180f, 0f);
                 for (int i = 0; i < rig.probes.length; i++) {
@@ -76,18 +92,25 @@ public final class Benchmark {
             heap = Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();
         }
         if (time == 80) {
-            started = System.nanoTime();
-            frameBase = frames.get();
-            byteBase = bytes.get();
-            packetBase = packets.get();
+            synchronized (this) {
+                frames = 0;
+                sampling = true;
+                started = System.nanoTime();
+            }
+            synchronized (Benchmark.class) {
+                byteBase = bytes;
+                packetBase = packets;
+            }
         }
         startTick = System.nanoTime();
         if (time >= 50 && time % 10 == 0) {
             for (int i = 0; i < count; i++) {
                 if (kind(i) != 2) continue;
                 var node = GridHelper.getExposedNode(world, position(i), Direction.SOUTH);
-                if (node != null) node.getGrid().getStorageService().getInventory().insert(
+                long accepted = node == null ? 0 : node.getGrid().getStorageService().getInventory().insert(
                         AEItemKey.of(Items.IRON_INGOT), 8, Actionable.MODULATE, IActionSource.empty());
+                if (time >= 80 && accepted != 8)
+                    throw new AssertionError("Drive " + i + " accepted " + accepted + " at stage " + stage + " tick " + time);
             }
         }
     }
@@ -101,8 +124,19 @@ public final class Benchmark {
         var world = event.getServer().overworld();
         int count = COUNTS[stage / 2];
         boolean instrumented = stage % 2 == 1;
-        double seconds = (System.nanoTime() - started) / 1e9;
-        long sent = packets.get() - packetBase, payload = bytes.get() - byteBase, drawn = frames.get() - frameBase;
+        double seconds;
+        synchronized (this) {
+            sampling = false;
+            seconds = (System.nanoTime() - started) / 1e9;
+        }
+        int n = frames - 1;
+        if (n < 1) throw new IllegalStateException("Insufficient rendered frames");
+        Arrays.sort(intervals, 0, n);
+        long sent, payload;
+        synchronized (Benchmark.class) {
+            sent = packets - packetBase;
+            payload = bytes - byteBase;
+        }
         int active = 0;
         if (instrumented) {
             for (int i = 0; i < count; i++) {
@@ -111,9 +145,10 @@ public final class Benchmark {
         }
         Arrays.sort(samples);
         System.out.printf(Locale.ROOT,
-                "BENCH machines=%d probes=%d available=%d meanMs=%.3f p95Ms=%.3f fps=%.2f heapMiB=%.1f packets=%d payload=%d duration=%.3f%n",
+                "BENCH machines=%d probes=%d available=%d meanMs=%.3f p95Ms=%.3f fps=%.2f heapMiB=%.1f packets=%d payload=%d duration=%.3f frameIntervals=%d frameP95Ms=%.3f frameMaxMs=%.3f tickMaxMs=%.3f%n",
                 count, instrumented ? count : 0, active, Arrays.stream(samples).average().orElseThrow()/1e6,
-                samples[94]/1e6, drawn/seconds, heap/1048576d, sent, payload, seconds);
+                samples[94]/1e6, frames/seconds, heap/1048576d, sent, payload, seconds,
+                n, intervals[(int) Math.ceil(.95 * n) - 1]/1e6, intervals[n - 1]/1e6, samples[99]/1e6);
         if (instrumented) for (int i = 0; i < count; i++) world.removeBlock(position(i).south(), false);
         time = 0;
         if (++stage == 2 * COUNTS.length) {

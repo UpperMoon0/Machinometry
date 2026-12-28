@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "compatibilityLevel": "JAVA_21",
   "package": "rig.mixin",
-  "client": ["ProbePacketCounter"],
+  "client": ["ProbePacketCounter", "DialControl"],
   "injectors": { "defaultRequire": 1 }
 }

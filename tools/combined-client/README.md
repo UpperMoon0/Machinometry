@@ -19,7 +19,7 @@ DISPLAY=:97 LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null \
 python3 check.py inspection.log
 ```
 
-The fixture writes its own graphics settings into this project's private `run/options.txt` before every run. The empty asset index skips external assets including audio. Missing sound and icon warnings are expected. All instrument models and textures come from the installed JARs. Preserve the console log and the two PNGs from `run/screenshots` before another run.
+The fixture writes its own graphics settings into this project's private `run/options.txt` before every run. The empty asset index skips external assets including audio. Missing sound and icon warnings are expected. All instrument models and textures come from the installed JARs. Preserve the console log and all three PNGs from `run/screenshots` before another run.
 
 Check the six `RIG` readings against the screenshots. The panel faces south. A creative motor drives the tachometer, a powered ME grid has one occupied drive slot, one idle CPU and 4,000 iron ingots using 508 of 1,024 bytes. A basic chemical tank receives 32,000 mB of hydrogen, and the Refined Storage creative controller powers its own network.
 
@@ -27,11 +27,19 @@ Check the six `RIG` readings against the screenshots. The panel faces south. A c
 
 Each group of five machines includes an ME energy cell and drive with 1K cell, a basic chemical tank, a creative motor and a creative storage controller. Adjacent rows alternate arrangement to separate networks. Each ME drive receives eight ingots every ten ticks after tick 50. The control runs keep the machines active without probes. The instrumented runs add one gauge per machine. Confirm `available` equals `probes` before interpreting a row.
 
-- Each stage warms up for 80 ticks and then measures 100 server ticks. Mean and p95 are wall time between NeoForge server tick events, including machine work and scheduling delays.
+- Each stage warms up for 80 ticks and then measures 100 server ticks. Mean, p95 and maximum measure wall time between NeoForge server tick events, including machine work and scheduling delays.
 - FPS counts completed frames over the sample interval at 1280 × 800, 70° FOV and a 120 FPS cap. The camera stays fixed 20 blocks from the panel. Distance culling remains active.
 - Heap MiB measures the entire combined JVM after a GC request at tick 65. It includes loaded chunks, client assets, caches and all upstream mods.
+- Frame intervals measure the time between consecutive completed frames inside the sample. The p95 uses the nearest rank. A slow interval can include work outside rendering, including client ticks and scheduling delays.
 - Packet count and payload bytes come from re-encoding received probe block entity updates with Minecraft's stream codec. They exclude transport framing, compression, ordinary block state traffic and initial chunk synchronization. Integrated server traffic differs from remote multiplayer.
 - The fixture is a scaling check for a wall of mixed instruments. It does not exercise every adapter, sustained crafting, a production factory or a dedicated GPU. Repeat on an idle host and compare distributions before drawing performance conclusions.
+
+Set `RIG_HIDE_POINTERS=1` on the benchmark process for a separate diagnostic run.
+The inspection mod disables the dynamic probe renderer at the start of the
+wall stages. This skips visibility checks and dynamic dial drawing. Machine
+operation, housing models and network traffic remain enabled. The validator
+labels this output as diagnostic. Use the default run for player-facing results.
+Move the previous captures out of `run/screenshots` between runs.
 
 ## Dedicated GameTest server
 
@@ -43,6 +51,11 @@ grep -E 'All [1-9][0-9]* required tests passed' server.log
 ```
 
 The server starts the six-machine panel, inserts 4,000 iron ingots and fills half the chemical tank. It checks the six readings and the comparator output, fills the remaining space, checks the alarm and then removes and replaces the tank. Removal must clear both outputs and invalidate the reading. A fresh empty tank must restore an available reading of zero.
+
+Two additional fixtures exercise committed transfers on live networks.
+
+- `GridBoundary` fills a powered ME fluid cell past capacity, tries another insertion, drains it and inserts both water and iron. It checks the simulation results, separate item and fluid rates, identical readings on two exposed faces, rejection on the drive bay, channel count and expiry to zero.
+- `TubeBoundary` gives a three-branch pressurized tube network 20 mB of hydrogen with only 3 mB of receiver space. Each observer must count 3 mB, then the remaining 17 mB when one tank has room. Adding observers must never multiply the accepted quantity.
 
 ## Two-client synchronization
 
@@ -57,7 +70,12 @@ The host creates a disposable integrated world using local test identities.
 The listener binds only to 127.0.0.1. Keep it isolated from other users.
 The guest must see all six initial readings and a 1,000 mB change, then
 a full tank and active alarm, an unavailable reading after removal and a
-valid zero on the replacement. The host waits for each observation before
+valid zero on the replacement. The host then saves the gauge to NBT,
+removes it and waits for the guest to see air. After restoration the guest
+right-clicks the gauge and checks the menu for the selected sides, mode,
+missing-reading action, threshold, hysteresis and pulse length. This tests
+block entity restoration without restarting the server.
+The host waits for each observation before
 changing the world. Marker files carry no readings. Both process logs are
 under `build/network-check`. The ordinary benchmark opens no TCP listener.
 
@@ -97,12 +115,14 @@ keys are **R** for recipes and **U** for uses.
 
 Use `-PrigSide=guides` with the eleven combined binaries. The client checks
 121 registry items against Ponder and both GuideME indices, including the
-Create and AE2 exclusions. It opens three example guide pages and the first
+Create and AE2 exclusions. It rejects duplicate scenes, checks linked pages
+and opens three example guide pages and the
 Ponder scene for every instrument with a storyboard. Inspect the mounted
 block checks and the 93 captures in `run-guides/screenshots`. The client
 checks rendered needle fractions and the change and reset in Create scenes.
-The three static flow meters use example captions. Set `RIG_GUIDE_FOCUS=1`
-for before and after captures of six representative instruments.
+For all three inline meters it verifies a renderer and the exact rate and unit
+on the face. Set `RIG_GUIDE_FOCUS=1` for before and after captures of nine
+representative instruments, including all three inline meters.
 
 ## Computer inspection
 
