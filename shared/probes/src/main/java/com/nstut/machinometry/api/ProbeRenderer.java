@@ -71,6 +71,7 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T>
         boolean far = distanceSq >= DialDetail.SOLID * DialDetail.SOLID;
         DialPose.apply(poses, facing, far, fraction);
         if (fraction < 0) {
+            int ink = DialDetail.ink(entity instanceof StorageGauge);
             int vertical = facing.getStepY();
             if (vertical != 0) poses.mulPose(Axis.ZP.rotationDegrees(
                     DialDetail.plateRotation(net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getYRot(), vertical)));
@@ -83,7 +84,7 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T>
                 int width = font.width(words[i]);
                 float size = DialDetail.nameplateScale(width);
                 poses.scale(size, -size, size);
-                font.drawInBatch(words[i], -width * 0.5f, -4, 0xFFFFEACA, false,
+                font.drawInBatch(words[i], -width * 0.5f, -4, ink, false,
                         poses.last().pose(), buffers, net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, light);
                 poses.popPose();
             }
@@ -98,7 +99,7 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T>
             int width = font.width(probe.legend());
             float size = DialDetail.legendScale(width);
             poses.scale(size, -size, size);
-            font.drawInBatch(probe.legend(), -width * 0.5f, -4, 0xFFFFEACA, false,
+            font.drawInBatch(probe.legend(), -width * 0.5f, -4, DialDetail.ink(false), false,
                     poses.last().pose(), buffers, net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, light);
             poses.popPose();
         }

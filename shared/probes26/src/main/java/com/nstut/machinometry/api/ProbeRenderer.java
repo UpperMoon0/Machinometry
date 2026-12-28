@@ -47,6 +47,7 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T,
     @Override public int getViewDistance() { return DialDetail.VIEW; }
 
     static final class State extends BlockEntityRenderState {
+        int ink;
         Direction facing;
         float fraction;
         String label;
@@ -72,6 +73,7 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T,
         BlockEntityRenderer.super.extractRenderState(entity, state, partial, camera, overlay);
         state.fraction = entity instanceof ProbeBlockEntity probe ? probe.needle(partial)
                 : ((StorageGauge) entity).needle(partial);
+        state.ink = DialDetail.ink(entity instanceof StorageGauge);
         state.facing = entity.getBlockState().getValue(ProbeBlock.FACING);
         var pos = entity.getBlockPos();
         double distanceSq = entity.getLevel() != net.minecraft.client.Minecraft.getInstance().level
@@ -102,7 +104,7 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T,
                 poses.scale(size, -size, size);
                 collector.submitText(poses, -width * 0.5f, -4, net.minecraft.network.chat.Component.literal(words[i])
                         .getVisualOrderText(), false, net.minecraft.client.gui.Font.DisplayMode.NORMAL, state.lightCoords,
-                        0xFFFFEACA, 0, 0);
+                        state.ink, 0, 0);
                 poses.popPose();
             }
             poses.popPose();
@@ -117,7 +119,7 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T,
             poses.scale(size, -size, size);
             collector.submitText(poses, -width * 0.5f, -4, net.minecraft.network.chat.Component.literal(state.label)
                     .getVisualOrderText(), false, net.minecraft.client.gui.Font.DisplayMode.NORMAL, state.lightCoords,
-                    0xFFFFEACA, 0, 0);
+                    state.ink, 0, 0);
             poses.popPose();
         }
         if (!state.far) poses.mulPose(Axis.ZP.rotationDegrees(240 * state.fraction - 120));

@@ -26,6 +26,11 @@ final class DialDetail {
 
     private DialDetail() {}
 
+    // The three foundation storage dials use pale enamel. The add-ons use dark glass.
+    static int ink(boolean enamel) {
+        return enamel ? 0xFF19151A : 0xFFFFEACA;
+    }
+
     /** Compact lettering on the glass uses the measured amount, even on a capacity dial. */
     static String legend(Reading reading, Instrument instrument) {
         if (!reading.available()) return "";

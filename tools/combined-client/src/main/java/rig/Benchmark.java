@@ -22,6 +22,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class Benchmark {
     public static volatile boolean hidePointers;
     private static long packets, bytes;
+    private static final boolean SHARED = "1".equals(System.getenv("RIG_SHARED_GRIDS"));
     private static final int[] COUNTS = {10, 100, 1000};
     private final long[] samples = new long[100];
     private final Rig rig;
@@ -63,6 +64,7 @@ public final class Benchmark {
             if (stage == 0) {
                 hidePointers = "1".equals(System.getenv("RIG_HIDE_POINTERS"));
                 System.out.println("RIG hidePointers " + hidePointers);
+                System.out.println("RIG sharedGrids " + SHARED);
                 event.getServer().getPlayerList().getPlayers().getFirst()
                         .teleportTo(world, 0, 126.9, 21, 180f, 0f);
                 for (int i = 0; i < rig.probes.length; i++) {
@@ -88,6 +90,18 @@ public final class Benchmark {
         }
         if (count == 1000 && instrumented && time == 44) captureWall = true;
         if (time == 65) {
+            var grids = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+            for (int i = 0; i < count; i++) {
+                if (kind(i) != 2) continue;
+                var node = GridHelper.getExposedNode(world, position(i), Direction.SOUTH);
+                if (node == null || !node.isActive()) throw new AssertionError("Inactive drive " + i);
+                grids.add(node.getGrid());
+            }
+            // The wall grows outward from row 0. Split every five rows
+            // to stay within the eight-channel limit of an ad hoc grid.
+            int expected = SHARED && count == 1000 ? 40 : SHARED ? Math.min(count / 5, 8) : count / 5;
+            if (grids.size() != expected) throw new AssertionError("Expected " + expected + " ME grids, saw " + grids.size());
+            System.out.println("RIG grid count " + grids.size());
             System.gc();
             heap = Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();
         }
@@ -157,11 +171,17 @@ public final class Benchmark {
         }
     }
 
-    // Alternate each row to keep ME networks and storage controllers independent.
+    // Shared rows align vertical columns of ME drives and energy cells. Keep
+    // RS controllers apart in either layout.
     private static int kind(int i) {
-        return (row(i) % 2 == 0 ? EVEN : ODD)[i % 5];
+        int y = row(i);
+        if (SHARED && Math.floorMod(y + 2, 10) >= 5)
+            return (y % 2 == 0 ? SHIFT_EVEN : SHIFT_ODD)[i % 5];
+        return (y % 2 == 0 ? EVEN : SHARED ? CONNECTED : ODD)[i % 5];
     }
 
+    private static final int[] SHIFT_EVEN = {4, 5, 0, 1, 2}, SHIFT_ODD = {5, 0, 4, 1, 2};
+    private static final int[] CONNECTED = {1, 2, 5, 4, 0};
     private static final int[] EVEN = {1, 2, 4, 0, 5}, ODD = {0, 5, 1, 2, 4};
 
     private static int row(int i) {

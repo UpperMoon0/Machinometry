@@ -85,7 +85,7 @@ if (project.hasProperty('smoke')) {
             runtimeOnly fg.deobf('maven.modrinth:opencomputers:J90kUiyR')
         }
     }
-    sourceSets.main.java.srcDir 'src/smoke/java'
+    sourceSets.main.java.srcDirs += ['src/smoke/java', '../../tools/legacy-client/src']
     minecraft.runs {
         client {
             workingDirectory project.file('build/smoke')

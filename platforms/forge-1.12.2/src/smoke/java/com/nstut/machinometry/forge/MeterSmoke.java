@@ -1,5 +1,6 @@
 package com.nstut.machinometry.forge;
 
+import com.nstut.machinometry.api.VisualSmoke;
 import com.nstut.machinometry.api.ProbeBlockEntity;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
@@ -23,14 +24,41 @@ public final class MeterSmoke {
     private static BlockPos chest;
     static volatile boolean passed;
 
+    // Wait for the client to see an empty chest before changing the server inventory.
+    private static void prepareDisplay(WorldServer level) {
+        BlockPos dial = chest.add(7, 2, 0);
+        if (VisualSmoke.stage == VisualSmoke.Stage.PLACE) {
+            for (int x = -2; x <= 2; x++) for (int z = -4; z <= 1; z++)
+                level.setBlockState(dial.add(x, -2, z), Blocks.STONE.getDefaultState());
+            level.setBlockState(dial.south(), Blocks.CHEST.getDefaultState());
+            level.setBlockState(dial, ForgeRegistries.BLOCKS.getValue(
+                    new ResourceLocation("machinometry:inventory_gauge")).getDefaultState());
+            level.getMinecraftServer().getPlayerList().getPlayers().get(0).connection.setPlayerLocation(
+                    dial.getX() + 0.5, dial.getY() - 1, dial.getZ() - 2.5, 0, 2);
+            VisualSmoke.display = dial;
+            VisualSmoke.stage = VisualSmoke.Stage.EMPTY;
+        } else if (VisualSmoke.stage == VisualSmoke.Stage.FILL) {
+            net.minecraft.tileentity.TileEntityChest inventory =
+                    (net.minecraft.tileentity.TileEntityChest) level.getTileEntity(dial.south());
+            for (int slot = 0; slot < 18; slot++)
+                inventory.setInventorySlotContents(slot, new ItemStack(Blocks.STONE, 64));
+            VisualSmoke.stage = VisualSmoke.Stage.FILLED;
+        }
+    }
+
     private static void check(boolean valid, String message) {
         if (!valid) throw new AssertionError(message);
     }
 
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || !Boolean.getBoolean("machinometry.smoke") || passed) return;
+        if (event.phase != TickEvent.Phase.END || !Boolean.getBoolean("machinometry.smoke")) return;
         WorldServer level = FMLCommonHandler.instance().getMinecraftServerInstance().getWorld(0);
         if (level == null || (!level.getMinecraftServer().isDedicatedServer() && level.playerEntities.isEmpty())) return;
+        if (passed) {
+            if (VisualSmoke.ENABLED && !level.getMinecraftServer().isDedicatedServer())
+                prepareDisplay(level);
+            return;
+        }
         if (chest == null) chest = level.getSpawnPoint().add(3, 4, 0);
         BlockPos gauge = chest.north();
         BlockPos flow = chest.south();

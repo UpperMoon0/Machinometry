@@ -1,5 +1,6 @@
 package com.nstut.machinometry.forge;
 
+import com.nstut.machinometry.api.VisualSmoke;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screen.MainMenuScreen;
 import net.minecraft.util.registry.DynamicRegistries;
@@ -13,10 +14,34 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = "machinometry", value = Dist.CLIENT)
 public final class ClientSmoke {
     private static boolean started;
+    private static final VisualSmoke inspection = new VisualSmoke();
+
+    private static void capture(Minecraft client, String name) throws java.io.IOException {
+        java.io.File file = new java.io.File(name + ".png");
+        try (net.minecraft.client.renderer.texture.NativeImage frame = net.minecraft.util.ScreenShotHelper.takeScreenshot(
+                client.getWindow().getWidth(), client.getWindow().getHeight(), client.getMainRenderTarget())) {
+            frame.writeToFile(file);
+        }
+    }
+
+    private static boolean inspect(Minecraft client) {
+        Object dial = VisualSmoke.display == null || client.level == null ? null
+                : client.level.getBlockEntity(VisualSmoke.display);
+        return inspection.inspect(dial, client.screen, "ChestScreen", name -> capture(client, name), () -> {
+            if (!(client.hitResult instanceof net.minecraft.util.math.BlockRayTraceResult)
+                    || !VisualSmoke.display.equals(((net.minecraft.util.math.BlockRayTraceResult) client.hitResult).getBlockPos()))
+                throw new AssertionError("Gauge outside crosshair");
+            client.player.inventory.selected = 8;
+            client.gameMode.useItemOn(client.player, client.level, net.minecraft.util.Hand.MAIN_HAND,
+                    (net.minecraft.util.math.BlockRayTraceResult) client.hitResult);
+        });
+    }
+
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
         if (!Boolean.getBoolean("machinometry.smoke") || event.phase != TickEvent.Phase.END) return;
         Minecraft client = Minecraft.getInstance();
         if (MeterSmoke.passed) {
+            if (VisualSmoke.ENABLED && !inspect(client)) return;
             client.stop();
         } else if (!started && client.screen instanceof MainMenuScreen) {
             started = true;

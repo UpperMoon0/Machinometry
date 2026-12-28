@@ -59,3 +59,5 @@ apply from: '../../shared/fabric/cc.gradle'
 sourceSets.main.java.srcDirs += ['../../shared/redstone/common', '../../shared/redstone/1.21.1']
 
 apply from: '../../shared/fabric/openui.gradle'
+
+apply from: '../../shared/gameTest/tests.gradle'

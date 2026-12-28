@@ -1,5 +1,6 @@
 package com.nstut.machinometry.forge;
 
+import com.nstut.machinometry.api.VisualSmoke;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.world.*;
@@ -11,11 +12,31 @@ import net.minecraftforge.fml.relauncher.Side;
 @Mod.EventBusSubscriber(modid = "machinometry", value = Side.CLIENT)
 public final class ClientSmoke {
     private static boolean started;
+    private static final VisualSmoke inspection = new VisualSmoke();
+
+    private static void capture(Minecraft client, String name) throws java.io.IOException {
+        java.io.File file = new java.io.File(name + ".png");
+        javax.imageio.ImageIO.write(net.minecraft.util.ScreenShotHelper.createScreenshot(
+                    client.displayWidth, client.displayHeight, client.getFramebuffer()), "png", file);
+    }
+
+    private static boolean inspect(Minecraft client) {
+        Object dial = VisualSmoke.display == null || client.world == null ? null
+                : client.world.getTileEntity(VisualSmoke.display);
+        return inspection.inspect(dial, client.currentScreen, "GuiChest", name -> capture(client, name), () -> {
+            if (client.objectMouseOver == null || !VisualSmoke.display.equals(client.objectMouseOver.getBlockPos()))
+                throw new AssertionError("Gauge outside crosshair");
+            client.player.inventory.currentItem = 8;
+            client.playerController.processRightClickBlock(client.player, client.world, VisualSmoke.display,
+                    net.minecraft.util.EnumFacing.NORTH, client.objectMouseOver.hitVec, net.minecraft.util.EnumHand.MAIN_HAND);
+        });
+    }
 
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
         if (!Boolean.getBoolean("machinometry.smoke") || event.phase != TickEvent.Phase.END) return;
         Minecraft client = Minecraft.getMinecraft();
         if (MeterSmoke.passed) {
+            if (VisualSmoke.ENABLED && !inspect(client)) return;
             client.shutdown();
         } else if (!started && client.currentScreen instanceof GuiMainMenu) {
             started = true;

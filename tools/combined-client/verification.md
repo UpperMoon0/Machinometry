@@ -87,6 +87,8 @@ The 1,000-gauge slowdown persists without dynamic dials. The variation in baseli
 
 ### Remaining coverage
 
+See [the later matrix run](matrix.md) for expanded machine, network, legacy interface and six-direction coverage.
+
 | Tracker | Still needed for acceptance |
 |---|---|
 | Foundation #3–5 | Repeat the full contract with one final binary per loader, compare every automation surface against the same tick and verify restart, permission and network changes. |

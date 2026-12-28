@@ -11,3 +11,4 @@ log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 sh "$module/gradlew" -p "$module" --no-daemon -Psmoke runClient -x downloadAssets "$@" 2>&1 | tee "$log"
 grep -Eq '(MACHINOMETRY_.*1122.*_PASS|AE2_1122_DRIVE_PASS)' "$log"
+if [[ -n "${MACHINOMETRY_VISUAL:-}" ]]; then grep -q MACHINOMETRY_VISUAL_PASS "$log"; fi

@@ -49,6 +49,14 @@ Fabric fluid readings use droplets (81,000 per bucket) and Fabric energy
 readings use Team Reborn units. Legacy Forge displays differ from modern
 ones. Use a connected computer for exact values.
 
+### Optional pack for large panels
+
+On Minecraft 1.21.1, put [Dense Factories](docs/packs/Machinometry-Dense-1.21.1.zip)
+in your client’s resource packs folder and enable it above the mod resources.
+It combines flat surfaces on gauge housings while keeping the dial and its
+animation. Disable it if you use custom gauge textures. Very large walls
+can still slow down rendering.
+
 ## In-game help
 
 Hover over an instrument in your inventory. With **Ponder**, hold **W** for a mounting demonstration. With **GuideME**, hold **G** for the instrument page and crafting recipe. Use the keys shown in your tooltip if you changed the bindings. In **JEI**, press **R** over the instrument to open its recipe.

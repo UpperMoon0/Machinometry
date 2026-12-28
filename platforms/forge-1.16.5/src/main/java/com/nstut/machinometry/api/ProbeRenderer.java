@@ -82,6 +82,7 @@ public final class ProbeRenderer<T extends ProbeBlockEntity> extends TileEntityR
             default: break;
         }
         poses.translate(0, 0, entity instanceof MachinometryForge.FlowMeterBlockEntity ? -0.51 : -0.385);
+        int ink = DialDetail.ink(block.instrument.id().startsWith("machinometry:"));
         if (fraction < 0) {
             FontRenderer font = client.font;
             int vertical = face.getStepY();
@@ -96,7 +97,7 @@ public final class ProbeRenderer<T extends ProbeBlockEntity> extends TileEntityR
                 int width = font.width(words[i]);
                 float size = DialDetail.nameplateScale(width);
                 poses.scale(size, -size, size);
-                font.drawInBatch(words[i], -width * 0.5f, -4, 0xFFFFEACA, false,
+                font.drawInBatch(words[i], -width * 0.5f, -4, ink, false,
                         poses.last().pose(), buffers, false, 0, light);
                 poses.popPose();
             }
@@ -111,7 +112,7 @@ public final class ProbeRenderer<T extends ProbeBlockEntity> extends TileEntityR
             int width = font.width(entity.legend());
             float size = DialDetail.legendScale(width);
             poses.scale(size, -size, size);
-            font.drawInBatch(entity.legend(), -width * 0.5f, -4, 0xFFFFEACA, false,
+            font.drawInBatch(entity.legend(), -width * 0.5f, -4, ink, false,
                     poses.last().pose(), buffers, false, 0, light);
             poses.popPose();
         }

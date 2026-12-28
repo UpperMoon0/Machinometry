@@ -46,13 +46,17 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
     int signal;
     float previous = -1;
     private float needleTarget = -1;
-    long changedAt;
+    // Server time synchronizations can jump by more than the whole sweep on a slow client.
+    private int sweepTicks;
 
     public ProbeBlockEntity() { this(MachinometryForge.TYPE.get()); }
     protected ProbeBlockEntity(TileEntityType<?> type) { super(type); }
 
     @Override public void tick() {
-        if (level != null && !level.isClientSide && getBlockState().getBlock() instanceof ProbeBlock)
+        if (level == null) return;
+        if (level.isClientSide) {
+            if (sweepTicks < 5) sweepTicks++;
+        } else if (getBlockState().getBlock() instanceof ProbeBlock)
             tick((ProbeBlock) getBlockState().getBlock(), getBlockState());
     }
 
@@ -213,7 +217,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
     float needle(float partial) {
         float target = needleTarget;
         if (previous < 0 || target < 0) return target;
-        float t = Math.max(0, Math.min(1, (level.getGameTime() - changedAt + partial) / 5f));
+        float t = Math.max(0, Math.min(1, (sweepTicks + partial) / 5f));
         return previous + (target - previous) * t * t * (3 - 2 * t);
     }
 
@@ -228,7 +232,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
             powerMask = tag.getInt("PowerMask");
             signal = tag.getInt("Signal");
             previous = needle(0);
-            changedAt = level.getGameTime();
+            sweepTicks = 0;
             displayedWindow = tag.getInt("RateWindow");
             displayAlarm = tag.getBoolean("RateAlarm");
             current = tag.getBoolean("Available")

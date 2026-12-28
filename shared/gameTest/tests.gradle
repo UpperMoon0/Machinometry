@@ -1,0 +1,52 @@
+if (providers.gradleProperty('gameTests').isPresent()) {
+    def loader = projectDir.name.split('-')[0]
+    sourceSets.main.java.srcDirs '../../shared/gameTest/common', "../../shared/gameTest/${loader}"
+    if (loader == 'fabric') {
+        processResources {
+            inputs.property 'gameTests', true
+            filesMatching('fabric.mod.json') {
+                filter { line -> line.replace('"entrypoints": {', '"entrypoints": { "fabric-gametest": ["com.nstut.machinometry.checks.PanelTest"],') }
+            }
+        }
+        loom.runs {
+            gameTestServer {
+                server()
+                vmArg '-Dfabric-api.gametest'
+                vmArg '-Dfabric-api.gametest.report-file=reports/gametest.xml'
+            }
+        }
+    } else {
+        sourceSets.main.resources.srcDir "../../shared/gameTest/resources/${loader}"
+        if (loader == 'forge') {
+            minecraft.runs {
+                gameTestServer {
+                    property 'forge.enabledGameTestNamespaces', 'machinometry'
+                    mods { machinometry { source sourceSets.main } }
+                }
+            }
+        } else {
+            neoForge.runs {
+                gameTestServer {
+                    type = 'gameTestServer'
+                    systemProperty 'neoforge.enabledGameTestNamespaces', 'machinometry'
+                }
+            }
+            tasks.matching { it.name == 'prepareGameTestServerRun' }.configureEach {
+                assetProperties.fileValue(project.file('../../shared/gameTest/server-assets.properties'))
+            }
+        }
+    }
+    // NeoForge can exit successfully when discovery finds no test functions.
+    tasks.matching { it.name == 'runGameTestServer' }.configureEach {
+        long started
+        doFirst { started = System.currentTimeMillis() }
+        doLast {
+            def report = new File(workingDir, 'logs/latest.log')
+            if (!report.isFile() || report.lastModified() < started ||
+                    !report.getText('UTF-8').contains('All 2 required tests passed')) {
+                throw new GradleException("Missing successful foundation GameTest report in ${report}")
+            }
+        }
+    }
+    tasks.withType(Jar).configureEach { doFirst { throw new GradleException('Build releases without -PgameTests') } }
+}

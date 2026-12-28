@@ -79,7 +79,7 @@ if (providers.gradleProperty('smoke').isPresent()) {
     if (providers.gradleProperty('computerSmoke').isPresent()) {
         dependencies { runtimeOnly fg.deobf('org.squiddev:cc-tweaked-1.16.5:1.101.3') { transitive = false } }
     }
-    sourceSets.main.java.srcDir 'src/smoke/java'
+    sourceSets.main.java.srcDirs += ['src/smoke/java', '../../tools/legacy-client/src']
     minecraft.runs.client {
         workingDirectory project.file('build/smoke')
         property 'machinometry.smoke', 'true'

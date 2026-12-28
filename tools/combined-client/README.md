@@ -16,12 +16,22 @@ From this directory, using a dedicated test display with Xvfb and Mesa installed
 Xvfb :97 -screen 0 1280x800x24 -nolisten tcp &
 DISPLAY=:97 LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null \
   gradle --max-workers=2 -PrigLibraries=/absolute/path/to/jars runClient -x downloadAssets > inspection.log 2>&1
-python3 check.py inspection.log
+python3 check.py --timings inspection.log
 ```
 
 The fixture writes its own graphics settings into this project's private `run/options.txt` before every run. The empty asset index skips external assets including audio. Missing sound and icon warnings are expected. All instrument models and textures come from the installed JARs. Preserve the console log and all three PNGs from `run/screenshots` before another run.
 
 Check the six `RIG` readings against the screenshots. The panel faces south. A creative motor drives the tachometer, a powered ME grid has one occupied drive slot, one idle CPU and 4,000 iron ingots using 508 of 1,024 bytes. A basic chemical tank receives 32,000 mB of hydrogen, and the Refined Storage creative controller powers its own network.
+
+Use an idle worker for frame timing. The `--timings` option rejects stages
+outside 4–6 seconds for 100 ticks or with fewer than 20 complete frame
+intervals. Omitting it allows a functional smoke run under load.
+
+Set `RIG_SHARED_GRIDS=1` to align up to five drives per ME grid. The rig
+counts distinct live grids before each measurement. The 10, 100 and 1,000
+machine stages must have 2, 8 and 40 grids, compared with 2, 20 and 200
+in the independent layout. Each drive position issues the same request.
+The inventory of a shared grid chooses the actual destination cell.
 
 ## Interpreting the six BENCH rows
 
@@ -52,10 +62,13 @@ grep -E 'All [1-9][0-9]* required tests passed' server.log
 
 The server starts the six-machine panel, inserts 4,000 iron ingots and fills half the chemical tank. It checks the six readings and the comparator output, fills the remaining space, checks the alarm and then removes and replaces the tank. Removal must clear both outputs and invalidate the reading. A fresh empty tank must restore an available reading of zero.
 
-Two additional fixtures exercise committed transfers on live networks.
+The network fixtures exercise committed transfers, isolation and job state on live machines.
 
 - `GridBoundary` fills a powered ME fluid cell past capacity, tries another insertion, drains it and inserts both water and iron. It checks the simulation results, separate item and fluid rates, identical readings on two exposed faces, rejection on the drive bay, channel count and expiry to zero.
 - `TubeBoundary` gives a three-branch pressurized tube network 20 mB of hydrogen with only 3 mB of receiver space. Each observer must count 3 mB, then the remaining 17 mB when one tank has room. Adding observers must never multiply the accepted quantity.
+- `NetworkIsolation` powers two ME grids through quartz fiber, replaces it with a glass cable and restores the fiber. Each drive's insertion rate and occupied cell count must follow its current grid. A second test installs a Refined Storage Security Manager during disk activity, checks that public readings and history disappear, then removes it and checks that a fresh observation window starts.
+- `CraftingPanel` uses a pattern provider, crafting CPU and molecular assembler to turn 16 logs into 64 planks. Six gauges track the suspended job, its progress and backlog, the warning and CPU state, and the completion rate. The test checks the finished stock and waits for the completion reading to return to zero.
+- `StorageTasks` runs a Refined Storage plank order alongside an iron processing task with no furnace attached. The monitors must count both orders, identify a single blocked task and track the remaining order after the planks arrive. Cancelling the blocked task must return the ore and clear the warning.
 
 ## Two-client synchronization
 
@@ -167,8 +180,8 @@ redstone lamps and waits for their scheduled updates between masks.
 
 Run the combined client with `-PrigSide=inline` and the five instrument mods,
 Create, Mekanism, AE2 and Refined Storage plus their normal dependencies.
-The rig inserts items, water and energy through horizontal and vertical meters
+The rig inserts items, water and energy through meters facing all six directions
 into barrels, tanks and cubes. It verifies the synchronized client readings at
-idle, half scale, full scale and after stopping. Check the three captures in
+idle, half scale, full scale and after stopping. Check the 12 captures in
 `run-inline/screenshots` for direction, unit readability and obstruction by
 connected blocks. The fixture supplies the transfers. The meters remain passive.

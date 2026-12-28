@@ -72,3 +72,22 @@ to one integration. Keep alarm red separate from the unpowered materials.
 The fixed tray on each flow meter is the direction reference. Blue enters
 the tray and orange leaves it. Keep the same tray when rotating or mounting
 the meter vertically. The long-side display shows the direction in the world.
+
+## Dense factory pack
+
+From a directory containing the five repositories, run with Python 3.10+,
+Pillow (verification only) and JDK 17 or newer. Set the Minecraft version
+to match the client. Pass only the repositories whose gauges you use.
+
+```sh
+python3 Machinometry/tools/models/dense.py dense.zip --minecraft 1.21.1 Machinometry Machinometry-Create Machinometry-AE2 Machinometry-Mekanism Machinometry-Refined-Storage
+python3 Machinometry/tools/models/verify_dense.py dense.zip Machinometry Machinometry-Create Machinometry-AE2 Machinometry-Mekanism Machinometry-Refined-Storage
+```
+
+Put the ZIP in the client resourcepacks folder and enable it above the mod
+resources. Disable it when using third-party gauge textures. Each merged
+surface uses a baked copy of the original texels. The verifier checks position,
+orientation, depth and RGBA at each model pixel in both alarm states. The
+three inline meters keep their existing meshes. Server shapes, synchronization
+and animated pointers are unchanged. Selecting a pack format alone does
+not establish gameplay compatibility.

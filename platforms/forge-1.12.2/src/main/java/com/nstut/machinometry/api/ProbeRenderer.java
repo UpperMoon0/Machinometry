@@ -78,6 +78,7 @@ public final class ProbeRenderer extends TileEntitySpecialRenderer<ProbeBlockEnt
         // Inline port faces reach the block boundary. Gauge faces are recessed two pixels.
         GlStateManager.translate(0, 0, ((ProbeBlock) state.getBlock()).inline() ? -0.505 : -0.385);
         GlStateManager.rotate(180, 0, 1, 0);
+        int ink = DialDetail.ink(((ProbeBlock) state.getBlock()).instrument.id().startsWith("machinometry:"));
         if (fraction < 0) {
             if (dx * dx + dy * dy + dz * dz < DialDetail.LEGEND * DialDetail.LEGEND) {
                 if (face.getYOffset() != 0) GlStateManager.rotate(DialDetail.plateRotation(
@@ -90,7 +91,7 @@ public final class ProbeRenderer extends TileEntitySpecialRenderer<ProbeBlockEnt
                     float scale = DialDetail.nameplateScale(width);
                     GlStateManager.translate(0, words.length == 1 ? 0 : 0.068 - i * 0.136, 0);
                     GlStateManager.scale(scale, -scale, scale);
-                    Minecraft.getMinecraft().fontRenderer.drawString(words[i], -width / 2, -4, 0xFFFFEACA);
+                    Minecraft.getMinecraft().fontRenderer.drawString(words[i], -width / 2, -4, ink);
                     GlStateManager.popMatrix();
                 }
             }
@@ -115,7 +116,7 @@ public final class ProbeRenderer extends TileEntitySpecialRenderer<ProbeBlockEnt
             float scale = DialDetail.legendScale(width);
             GlStateManager.translate(0, -0.169, 0);
             GlStateManager.scale(scale, -scale, scale);
-            Minecraft.getMinecraft().fontRenderer.drawString(entity.legend(), -width / 2, -4, 0xFFFFEACA);
+            Minecraft.getMinecraft().fontRenderer.drawString(entity.legend(), -width / 2, -4, ink);
             GlStateManager.popMatrix();
         }
         GlStateManager.rotate(120 - 240 * fraction, 0, 0, 1);

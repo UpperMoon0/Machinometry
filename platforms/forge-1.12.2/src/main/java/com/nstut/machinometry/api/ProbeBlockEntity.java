@@ -45,11 +45,15 @@ public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerR
     int signal;
     float previous = -1;
     private float needleTarget = -1;
-    long changedAt;
+    // Server time synchronizations can jump by more than the whole sweep on a slow client.
+    private int sweepTicks;
 
 
     @Override public void update() {
-        if (world != null && !world.isRemote && world.getBlockState(pos).getBlock() instanceof ProbeBlock)
+        if (world == null) return;
+        if (world.isRemote) {
+            if (sweepTicks < 5) sweepTicks++;
+        } else if (world.getBlockState(pos).getBlock() instanceof ProbeBlock)
             tick((ProbeBlock) world.getBlockState(pos).getBlock(), world.getBlockState(pos));
     }
 
@@ -186,7 +190,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerR
     float needle(float partial) {
         float target = needleTarget;
         if (previous < 0 || target < 0) return target;
-        float t = Math.max(0, Math.min(1, (world.getTotalWorldTime() - changedAt + partial) / 5f));
+        float t = Math.max(0, Math.min(1, (sweepTicks + partial) / 5f));
         return previous + (target - previous) * t * t * (3 - 2 * t);
     }
 
@@ -202,7 +206,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerR
             powerMask = tag.getInteger("PowerMask");
             signal = tag.getInteger("Signal");
             previous = needle(0);
-            changedAt = world.getTotalWorldTime();
+            sweepTicks = 0;
             displayedWindow = tag.getInteger("RateWindow");
             displayAlarm = tag.getBoolean("RateAlarm");
             current = tag.getBoolean("Available")
