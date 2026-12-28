@@ -28,6 +28,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity 
     private int threshold = 100;
     private String legend = "";
     String legend() { return legend; }
+    private boolean initialized;
     int signal;
     float previous = -1;
     private float needleTarget = -1;
@@ -77,13 +78,14 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity 
         if (alarm != state.getValue(ProbeBlock.POWERED)) {
             server.setBlockAndUpdate(worldPosition, state.setValue(ProbeBlock.POWERED, alarm));
         }
-        if (changed) {
+        if (!initialized || changed) {
             int output = next.signal(block.instrument);
-            if (signal != output) {
+            if (!initialized || signal != output) {
                 signal = output;
                 server.updateNeighbourForOutputSignal(worldPosition, block);
             }
-            server.sendBlockUpdated(worldPosition, state, getBlockState(), 2);
+            initialized = true;
+            if (changed) server.sendBlockUpdated(worldPosition, state, getBlockState(), 2);
         }
     }
 
