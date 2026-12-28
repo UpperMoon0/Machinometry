@@ -6,6 +6,7 @@ license="All Rights Reserved"
 modId="machinometry"
 version="${file.jarVersion}"
 displayName="Machinometry"
+logoFile="assets/machinometry/logo.png"
 description="Physical transfer meters and storage gauges for industrial systems."
 
 [[dependencies.machinometry]]

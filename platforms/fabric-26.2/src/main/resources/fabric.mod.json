@@ -3,6 +3,7 @@
   "id": "machinometry",
   "version": "${version}",
   "name": "Machinometry",
+  "icon": "assets/machinometry/logo.png",
   "description": "Dedicated factory meters and gauges for item, fluid, and energy systems.",
   "authors": [
     "UpperMoon0"

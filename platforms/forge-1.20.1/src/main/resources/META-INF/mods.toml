@@ -5,6 +5,7 @@ license="All Rights Reserved"
 modId="machinometry"
 version="${file.jarVersion}"
 displayName="Machinometry"
+logoFile="assets/machinometry/logo.png"
 description='''Dedicated factory meters and gauges for item, fluid, and energy systems.'''
 [[dependencies.machinometry]]
 modId="forge"

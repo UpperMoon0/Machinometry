@@ -1,3 +1,5 @@
+<img src="shared/resources/assets/machinometry/logo.png" alt="Machinometry gauge" width="96" align="right">
+
 # Machinometry
 
 Mount a gauge against a tank, inventory or battery to see how full it is.

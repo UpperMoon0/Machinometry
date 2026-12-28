@@ -62,7 +62,7 @@ tasks.withType(PublishToMavenRepository).configureEach { dependsOn 'reobfJar' }
 // 1.12 resolves blockstate models relative to models/block and keeps recipes in assets.
 processResources {
     from('../../shared/resources') {
-        include 'assets/machinometry/models/**', 'assets/machinometry/textures/**'
+        include 'assets/machinometry/models/**', 'assets/machinometry/textures/**', 'assets/machinometry/logo.png'
     }
     from('../../shared/resources') {
         include 'assets/machinometry/blockstates/**'
