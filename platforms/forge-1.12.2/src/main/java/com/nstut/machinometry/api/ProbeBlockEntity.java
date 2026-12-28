@@ -19,6 +19,8 @@ public class ProbeBlockEntity extends TileEntity implements ITickable {
     private final History history = new History(60);
     private WeakReference<TileEntity> lastTarget = new WeakReference<>(null);
     private EnumFacing lastFace;
+    // Compare the source's weak handle, never retain the machine itself.
+    private WeakReference<?> mirroredTarget;
     private long lastLocalPoll = Long.MIN_VALUE;
     private String identity = "";
     private String sourceId = "";
@@ -41,6 +43,9 @@ public class ProbeBlockEntity extends TileEntity implements ITickable {
 
     public Reading reading() { return current; }
 
+    /** Server-side samples in the current uninterrupted series. */
+    public int sampleCount() { return history.size(); }
+
     private Instrument instrument() { return ((ProbeBlock) world.getBlockState(pos).getBlock()).instrument; }
 
     void tick(ProbeBlock block, IBlockState state) {
@@ -59,6 +64,11 @@ public class ProbeBlockEntity extends TileEntity implements ITickable {
         Reading next;
         if (sourcePos != null) {
             ProbeBlockEntity source = machine instanceof ProbeBlockEntity ? (ProbeBlockEntity) machine : null;
+            WeakReference<?> observed = source == null ? null : source.lastTarget;
+            if (mirroredTarget != observed) {
+                history.add(Reading.unavailable());
+                mirroredTarget = observed;
+            }
             next = source != null && source.sourcePos == null && sourceId.equals(source.identity)
                     && PanelLink.fresh(source.lastLocalPoll, now, block.interval)
                     && instrument().id().equals(source.instrument().id())

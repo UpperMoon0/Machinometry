@@ -33,7 +33,7 @@ public final class ServerPanel {
         return BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id));
     }
 
-    @GameTest(template = "empty", timeoutTicks = 260)
+    @GameTest(template = "empty", timeoutTicks = 320)
     public static void combined(GameTestHelper test) {
         var world = test.getLevel();
         var origin = new BlockPos(1, 2, 3);
@@ -98,10 +98,20 @@ public final class ServerPanel {
                     "Empty replacement tank should report zero");
             outputs(test, dial, 0, false);
             test.assertTrue(receiver.reading().available(), "Remote missed restored tank");
+            // No tick intervenes between removal and replacement. The local
+            // sample remains valid but now belongs to a different machine.
+            test.setBlock(tank, Blocks.AIR);
+            test.setBlock(tank, block(machines[4]));
+            fill(test, tank);
+        });
+        test.runAfterDelay(250, () -> {
+            test.assertTrue(receiver.reading().available() && receiver.reading().value().intValueExact() == 32000,
+                    "Receiver did not follow immediate replacement");
+            test.assertTrue(receiver.sampleCount() > 0 && receiver.sampleCount() <= 3, "Mixed histories across tank replacement");
             test.setBlock(dial, Blocks.AIR);
             test.setBlock(dial, block(instruments[4]).defaultBlockState().setValue(ProbeBlock.FACING, Direction.SOUTH));
         });
-        test.runAfterDelay(250, () -> {
+        test.runAfterDelay(280, () -> {
             test.assertTrue(!receiver.reading().available(), "Replaced source silently reclaimed its receivers");
             test.succeed();
         });
