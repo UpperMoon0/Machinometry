@@ -9,6 +9,8 @@ import appeng.core.definitions.AEItems;
 import com.nstut.machinometry.api.ProbeBlock;
 import com.nstut.machinometry.api.ProbeBlockEntity;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import java.util.stream.Collectors;
 import mekanism.api.AutomationType;
 import mekanism.api.Action;
 import mekanism.common.registries.MekanismChemicals;
@@ -59,11 +61,15 @@ public final class Rig {
         if (!started && mc.screen instanceof TitleScreen && mc.getOverlay() == null) {
             started = true;
             var rules = new GameRules();
-            var settings = new LevelSettings("Inspection", GameType.SPECTATOR, false, Difficulty.PEACEFUL, true, rules, WorldDataConfiguration.DEFAULT);
+            var settings = new LevelSettings("Inspection", "catalogue".equals(side) ? GameType.CREATIVE : GameType.SPECTATOR, false, Difficulty.PEACEFUL, true, rules, WorldDataConfiguration.DEFAULT);
             mc.createWorldOpenFlows().createFreshLevel("Inspection-" + System.currentTimeMillis(), settings,
                 new WorldOptions(83, false, false), r -> r.registryOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).createWorldDimensions(), mc.screen);
         }
         if (mc.player == null || mc.level == null || mc.getSingleplayerServer() == null) return;
+        if ("catalogue".equals(side)) {
+            inspectTab(mc, ++ticks);
+            return;
+        }
         mc.options.hideGui = true;
         var server = mc.getSingleplayerServer();
         int t = ++ticks;
@@ -114,5 +120,35 @@ public final class Rig {
             Screenshot.grab(mc.gameDirectory, "wall1000.png", mc.getMainRenderTarget(), msg -> System.out.println("RIG " + msg));
         }
         if (bench.done) mc.stop();
+    }
+
+    private static void inspectTab(Minecraft mc, int tick) {
+        if (tick == 45) {
+            var tab = BuiltInRegistries.CREATIVE_MODE_TAB.get(ResourceLocation.parse("machinometry:instruments"));
+            if (tab == null) throw new AssertionError("Missing Machinometry tab");
+            // Preselect the tab so NeoForge opens the correct page even with other mods loaded.
+            try {
+                var selected = CreativeModeInventoryScreen.class.getDeclaredField("selectedTab");
+                selected.setAccessible(true);
+                selected.set(null, tab);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+            mc.setScreen(new CreativeModeInventoryScreen(mc.player, mc.level.enabledFeatures(), false));
+            var expected = BuiltInRegistries.ITEM.keySet().stream()
+                    .filter(key -> key.getNamespace().equals("machinometry") || key.getNamespace().startsWith("machinometry_"))
+                    .collect(Collectors.toSet());
+            var actual = tab.getDisplayItems().stream().map(stack -> BuiltInRegistries.ITEM.getKey(stack.getItem())).toList();
+            if (!tab.getDisplayName().getString().equals("Machinometry") || expected.size() != actual.size()
+                    || !actual.containsAll(expected) || actual.size() < 6
+                    || !actual.subList(0, 6).stream().allMatch(id -> id.getNamespace().equals("machinometry"))) {
+                throw new AssertionError("Catalogue mismatch " + actual + " expected " + expected);
+            }
+            System.out.println("RIG catalogue " + actual.stream().collect(
+                    Collectors.groupingBy(ResourceLocation::getNamespace, Collectors.counting())));
+        }
+        if (tick == 80) Screenshot.grab(mc.gameDirectory, "catalogue.png", mc.getMainRenderTarget(),
+                msg -> System.out.println("RIG " + msg));
+        if (tick == 105) mc.stop();
     }
 }

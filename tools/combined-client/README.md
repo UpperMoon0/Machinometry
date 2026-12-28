@@ -66,3 +66,11 @@ mismatched dial and a chain, checks comparator and alarm outputs, removes and
 restores the machine and verifies that replacing the source breaks the link.
 The network test waits for the remote client to observe matching values and
 alarm states on both dials at every transition, including unavailable and zero.
+
+## Creative inventory
+
+Add `-PrigSide=catalogue` to the client command to create a fresh Creative
+world and open the Machinometry tab. This checks that the localized tab
+contains each registered ecosystem item exactly once, with the six foundation
+items first. Look for `RIG catalogue` in the log and inspect
+`run-catalogue/screenshots/catalogue.png` on a fresh run.

@@ -4,6 +4,11 @@ Mount a gauge against a tank, inventory or battery to see how full it is.
 Install a meter between two machines to count accepted transfers. The six
 base instruments work without any add-ons.
 
+In Creative mode, open the **Machinometry** tab with the Item Flow Meter icon.
+The six base instruments come first, followed by the instruments from each
+installed integration, grouped by mod. If the tab is hidden, use the page
+arrows above the inventory.
+
 | Instrument | What you can read |
 | --- | --- |
 | Item Flow Meter | Committed item transfers and lifetime count |

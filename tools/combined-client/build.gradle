@@ -4,7 +4,7 @@ plugins {
 }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 def side = providers.gradleProperty('rigSide').getOrElse('benchmark')
-if (!(side in ['host', 'guest', 'benchmark'])) throw new GradleException('Unknown inspection side')
+if (!(side in ['host', 'guest', 'benchmark', 'catalogue'])) throw new GradleException('Unknown inspection side')
 def gameFolder = project.file(side == 'benchmark' ? 'run' : "run-${side}")
 neoForge {
     version = '21.1.240'

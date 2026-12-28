@@ -51,6 +51,21 @@ public final class MachinometryForge {
         return block instanceof Meter && ((Meter) block).kind.isFlowMeter();
     }
 
+    private static final ItemGroup INSTRUMENTS = new ItemGroup("machinometry") {
+        @Override public ItemStack makeIcon() {
+            return new ItemStack(ProbeBlock.BLOCKS.stream().filter(MachinometryForge::isFlow)
+                    .findFirst().orElseThrow(IllegalStateException::new));
+        }
+
+        @Override public void fillItemList(net.minecraft.util.NonNullList<ItemStack> items) {
+            ProbeBlock.BLOCKS.stream().filter(block -> block instanceof Meter)
+                    .map(ItemStack::new).forEach(items::add);
+            ProbeBlock.BLOCKS.stream().filter(block -> !(block instanceof Meter))
+                    .sorted(java.util.Comparator.comparing(block -> block.getRegistryName().toString()))
+                    .map(ItemStack::new).filter(stack -> !stack.isEmpty()).forEach(items::add);
+        }
+    };
+
     public MachinometryForge() {
         DeferredRegister<Block> blocks = DeferredRegister.create(ForgeRegistries.BLOCKS, "machinometry");
         DeferredRegister<Item> items = DeferredRegister.create(ForgeRegistries.ITEMS, "machinometry");

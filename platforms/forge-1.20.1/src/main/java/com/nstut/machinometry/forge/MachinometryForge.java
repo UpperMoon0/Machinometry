@@ -12,6 +12,10 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
+import com.nstut.machinometry.api.ProbeTypes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
@@ -69,6 +73,15 @@ public final class MachinometryForge {
 
     public MachinometryForge() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+        DeferredRegister<CreativeModeTab> tabs = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MOD_ID);
+        tabs.register("instruments", () -> CreativeModeTab.builder()
+                .title(Component.translatable("itemGroup.machinometry"))
+                .icon(() -> new ItemStack(ITEM_FLOW_METER.get()))
+                .displayItems((parameters, output) -> ProbeTypes.populateTab(output,
+                        ITEM_FLOW_METER.get(), FLUID_FLOW_METER.get(), ENERGY_FLOW_METER.get(),
+                        INVENTORY_GAUGE.get(), TANK_GAUGE.get(), ENERGY_GAUGE.get()))
+                .build());
+        tabs.register(bus);
         BLOCKS.register(bus);
         ITEMS.register(bus);
         BLOCK_ENTITIES.register("probe", com.nstut.machinometry.api.ProbeTypes::create);

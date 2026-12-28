@@ -1,6 +1,10 @@
 package com.nstut.machinometry.api;
 
+import java.util.Comparator;
 import java.util.Set;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Items;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -14,5 +18,14 @@ public final class ProbeTypes {
     public static BlockEntityType<ProbeBlockEntity> create() {
         return type = PlatformTypes.create();
     }
+
+    /** Resolve the live set at tab build time, after every add-on has registered its items. */
+    public static void populateTab(CreativeModeTab.Output output, Block... foundation) {
+        for (Block block : foundation) output.accept(block);
+        BLOCKS.stream().map(Block::asItem).filter(item -> item != Items.AIR).distinct()
+                .sorted(Comparator.comparing(item -> BuiltInRegistries.ITEM.getKey(item).toString()))
+                .forEach(output::accept);
+    }
+
     private ProbeTypes() {}
 }

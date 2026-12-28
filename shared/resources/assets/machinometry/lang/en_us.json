@@ -1,4 +1,5 @@
 {
+  "itemGroup.machinometry": "Machinometry",
   "config.jade.plugin_machinometry": "Machinometry",
   "config.jade.plugin_machinometry.reading": "Instrument reading",
   "machinometry.unavailable": "No reading",

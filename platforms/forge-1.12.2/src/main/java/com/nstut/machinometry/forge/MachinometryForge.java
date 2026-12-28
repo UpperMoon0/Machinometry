@@ -33,6 +33,18 @@ import net.minecraftforge.items.*;
 public final class MachinometryForge {
     public static final List<Block> METERS = new ArrayList<>();
 
+    private static final CreativeTabs INSTRUMENTS = new CreativeTabs("machinometry") {
+        @Override public ItemStack createIcon() { return new ItemStack(METERS.get(0)); }
+
+        @Override public void displayAllRelevantItems(NonNullList<ItemStack> items) {
+            for (Block block : METERS) items.add(new ItemStack(block));
+            net.minecraftforge.fml.common.registry.ForgeRegistries.BLOCKS.getValuesCollection().stream()
+                    .filter(block -> block instanceof ProbeBlock && !(block instanceof Meter))
+                    .sorted(java.util.Comparator.comparing(block -> block.getRegistryName().toString()))
+                    .map(ItemStack::new).filter(stack -> !stack.isEmpty()).forEach(items::add);
+        }
+    };
+
     @SubscribeEvent public static void blocks(RegistryEvent.Register<Block> event) {
         GameRegistry.registerTileEntity(ProbeBlockEntity.class, new ResourceLocation("machinometry", "probe"));
         GameRegistry.registerTileEntity(FlowMeterBlockEntity.class, new ResourceLocation("machinometry", "flow"));

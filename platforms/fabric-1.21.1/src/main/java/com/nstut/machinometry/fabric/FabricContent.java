@@ -1,6 +1,10 @@
 package com.nstut.machinometry.fabric;
 
 import com.nstut.machinometry.core.InstrumentKind;
+import com.nstut.machinometry.api.ProbeTypes;
+import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
@@ -33,6 +37,15 @@ final class FabricContent {
         registerBlock(InstrumentKind.INVENTORY_GAUGE, INVENTORY_GAUGE);
         registerBlock(InstrumentKind.TANK_GAUGE, TANK_GAUGE);
         registerBlock(InstrumentKind.ENERGY_GAUGE, ENERGY_GAUGE);
+
+        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, id("instruments"),
+                FabricItemGroup.builder()
+                        .title(Component.translatable("itemGroup.machinometry"))
+                        .icon(() -> new ItemStack(ITEM_FLOW_METER))
+                        .displayItems((parameters, output) -> ProbeTypes.populateTab(output,
+                                ITEM_FLOW_METER, FLUID_FLOW_METER, ENERGY_FLOW_METER,
+                                INVENTORY_GAUGE, TANK_GAUGE, ENERGY_GAUGE))
+                        .build());
 
         FLOW_METER_BLOCK_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, id("flow_meter"),
                 FabricBlockEntityTypeBuilder.create(FlowMeterBlockEntity::new,
