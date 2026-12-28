@@ -93,7 +93,7 @@ public final class MachinometryForge {
     private static class Meter extends ProbeBlock {
         final InstrumentKind kind;
         Meter(InstrumentKind kind) {
-            super(dial(kind), (level, target, side) -> gauge(kind, level, target, side), 5);
+            super(dial(kind), (level, target, side) -> gauge(kind, level, target, side), kind.isFlowMeter() ? 1 : 5);
             this.kind = kind;
         }
         @Override public DirectionProperty facing() { return BlockStateProperties.FACING; }
@@ -188,7 +188,8 @@ public final class MachinometryForge {
         }
 
         @Override protected Reading sample(ProbeBlock block, ServerWorld server, BlockPos pos, Direction side) {
-            return Reading.of(rateTracker.oneSecondRate());
+            int ticks = control.window();
+            return rateTracker.ready(ticks) ? Reading.of(rateTracker.reading(ticks)) : Reading.unavailable();
         }
 
         @Override public ITextComponent display() {

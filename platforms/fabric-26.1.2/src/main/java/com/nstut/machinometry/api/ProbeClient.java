@@ -10,5 +10,6 @@ public final class ProbeClient implements ClientModInitializer {
         }
         BlockEntityRendererRegistry.register(ProbeTypes.type, ProbeRenderer<ProbeBlockEntity>::new);
         BlockEntityRendererRegistry.register(ProbeTypes.gauge, ProbeRenderer::new);
+        BlockEntityRendererRegistry.register(ProbeTypes.flow, InlineRenderer::new);
     }
 }

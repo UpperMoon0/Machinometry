@@ -60,6 +60,7 @@ final class FabricContent {
                         INVENTORY_GAUGE, TANK_GAUGE, ENERGY_GAUGE).build());
 
         com.nstut.machinometry.api.ProbeTypes.gauge = GAUGE_BLOCK_ENTITY;
+        com.nstut.machinometry.api.ProbeTypes.flow = FLOW_METER_BLOCK_ENTITY;
         ItemStorage.SIDED.registerForBlockEntity((be, side) -> be.itemStorage(side), FLOW_METER_BLOCK_ENTITY);
         FluidStorage.SIDED.registerForBlockEntity((be, side) -> be.fluidStorage(side), FLOW_METER_BLOCK_ENTITY);
         EnergyStorage.SIDED.registerForBlockEntity((be, side) -> be.energyStorage(side), FLOW_METER_BLOCK_ENTITY);

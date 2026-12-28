@@ -40,6 +40,27 @@ public final class ProbeRenderer extends TileEntitySpecialRenderer<ProbeBlockEnt
         net.minecraft.util.math.Vec3d offset = net.minecraft.client.renderer.ActiveRenderInfo.getCameraPosition();
         double dx = offset.x - x - .5, dy = offset.y - y - .5, dz = offset.z - z - .5;
         net.minecraft.util.EnumFacing face = state.getValue(ProbeBlock.FACING);
+        if (entity.control().isFlow()) {
+            if (dx * dx + dy * dy + dz * dz > DialDetail.SOLID * DialDetail.SOLID) return;
+            net.minecraft.util.EnumFacing side = face.getYOffset() != 0 ? net.minecraft.util.EnumFacing.EAST : face.rotateY();
+            String label = entity.legend().isEmpty() ? "..." : entity.legend();
+            for (int i = 0; i < 2; i++, side = side.getOpposite()) {
+                String arrow = face == net.minecraft.util.EnumFacing.UP ? "↑" : face == net.minecraft.util.EnumFacing.DOWN ? "↓" : i == 0 ? "→" : "←";
+                String text = label + " " + arrow;
+                int width = Minecraft.getMinecraft().fontRenderer.getStringWidth(text);
+                float size = Math.min(.018f, .55f / width);
+                GlStateManager.pushMatrix();
+                GlStateManager.translate(x + .5, y + .5, z + .5);
+                GlStateManager.rotate(-side.getHorizontalAngle(), 0, 1, 0);
+                GlStateManager.translate(0, 0, .446);
+                GlStateManager.scale(size, -size, size);
+                GlStateManager.disableLighting();
+                Minecraft.getMinecraft().fontRenderer.drawString(text, -width / 2, -4, entity.rateColor());
+                GlStateManager.enableLighting();
+                GlStateManager.popMatrix();
+            }
+            return;
+        }
         if (!DialDetail.visible(dx, dy, dz, face.getXOffset(), face.getYOffset(), face.getZOffset())) return;
         GlStateManager.pushMatrix();
         GlStateManager.translate(x + 0.5, y + 0.5, z + 0.5);

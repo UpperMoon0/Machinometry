@@ -96,10 +96,13 @@ public final class WorkshopScenes implements PonderPlugin {
                     scene.world().modifyBlockEntity(util.grid().at(x, y, z - 1), ProbeBlockEntity.class,
                             entity -> entity.setPonderReading(example.sample));
                 } else {
-                    // Base instruments are loader-specific. Flow meters have a static face.
+                    // Base instruments are loader-specific.
                     boolean fabric = block.getClass().getPackageName().equals("com.nstut.machinometry.fabric");
                     example = WorkshopReading.base(id.getPath(), fabric);
-                    if (!plan.inline)
+                    if (plan.inline)
+                        scene.world().modifyBlockEntity(util.grid().at(x, y, z - 1),
+                                com.nstut.machinometry.api.InlineMeter.class, meter -> meter.showExample(example.label));
+                    else
                         scene.world().modifyBlockEntityNBT(util.select().position(x, y, z - 1),
                                 StorageGauge.class, tag -> tag.putInt("Fill", example.fill()));
                 }

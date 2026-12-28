@@ -55,6 +55,7 @@ public final class Rig {
         NeoForge.EVENT_BUS.addListener(bench::frame);
         NeoForge.EVENT_BUS.addListener(bench::pre);
         NeoForge.EVENT_BUS.addListener(bench::post);
+        if ("inline".equals(side)) NeoForge.EVENT_BUS.addListener(InlineInspection::drive);
     }
 
     private void tick(ClientTickEvent.Post event) {
@@ -69,6 +70,10 @@ public final class Rig {
         }
         if (mc.player == null || mc.level == null || mc.getSingleplayerServer() == null) return;
         if ("controls".equals(side)) return;
+        if ("inline".equals(side)) {
+            InlineInspection.tick(mc, ++ticks);
+            return;
+        }
         if ("guides".equals(side)) {
             GuideInspection.tick(mc, ++ticks);
             return;

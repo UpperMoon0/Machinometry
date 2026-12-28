@@ -48,6 +48,26 @@ public final class ProbeRenderer<T extends ProbeBlockEntity> extends TileEntityR
         double dz = camera.z - entity.getBlockPos().getZ() - .5;
         net.minecraft.util.Direction face = entity.getBlockState().getValue(block.facing());
         boolean scene = entity.getLevel() != client.level;
+        if (entity.control().isFlow()) {
+            if (!scene && dx * dx + dy * dy + dz * dz > DialDetail.SOLID * DialDetail.SOLID) return;
+            net.minecraft.util.Direction side = face.getStepY() != 0 ? net.minecraft.util.Direction.EAST : face.getClockWise();
+            String label = entity.legend().isEmpty() ? "..." : entity.legend();
+            for (int i = 0; i < 2; i++, side = side.getOpposite()) {
+                String arrow = face.getStepY() > 0 ? "↑" : face.getStepY() < 0 ? "↓" : i == 0 ? "→" : "←";
+                String text = label + " " + arrow;
+                int width = client.font.width(text);
+                float size = Math.min(.018f, .55f / width);
+                poses.pushPose();
+                poses.translate(.5, .5, .5);
+                poses.mulPose(Vector3f.YP.rotationDegrees(-side.toYRot()));
+                poses.translate(0, 0, .446);
+                poses.scale(size, -size, size);
+                client.font.drawInBatch(text, -width * .5f, -4, entity.rateColor(), false,
+                        poses.last().pose(), buffers, false, 0, light);
+                poses.popPose();
+            }
+            return;
+        }
         if (!scene && !DialDetail.visible(dx, dy, dz, face.getStepX(), face.getStepY(), face.getStepZ())) return;
         if (!scene && fraction < 0 && dx * dx + dy * dy + dz * dz >= DialDetail.LEGEND * DialDetail.LEGEND) return;
         poses.pushPose();

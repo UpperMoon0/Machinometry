@@ -59,7 +59,21 @@ public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerR
     /** Server-side samples in the current uninterrupted series. */
     public int sampleCount() { return history.size(); }
 
-    private Instrument instrument() { return ((ProbeBlock) world.getBlockState(pos).getBlock()).instrument; }
+    private int displayedWindow = 1;
+    private boolean displayAlarm;
+
+    private Instrument instrument() {
+        Instrument dial = ((ProbeBlock) world.getBlockState(pos).getBlock()).instrument;
+        if (!control.isFlow() || displayedWindow != 1) return dial;
+        return new Instrument(dial.id(), dial.unit().replace("/s", "/t"), dial.fullScale());
+    }
+
+    int rateColor() {
+        if (displayAlarm) return 0xFFFF8666;
+        if (!current.available()) return 0xFFFFCC63;
+        return current.value().signum() == 0 ? 0xFFCEDAEA : 0xFF68FFE0;
+    }
+
 
     void tick(ProbeBlock block, IBlockState state) {
         WorldServer server = (WorldServer) world;
@@ -69,17 +83,18 @@ public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerR
         if (due) {
             EnumFacing face = state.getValue(ProbeBlock.FACING);
             BlockPos target = pos.offset(face.getOpposite());
-            boolean loaded = server.isBlockLoaded(target);
+            boolean loaded = !control.isFlow() && server.isBlockLoaded(target);
             TileEntity machine = loaded ? server.getTileEntity(target) : null;
             if (lastFace != face || lastTarget.get() != machine) {
                 history.add(Reading.unavailable());
                 lastFace = face;
                 lastTarget = new WeakReference<>(machine);
             }
-            Reading next = loaded
+            Reading next = control.isFlow() || loaded
                     ? sample(block, server, target, face) : Reading.unavailable();
             history.add(next);
-            changed = !current.equals(next);
+            changed = !current.equals(next) || displayedWindow != control.window();
+            displayedWindow = control.window();
             current = next;
         }
         boolean outputChanged = sampleOutput(now, due);
@@ -148,6 +163,10 @@ public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerR
         tag.setInteger("Signal", signal);
         tag.setBoolean("Available", current.available());
         tag.setBoolean("Powered", powered);
+        if (control.isFlow()) {
+            tag.setInteger("RateWindow", displayedWindow);
+            tag.setBoolean("RateAlarm", control.powered());
+        }
         if (current.available()) {
             tag.setString("Value", current.value().toString());
             tag.setString("Capacity", current.capacity().toString());
@@ -175,6 +194,8 @@ public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerR
             signal = tag.getInteger("Signal");
             previous = needle(0);
             changedAt = world.getTotalWorldTime();
+            displayedWindow = tag.getInteger("RateWindow");
+            displayAlarm = tag.getBoolean("RateAlarm");
             current = tag.getBoolean("Available")
                     ? Reading.of(new BigDecimal(tag.getString("Value")), new BigDecimal(tag.getString("Capacity")))
                     : Reading.unavailable();

@@ -11,5 +11,6 @@ public final class ProbeClient {
     public static void register(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(ProbeTypes.type, ProbeRenderer<ProbeBlockEntity>::new);
         event.registerBlockEntityRenderer(com.nstut.machinometry.forge.MachinometryForge.GAUGE_BLOCK_ENTITY.get(), ProbeRenderer::new);
+        event.registerBlockEntityRenderer(com.nstut.machinometry.forge.MachinometryForge.FLOW_METER_BLOCK_ENTITY.get(), InlineRenderer::new);
     }
 }

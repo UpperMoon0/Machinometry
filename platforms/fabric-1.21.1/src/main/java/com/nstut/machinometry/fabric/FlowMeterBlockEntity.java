@@ -22,7 +22,7 @@ import team.reborn.energy.api.EnergyStorage;
 import java.util.Collections;
 import java.util.Iterator;
 
-final class FlowMeterBlockEntity extends BlockEntity implements com.nstut.machinometry.api.ComputerReadings.Source, com.nstut.machinometry.core.RedstoneControl.Target {
+final class FlowMeterBlockEntity extends com.nstut.machinometry.api.InlineMeter implements com.nstut.machinometry.api.ComputerReadings.Source, com.nstut.machinometry.core.RedstoneControl.Target {
     @Override public com.nstut.machinometry.core.RedstoneControl control() { return control; }
 
     @Override public java.util.Map<String, Object> computerReading() {
@@ -30,6 +30,8 @@ final class FlowMeterBlockEntity extends BlockEntity implements com.nstut.machin
     }
 
     final RedstoneControl control;
+    @Override public net.minecraft.nbt.CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider registries) { return displayTag(); }
+
     private final RateTracker rateTracker = new RateTracker();
     private final Storage<ItemVariant> itemInput = new ItemProxy(true);
     private final Storage<ItemVariant> itemOutput = new ItemProxy(false);
@@ -52,6 +54,7 @@ final class FlowMeterBlockEntity extends BlockEntity implements com.nstut.machin
         if (blockEntity.updateControl(level.getGameTime())) {
             InstrumentOutput.changed(level, blockEntity);
         }
+        blockEntity.publishRate(blockEntity.rateTracker, blockEntity.control, blockEntity.kind(), true);
     }
 
     boolean updateControl(long time) {
@@ -93,6 +96,7 @@ final class FlowMeterBlockEntity extends BlockEntity implements com.nstut.machin
     @Override
     protected void loadAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider lookup) {
         super.loadAdditional(tag, lookup);
+        if (readDisplay(tag.getString("RateLabel"), tag.getInt("RateColor"))) return;
         rateTracker.restoreTotal(tag.getLong("TotalTransferred"));
         rateTracker.resetRates();
         control.load(tag.getString("RedstoneControl"), 0);

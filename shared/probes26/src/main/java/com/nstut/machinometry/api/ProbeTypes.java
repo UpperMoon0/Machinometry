@@ -14,6 +14,7 @@ public final class ProbeTypes {
     static final Set<Block> BLOCKS = ConcurrentHashMap.newKeySet();
     public static BlockEntityType<ProbeBlockEntity> type;
     public static BlockEntityType<? extends StorageGauge> gauge;
+    public static BlockEntityType<? extends InlineMeter> flow;
 
     public static BlockEntityType<ProbeBlockEntity> create() {
         return type = PlatformTypes.create();

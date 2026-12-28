@@ -133,3 +133,13 @@ the server rule after closing, opens the gauge again and verifies that Cancel
 discards a new edit. It also checks that NeoForge text shadows remain disabled on all four fields.
 In `focus.png` check that the empty Full scale input has a clear caret with no placeholder. Inspect `sides.png`, `controls.png`, `controls-light.png` and the expanded Mode menu in
 `modes.png` under `run-controls/screenshots`.
+
+### Inline meter inspection
+
+Run the combined client with `-PrigSide=inline` and the five instrument mods,
+Create, Mekanism, AE2 and Refined Storage plus their normal dependencies.
+The rig inserts items, water and energy through horizontal and vertical meters
+into barrels, tanks and cubes. It verifies the synchronized client readings at
+idle, half scale, full scale and after stopping. Check the three captures in
+`run-inline/screenshots` for direction, unit readability and obstruction by
+connected blocks. The fixture supplies the transfers. The meters remain passive.

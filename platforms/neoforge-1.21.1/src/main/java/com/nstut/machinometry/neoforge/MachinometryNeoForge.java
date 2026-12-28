@@ -220,10 +220,12 @@ public final class MachinometryNeoForge {
         }
     }
 
-    public static final class FlowMeterBlockEntity extends BlockEntity implements ControlledInstrument {
+    public static final class FlowMeterBlockEntity extends com.nstut.machinometry.api.InlineMeter implements ControlledInstrument {
         @Override public java.util.Map<String, Object> computerReading() {
             return control.annotate(com.nstut.machinometry.api.ComputerReadings.flow(kind(), rateTracker, false, control.window()));
         }
+
+        @Override public net.minecraft.nbt.CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider registries) { return displayTag(); }
 
         private final RateTracker rateTracker = new RateTracker();
         private final RedstoneControl control;
@@ -256,6 +258,7 @@ public final class MachinometryNeoForge {
         public static void serverTick(Level level, BlockPos pos, BlockState state, FlowMeterBlockEntity blockEntity) {
             blockEntity.rateTracker.tick(level.getGameTime());
             if (blockEntity.sampleOutput(level.getGameTime())) publishOutput(level, pos, state, blockEntity);
+            blockEntity.publishRate(blockEntity.rateTracker, blockEntity.control, blockEntity.kind(), false);
         }
 
         public String readout() {
@@ -272,6 +275,7 @@ public final class MachinometryNeoForge {
         @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider lookup) {
             super.loadAdditional(tag, lookup);
+            if (readDisplay(tag.getString("RateLabel"), tag.getInt("RateColor"))) return;
             rateTracker.restoreTotal(tag.getLong("TotalTransferred"));
             rateTracker.resetRates();
             control.load(tag.getString("RedstoneControl"), 0);

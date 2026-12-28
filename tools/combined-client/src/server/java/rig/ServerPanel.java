@@ -288,8 +288,35 @@ public final class ServerPanel {
             for (var pos : new BlockPos[]{item, fluid, energy})
                 test.assertTrue(((FlowMeterBlockEntity) level.getBlockEntity(pos)).readout().contains("total 0 "),
                         "Idle or simulated transfer counted at " + pos);
-            test.succeed();
+            int accepted = level.getCapability(Capabilities.EnergyStorage.BLOCK, energy, Direction.SOUTH)
+                    .receiveEnergy(10, false);
+            test.assertTrue(accepted > 0, "No committed power");
+            test.assertTrue(level.getCapability(Capabilities.ItemHandler.BLOCK, item, Direction.SOUTH)
+                    .insertItem(0, new ItemStack(Items.IRON_INGOT, 3), false).isEmpty(), "No committed items");
+            test.assertTrue(level.getCapability(Capabilities.FluidHandler.BLOCK, fluid, Direction.SOUTH)
+                    .fill(new FluidStack(Fluids.WATER, 100), FluidAction.EXECUTE) == 100, "No committed fluid");
+            // The transfer belongs to the preceding completed tick for exactly one sample.
+            test.runAfterDelay(1, () -> {
+                checkRate(test, item, "3 items/t");
+                checkRate(test, fluid, "100 mB/t");
+                checkRate(test, energy, accepted + " FE/t");
+                test.runAfterDelay(1, () -> {
+                    checkRate(test, item, "0 items/t");
+                    checkRate(test, fluid, "0 mB/t");
+                    checkRate(test, energy, "0 FE/t");
+                    test.succeed();
+                });
+            });
         });
+    }
+
+    private static void checkRate(GameTestHelper test, BlockPos pos, String expected) {
+        var meter = (FlowMeterBlockEntity) test.getLevel().getBlockEntity(pos);
+        String label = meter.displayRate();
+        test.assertTrue(label.equals(expected), "Expected " + expected + " at " + pos + ", got " + label);
+        var tag = meter.getUpdateTag(test.getLevel().registryAccess());
+        test.assertTrue(expected.equals(tag.getString("RateLabel")) && !tag.contains("RedstoneControl"),
+                "Incorrect client payload " + tag);
     }
 
     @GameTest(template = "empty", timeoutTicks = 100)

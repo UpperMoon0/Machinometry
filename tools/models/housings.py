@@ -148,6 +148,9 @@ def accent(name, family):
 # The ME and RS series share physical cues for memory banks, network
 # repeaters and indexed slots. Keep the calibrated window clear in every row.
 STORAGE_PROFILES = {
+    # A broad intake at the crown and a broad discharge at the foot.
+    'fluid_insertion': ('intake', (5,3,1,1,1)),
+    'fluid_extraction': ('discharge', (1,1,1,3,5)),
     'channel_usage': ('bus', (2,1,1,2,4)),
     'network_status': ('relay', (1,1,2,3,5)),
     'crafting_memory': ('bank', (2,2,1,1,1)),
@@ -165,7 +168,16 @@ STORAGE_PROFILES = {
 def storage_mechanism(box, name):
     profile = STORAGE_PROFILES[name][0]
     box('Backplane',[3,3,5],[13,13,14],'steel')
-    if profile == 'bus':
+    if profile in ('intake', 'discharge'):
+        # Paired sight glasses terminate in the broad end of the housing.
+        y = 13 if profile == 'intake' else 1
+        for x in (1,13):
+            box('Sight glass',[x,5,7],[x+2,11,11],'accent')
+            for cap in (3,11):
+                box('Ferrule',[x,cap,6],[x+2,cap+2,12],'body')
+        for z in (6,10):
+            box('Collector',[1,y,z],[15,y+2,z+2],'trim',up='accent',down='accent')
+    elif profile == 'bus':
         for x in (1,13):
             for y in (3,6,9,12):
                 box('Channel tap',[x,y,6],[x+2,y+1,13],'trim',up='accent')
@@ -272,6 +284,8 @@ def front(box, family, name):
                 band(10,16-inset)
                 continue
             key = 'accent' if not alarm else ('trim' if style in ('arch','coil','tube') else 'steel')
+            if name in ('fluid_insertion', 'fluid_extraction') and inset == 1:
+                key = 'ivory'
             band(inset, 6, key, 'Scale key')
             band(6,10,'lamp' if alarm else ('vent' if style in ('trip','rail','rack','radiator') else 'trim'),
                  'Relay window' if alarm else 'Index plate')
@@ -282,6 +296,8 @@ def front(box, family, name):
             material = 'accent' if (low==12) == (style in ('trip','arch','beacon','piston','coil','radiator')) else rim
             # Directional meters have a ceramic key on the corresponding port.
             port = 'ivory' if low == 2 else material
+            if (name == 'fluid_insertion' and low == 12) or (name == 'fluid_extraction' and low == 2):
+                material = port = 'ivory'
             left = port if 'extraction' in name else material
             right = port if 'insertion' in name else material
             band(inset,stop,left,'Corner block')
@@ -412,19 +428,20 @@ def housing(name, base, family):
         box('Outfeed flange',[1,1,0],[15,15,2],'trim',north='send')
         box('Intake flange',[1,1,14],[15,15,16],'steel',south='receive')
         box('Meter chamber',[2,2,2],[14,14,14],'body',up='symbol')
-        if name == 'fluid_flow_meter':
-            for x in (1,14):
-                box('Flow sight',[x,5,5],[x+1,11,11],'accent')
-        elif name == 'energy_flow_meter':
-            for x in (1,14):
-                for z in (5,7,9):
-                    box('Bus bar',[x,3,z],[x+1,13,z+1],'accent')
-        else:
+        for x in (1,14):
+            box('Rate display',[x,3,3],[x+1,13,13],'vent')
+            for y in (2,13):
+                if name == 'fluid_flow_meter':
+                    box('Sight glass',[x,y,4],[x+1,y+1,12],'accent')
+                elif name == 'energy_flow_meter':
+                    for z in (5,7,9):
+                        box('Bus bar',[x,y,z],[x+1,y+1,z+1],'accent')
+                else:
+                    for z in (3,11):
+                        box('Retaining band',[x,y,z],[x+1,y+1,z+2],'trim')
+        if name == 'item_flow_meter':
             for y in (1,14):
                 box('Feed guide',[2,y,2],[14,y+1,14],'accent',up='symbol')
-        for z in (3,11):
-            box('Retaining band',[1,3,z],[2,13,z+2],'trim')
-            box('Retaining band',[14,3,z],[15,13,z+2],'trim')
         return elements
     front(box, family, name)
     box('Shoulder',[2,2,4],[14,14,5],'steel')
@@ -513,6 +530,8 @@ def compile_mod(repo):
     textures = assets/'textures/block'
     textures.mkdir(parents=True, exist_ok=True)
     for item in sorted((assets/'models/item').glob('*.json')):
+        if base and item.stem == 'gauge_configurator':
+            continue
         state = assets/'blockstates'/item.name
         name = state.stem
         roles = dict(paint='iron' if base else 'enamel', hot='alert', particle=body, body=body, trim=trim, face=face, lamp='ready',

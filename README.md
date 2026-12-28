@@ -86,6 +86,12 @@ configuration and make sure the target chunk is loaded.
 Flow meters never initiate transfers or store resources. A machine or pipe
 can push into the rear or pull from the front. Two passive inventories with
 a meter between them stay idle.
+
+Read the rate on either long side of a meter. The arrow points toward the
+output. A zero means the meter observed no accepted transfers in the selected
+interval. Three dots mean the interval is still filling. The display turns
+red when the alarm is active.
+
 To build a vertical line, place the meter on top of the source. The white output points up. Put a chest above it and let the source push into the red input below. A rejected or simulated insertion adds nothing to the count.
 A partly accepted stack adds only the accepted items. Changes inside the
 chest do not count as transfers through the meter.
