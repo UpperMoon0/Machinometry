@@ -92,6 +92,8 @@ output. A zero means the meter observed no accepted transfers in the selected
 interval. Three dots mean the interval is still filling. The display turns
 red when the alarm is active.
 
+![Horizontal and vertical meters showing 32 items, 500 mB and 500 FE per tick. Arrows point toward the receiving blocks.](docs/inline-meters.png)
+
 To build a vertical line, place the meter on top of the source. The white output points up. Put a chest above it and let the source push into the red input below. A rejected or simulated insertion adds nothing to the count.
 A partly accepted stack adds only the accepted items. Changes inside the
 chest do not count as transfers through the meter.
