@@ -36,9 +36,9 @@ final class RedstoneScreen extends GuiContainer {
             public void remove(LegacyWidget widget) {}
         });
         new LegacyPanelLayout(this::label, this::press, i -> inventorySlots.getSlot(i).getStack(),
+                TextComponentTranslation::new, this::sideMask, index -> press(3, index + 2),
                 mc.gameDir.toPath().resolve("config")).mount(ui, guiLeft, guiTop,
                 new TextComponentTranslation("machinometry.redstone"), new TextComponentTranslation("gui.done"),
-                new TextComponentTranslation("machinometry.panel.theme"),
                 () -> mc.player.closeScreen());
     }
 
@@ -47,10 +47,17 @@ final class RedstoneScreen extends GuiContainer {
         return new TextComponentString(icon.isEmpty() ? "..." : icon.getDisplayName());
     }
 
-    private void press(int slot) {
+    private int sideMask() {
+        ItemStack compass = inventorySlots.getSlot(3).getStack();
+        return compass.getTagCompound() == null ? 0 : compass.getTagCompound().getInteger(RedstoneMenu.SIDES);
+    }
+
+    private void press(int slot) { press(slot, 0); }
+
+    private void press(int slot, int button) {
         if (mc.player.openContainer != inventorySlots || inventorySlots.getSlot(slot).getStack().isEmpty()) return;
         // The server returns EMPTY without moving the icon. Avoid predicting a pickup.
-        mc.player.connection.sendPacket(new CPacketClickWindow(inventorySlots.windowId, slot, 0, ClickType.PICKUP,
+        mc.player.connection.sendPacket(new CPacketClickWindow(inventorySlots.windowId, slot, button, ClickType.PICKUP,
                 ItemStack.EMPTY, inventorySlots.getNextTransactionID(mc.player.inventory)));
     }
 

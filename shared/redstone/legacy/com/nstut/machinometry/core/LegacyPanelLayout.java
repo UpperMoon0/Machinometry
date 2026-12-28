@@ -10,8 +10,10 @@ import com.nstut.openui.theme.Theme;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.function.Function;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
+import java.util.function.IntSupplier;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.text.ITextComponent;
 
@@ -22,32 +24,38 @@ final class LegacyPanelLayout {
     private final IntFunction<ITextComponent> label;
     private final IntConsumer press;
     private final IntFunction<ItemStack> icon;
+    private final Function<String, ITextComponent> translate;
+    private final IntSupplier sideMask;
+    private final IntConsumer toggleSide;
     private final Path flag;
     private boolean light;
 
-    LegacyPanelLayout(IntFunction<ITextComponent> label, IntConsumer press, IntFunction<ItemStack> icon, Path config) {
+    LegacyPanelLayout(IntFunction<ITextComponent> label, IntConsumer press, IntFunction<ItemStack> icon,
+                      Function<String, ITextComponent> translate, IntSupplier sideMask, IntConsumer toggleSide, Path config) {
         this.label = label;
         this.press = press;
         this.icon = icon;
+        this.translate = translate;
+        this.sideMask = sideMask;
+        this.toggleSide = toggleSide;
         flag = config.resolve("machinometry-light.flag");
         light = Files.isRegularFile(flag);
     }
 
-    void mount(UiRuntime ui, int x, int y, ITextComponent title, ITextComponent done,
-               ITextComponent themeLabel, Runnable close) {
+    void mount(UiRuntime ui, int x, int y, ITextComponent title, ITextComponent done, Runnable close) {
         ui.theme(light ? Theme.light() : Theme.dark());
         ui.setViewport(x + 8, y + 8, WIDTH - 16, HEIGHT - 16);
         ui.setRoot(Ui.column(
                 Ui.row(item(9), Ui.text(title).flex(),
-                        Ui.secondaryButton(themeLabel, () -> toggle(ui))
+                        Ui.secondaryButton(translate.apply("machinometry.panel.theme"), () -> toggle(ui))
                                 .content(IconWidget.custom(12, g -> themeIcon(g, ui.theme().colors())))
-                                .height(18).width(24),
-                        Ui.confirmButton(done, close).height(18).width(62)).gap(4).height(18),
-                pair(0, 4), pair(1, 5), pair(2, 3),
+                                .height(18).width(24).tooltip(help("theme")),
+                        Ui.confirmButton(done, close).height(18).width(62).tooltip(help("done"))).gap(4).height(18),
+                pair(0, 4), pair(1, 5), outputs(),
                 adjust(ui, 10), adjust(ui, 19), adjust(ui, 16), adjust(ui, 25),
                 pair(13, 7),
-                Ui.row(Ui.text(() -> label.apply(6)).flex(),
-                        Ui.destructiveButton(() -> label.apply(8), () -> press.accept(8)).height(18).width(106)).gap(3).height(18)
+                Ui.row(Ui.text(() -> label.apply(6)).flex().tooltip(help("6")),
+                        Ui.destructiveButton(() -> label.apply(8), () -> press.accept(8)).height(18).width(106).tooltip(help("8"))).gap(3).height(18)
         ).gap(4));
     }
 
@@ -96,8 +104,31 @@ final class LegacyPanelLayout {
         }
     }
 
+    private ITextComponent help(String key) {
+        return translate.apply("machinometry.panel.legacy.help." + key);
+    }
+
+    private UIComponent outputs() {
+        // Preserve the preset shortcut alongside the individual world faces.
+        return Ui.row(button(2),
+                Ui.button(translate.apply("machinometry.panel.legacy.output"), () -> press.accept(3))
+                        .height(18).width(48).tooltip(help("3")),
+                face(0), face(1), face(2), face(3), face(4), face(5)).gap(2).height(18);
+    }
+
+    private UIComponent face(int index) {
+        int bit = 1 << index;
+        String face = RedstoneControl.sideName(bit);
+        String key = "machinometry.panel.legacy.face." + face;
+        ITextComponent on = translate.apply(key + ".on");
+        ITextComponent off = translate.apply(key + ".off");
+        return Ui.button(() -> (sideMask.getAsInt() & bit) != 0 ? on : off, () -> toggleSide.accept(index))
+                .height(18).width(24).tooltip(help(face));
+    }
+
     private UIComponent button(int index) {
-        return Ui.button(() -> label.apply(index), () -> press.accept(index)).height(18).flex();
+        return Ui.button(() -> label.apply(index), () -> press.accept(index))
+                .height(18).flex().tooltip(help(Integer.toString(index)));
     }
 
     private UIComponent pair(int first, int second) {
@@ -135,8 +166,12 @@ final class LegacyPanelLayout {
     private UIComponent adjust(UiRuntime ui, int index) {
         UIComponent value = index == 16 ? button(index)
                 : Ui.text(() -> label.apply(index)).flex();
-        return Ui.row(Ui.button("-", () -> press.accept(index - 1)).height(18).width(28),
-                indicator(ui, index), value, Ui.button("+", () -> press.accept(index + 1)).height(18).width(28)).gap(6).height(18);
+        return Ui.row(Ui.button("-", () -> press.accept(index - 1)).height(18).width(28)
+                        .tooltip(help(Integer.toString(index - 1))),
+                indicator(ui, index), value,
+                Ui.button("+", () -> press.accept(index + 1)).height(18).width(28)
+                        .tooltip(help(Integer.toString(index + 1))))
+                .gap(6).height(18).tooltip(help(Integer.toString(index)));
     }
 
     static void draw(LegacyGuiGraphics graphics, UiRuntime ui, int x, int y, int mx, int my, float partial) {

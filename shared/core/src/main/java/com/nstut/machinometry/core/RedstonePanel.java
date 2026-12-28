@@ -42,6 +42,15 @@ public final class RedstonePanel {
         }
     }
 
+    /** Toggle one output in the bit order used by RedstoneControl.sideMask. */
+    public boolean toggleSide(int bitIndex) {
+        if (bitIndex < 0 || bitIndex >= 6) return false;
+        RedstoneControl.Settings s = control.snapshot();
+        s.side = RedstoneControl.sideName(RedstoneControl.sideMask(s.side) ^ (1 << bitIndex));
+        control.apply(s);
+        return true;
+    }
+
     /** A false result means only the menu itself changed. */
     public boolean click(int slot) {
         RedstoneControl.Settings s = control.snapshot();

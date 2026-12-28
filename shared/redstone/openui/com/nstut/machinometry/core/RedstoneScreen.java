@@ -162,46 +162,116 @@ public final class RedstoneScreen extends UiScreen {
         return Component.translatable("machinometry.panel." + key, args);
     }
 
+    private static Component tip(String name) { return msg("help." + name); }
+
     private UIComponent field(String label, UIComponent control) {
-        return Ui.column(Ui.text(msg(label)).nowrap().ellipsis(), control).gap(3).flex();
+        Component help = tip(label);
+        return Ui.column(Ui.text(msg(label)).nowrap().ellipsis().tooltip(help), control.tooltip(help))
+                .gap(3).flex().tooltip(help);
     }
 
-    private UIComponent options(Signal<String> value, String... names) {
-        var select = Ui.select(value);
-        for (String name : names) {
-            if (value == mode) select.option(msg(name), name, modeIcon(name));
-            else select.option(msg(name), name);
-        }
+    private HelpSelect options(Signal<String> value, String... names) {
+        var select = new HelpSelect(value);
+        for (String name : names)
+            select.choice(name, msg(name), tip(name), value == mode ? () -> modeIcon(name) : null);
         return select;
     }
 
     private Component summary() {
         if (!error.get().isEmpty() && draft() == null) return msg(error.get());
         if (!enabled.get()) return msg("disabled");
-        return msg("summary", op.get(), threshold.get(), units.get().equals("%") ? "%" : unit, msg(side.get()));
+        return msg("summary", op.get(), threshold.get(), units.get().equals("%") ? "%" : unit, faceLabel());
+    }
+
+    private Component faceLabel() {
+        int mask = RedstoneControl.sideMask(side.get());
+        if (mask == 0 || mask == 63 || Integer.bitCount(mask) == 1) return msg(side.get());
+        var label = Component.empty();
+        for (int i = 0; i < 6; i++) {
+            if ((mask & (1 << i)) == 0) continue;
+            if (!label.getSiblings().isEmpty()) label.append(", ");
+            label.append(msg(RedstoneControl.sideName(1 << i)));
+        }
+        return label;
+    }
+
+    private boolean editingFaces;
+    private String originalFaces;
+    private final com.nstut.openui.api.ButtonWidget[] faces = new com.nstut.openui.api.ButtonWidget[6];
+
+    private void selectFaces(int mask) {
+        side.set(RedstoneControl.sideName(mask));
+        for (int i = 0; i < faces.length; i++) {
+            boolean selected = (mask & (1 << i)) != 0;
+            var name = msg(RedstoneControl.sideName(1 << i));
+            var button = faces[i];
+            button.setActive(selected);
+            button.setLabel(selected ? msg("selected", name) : name);
+            button.tooltip(msg(selected ? "disconnect" : "connect", name));
+        }
+    }
+
+    private UIComponent face(int index) {
+        var button = Ui.button("", () -> selectFaces(RedstoneControl.sideMask(side.get()) ^ (1 << index)))
+                .activeIndicator();
+        faces[index] = button;
+        return button.height(26).flex();
+    }
+
+    private void editFaces(boolean open) {
+        if (open) originalFaces = side.get();
+        editingFaces = open;
+        uiRuntime().setRoot(buildUI());
+    }
+
+    private UIComponent facePicker() {
+        var compass = Ui.column(
+                Ui.row(Ui.spacer().flex(), face(0), Ui.spacer().flex()).gap(4).height(26),
+                Ui.row(face(3), Ui.icon(gauge).flex().tooltip(tip("compass")), face(1)).gap(4).height(26),
+                Ui.row(Ui.spacer().flex(), face(2), Ui.spacer().flex()).gap(4).height(26)
+        ).gap(5).flex();
+        var vertical = Ui.column(face(4), Ui.text(msg("vertical")).nowrap().ellipsis().tooltip(tip("vertical")),
+                face(5)).gap(7).width(uiWidth() / 5);
+        selectFaces(RedstoneControl.sideMask(side.get()));
+        var header = Ui.row(Ui.heading(msg("side")).flex().tooltip(tip("side")),
+                Ui.button(msg("all"), () -> selectFaces(63)).tooltip(tip("all")),
+                Ui.button(msg("clear"), () -> selectFaces(0)).tooltip(tip("clear")))
+                .gap(5).align(Alignment.CENTER);
+        var actions = Ui.row(Ui.spacer().flex(), Ui.button(msg("cancel"), () -> {
+            side.set(originalFaces);
+            editFaces(false);
+        }).tooltip(tip("undoSides")), Ui.confirmButton(msg("done"), () -> editFaces(false))
+                .width(74).tooltip(tip("done"))).gap(5);
+        return Ui.card(Ui.column(header, Ui.text(msg("orientation")).tooltip(tip("compass")),
+                Ui.card(Ui.row(compass, vertical).gap(10).align(Alignment.CENTER)).padding(7).height(106),
+                Ui.text(() -> msg("routing", faceLabel())).nowrap().ellipsis().tooltip(tip("side")),
+                Ui.spacer().flex(), actions).gap(7)).padding(10);
     }
 
     @Override protected UIComponent buildUI() {
+        if (editingFaces) return facePicker();
         int gap = uiHeight() < 240 ? 3 : 5;
-        var comparison = Ui.select(op);
-        for (int i = 0; i < PanelEdit.OPS.length; i++) comparison.option(msg("op" + i), PanelEdit.OPS[i]);
-        var measure = Ui.select(units).option(msg("percent"), "%").option(msg("native", unit), "native");
+        var comparison = new HelpSelect(op);
+        for (int i = 0; i < PanelEdit.OPS.length; i++) comparison.choice(PanelEdit.OPS[i], msg("op" + i), tip("op" + i), null);
+        var measure = new HelpSelect(units);
+        measure.choice("%", msg("percent"), tip("percent"), null);
+        measure.choice("native", msg("native", unit), msg("help.native", unit), null);
         var header = Ui.row(Ui.icon(gauge), Ui.heading(instrument).nowrap().ellipsis().flex(),
-                Ui.text(msg("alarm")), Ui.toggle(enabled), themeButton()).gap(7).align(Alignment.CENTER);
+                Ui.text(msg("alarm")).tooltip(tip("alarm")), Ui.toggle(enabled).tooltip(tip("alarm")), themeButton()).gap(7).align(Alignment.CENTER);
         var condition = Ui.row(field("condition", comparison), field("threshold", number(threshold, 32)),
                 field("units", measure)).gap(8);
-        var output = Ui.row(field("side", options(side, PanelEdit.SIDES)), field("mode", options(mode, PanelEdit.MODES)),
+        var output = Ui.row(field("side", Ui.button(() -> msg("editFaces", Integer.bitCount(RedstoneControl.sideMask(side.get()))), () -> editFaces(true))), field("mode", options(mode, PanelEdit.MODES)),
                 field("missing", options(missing, PanelEdit.MISSING))).gap(8);
         var tuning = Ui.row(field("hysteresis", number(band, 32)),
                 field("scale", number(scale, 32).placeholder(msg("auto").getString())),
                 field("duration", number(duration, 4))).gap(8);
-        var footer = Ui.row(Ui.button(msg("reset"), this::reset), Ui.spacer().flex(),
-                Ui.button(msg("cancel"), this::onClose), Ui.confirmButton(msg("apply"), this::apply).width(74)).gap(5);
+        var footer = Ui.row(Ui.button(msg("reset"), this::reset).tooltip(tip("reset")), Ui.spacer().flex(),
+                Ui.button(msg("cancel"), this::onClose).tooltip(tip("cancel")), Ui.confirmButton(msg("apply"), this::apply).width(74).tooltip(tip("apply"))).gap(5);
         return Ui.card(Ui.column(header, Ui.divider(), condition, output, tuning,
                 Ui.card(Ui.column(Ui.heading(msg("output")),
                         Ui.text(this::summary).nowrap().ellipsis(),
                         Ui.text(() -> msg("explain_" + mode.get(), duration.get())).nowrap().ellipsis())
-                        .gap(3)).padding(6).outlined(true),
+                        .gap(3)).padding(6).outlined(true).tooltip(tip("output")),
                 Ui.spacer().flex(), footer).gap(gap)).padding(10).outlined(true);
     }
 
@@ -250,6 +320,11 @@ public final class RedstoneScreen extends UiScreen {
     }
 
     @Override public void onClose() {
+        if (editingFaces && active()) {
+            side.set(originalFaces);
+            editFaces(false);
+            return;
+        }
         if (active()) minecraft.player.closeContainer();
         else super.onClose();
     }

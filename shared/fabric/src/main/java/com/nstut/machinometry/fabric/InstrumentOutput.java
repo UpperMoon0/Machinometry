@@ -48,22 +48,13 @@ final class InstrumentOutput {
         RedstoneControl control = control(entity);
         if (control == null) return null;
         boolean canEdit = !player.isSpectator() && player.mayBuild() && level.mayInteract(player, pos);
-        if (paperName != null) {
-            if (!canEdit) return null;
-            if (paperName.isEmpty()) {
-                RedstoneMenu.open(player, entity, control);
-                return null;
-            }
-            String feedback = control.configure(paperName);
-            refresh(level, entity);
-            return feedback;
+        if (!canEdit) return null;
+        if (paperName == null || paperName.isEmpty()) {
+            RedstoneMenu.open(player, entity, control);
+            return null;
         }
-        if (player.isShiftKeyDown() && canEdit) {
-            control.cycle();
-            refresh(level, entity);
-        }
-        String value = entity instanceof FlowMeterBlockEntity meter
-                ? meter.readout() : ((GaugeBlockEntity) entity).readout();
-        return value + " | " + control.describe();
+        String feedback = control.configure(paperName);
+        refresh(level, entity);
+        return feedback;
     }
 }

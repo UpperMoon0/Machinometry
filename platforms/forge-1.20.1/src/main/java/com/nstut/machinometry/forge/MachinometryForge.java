@@ -170,13 +170,14 @@ public final class MachinometryForge {
         @Override
         public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
             if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+            ItemStack stack = player.getMainHandItem();
+            if (!stack.isEmpty() && stack.getItem() != net.minecraft.world.item.Items.PAPER) return InteractionResult.PASS;
             if (!level.isClientSide && level.getBlockEntity(pos) instanceof ControlledInstrument meter) {
                 BlockEntity entity = (BlockEntity) meter;
                 RedstoneControl control = meter.control();
-                ItemStack stack = player.getMainHandItem();
                 String message;
                 boolean editable = player.mayBuild() && !player.isSpectator() && level.mayInteract(player, pos);
-                if (editable && stack.getItem() == net.minecraft.world.item.Items.PAPER) {
+                if (editable) {
                     String name = stack.hasCustomHoverName() ? stack.getHoverName().getString() : "";
                     if (name.isEmpty()) {
                         com.nstut.machinometry.core.RedstoneMenu.open(player, entity, control);
@@ -184,15 +185,8 @@ public final class MachinometryForge {
                     }
                     message = control.configure(name);
                     if (meter.sampleOutput(level.getGameTime())) publishOutput(level, pos, state, entity);
-                } else if (editable && stack.isEmpty() && player.isShiftKeyDown()) {
-                    control.cycle();
-                    meter.sampleOutput(level.getGameTime());
-                    publishOutput(level, pos, state, entity);
-                    message = control.describe();
-                } else {
-                    message = meter.readout() + " | " + control.describe();
+                    player.displayClientMessage(Component.literal(message), false);
                 }
-                player.displayClientMessage(Component.literal(message), false);
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
         }

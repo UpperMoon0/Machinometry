@@ -47,6 +47,8 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T>
     @Override public int getViewDistance() { return DialDetail.VIEW; }
 
     @Override public boolean shouldRender(T entity, Vec3 camera) {
+        // Virtual scenes have their own origin, independent of the player's camera.
+        if (entity.getLevel() != net.minecraft.client.Minecraft.getInstance().level) return true;
         var pos = entity.getBlockPos();
         double dx = camera.x - pos.getX() - 0.5;
         double dy = camera.y - pos.getY() - 0.5;
@@ -62,7 +64,8 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T>
                 : ((StorageGauge) entity).needle(partial);
         var camera = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         var pos = entity.getBlockPos();
-        double distanceSq = camera.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5);
+        double distanceSq = entity.getLevel() != net.minecraft.client.Minecraft.getInstance().level
+                ? 0 : camera.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5);
         if (fraction < 0 && distanceSq >= DialDetail.LEGEND * DialDetail.LEGEND) return;
         poses.pushPose();
         poses.translate(0.5, 0.5, 0.5);

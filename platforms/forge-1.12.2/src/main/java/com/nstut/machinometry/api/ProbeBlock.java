@@ -81,8 +81,7 @@ public class ProbeBlock extends Block {
         TileEntity meter = world.getTileEntity(pos);
         if (!world.isRemote && meter instanceof ProbeBlockEntity) {
             ProbeBlockEntity probe = (ProbeBlockEntity) meter;
-            if (stack.isEmpty()) probe.inspect(player);
-            else probe.configure(player, stack.hasDisplayName() ? stack.getDisplayName() : "");
+            probe.configure(player, stack.hasDisplayName() ? stack.getDisplayName() : "");
         }
         return true;
     }

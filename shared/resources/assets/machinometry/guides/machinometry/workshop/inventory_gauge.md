@@ -18,6 +18,6 @@ Compares stored items with the capacity of the exposed slots. A comparator follo
 
 ## Try it
 
-Use the gauge to check the exact amount. If the needle is missing, check the storage side configuration and keep the target loaded.
+Right-click with an empty hand to set a fill alarm. If the needle is missing, check the storage side configuration and keep the target loaded.
 
 <Recipe id="machinometry:inventory_gauge" />

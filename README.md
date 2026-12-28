@@ -45,7 +45,7 @@ A candidate is a build for testing. Check the add-on's own table before
 installing it. Upstream loader support and available measurements vary.
 Fabric fluid readings use droplets (81,000 per bucket) and Fabric energy
 readings use Team Reborn units. Legacy Forge displays differ from modern
-ones. Use the interaction readout to inspect an exact value.
+ones. Use a connected computer for exact values.
 
 ## In-game help
 
@@ -72,12 +72,12 @@ The guide table covers available hooks and page formats. Each add-on has its own
 
 ### Assembly and readings
 
-A Ponder lesson needs the blocks it demonstrates. If an optional machine mod is absent, its lesson is omitted. For a multiblock, watch the layers go in before the front wall closes. Mount the gauge on the highlighted machine block. In a real world the machine must be formed and its chunk loaded before the gauge can report a reading.
+A Ponder lesson needs the blocks it demonstrates. If an optional machine mod is absent, its lesson is omitted. The example reading illustrates the dial scale independently of your machines. For a multiblock, watch the layers go in before the front wall closes. Mount the gauge on the highlighted machine block. In a real world the machine must be formed and its chunk loaded before the gauge can report a reading.
 
 ## Placement and readings
 
 The gauge faces you when placed. Put the monitored machine behind it and
-use the gauge to see its exact reading. A comparator reports the fill level.
+watch the needle as the amount changes. A comparator reports the fill level.
 A hidden needle means there is no usable reading. Check the machine's side
 configuration and make sure the target chunk is loaded.
 
@@ -94,7 +94,7 @@ chest do not count as transfers through the meter.
 ## Redstone controls
 
 Install the matching [OpenUI MC](https://github.com/UpperMoon0/OpenUI-MC) 0.0.20 client mod for a dedicated settings screen where available.
-Use plain paper on any gauge or flow meter to set the trigger, alarm side,
+Right-click any gauge or flow meter with an empty hand to set the trigger, output sides,
 hysteresis, pulse length and missing-reading behavior. Use a comparator for
 a proportional output. For a reusable preset, rename paper in an anvil to
 `>=80% h=5 north level` and use it on a gauge.
@@ -114,8 +114,7 @@ instruments you need.
 - [Applied Energistics](https://github.com/UpperMoon0/Machinometry-AE2) for channels, cells and crafting
 - [Refined Storage](https://github.com/UpperMoon0/Machinometry-Refined-Storage) for drives, energy and jobs
 
-Use an add-on dial to see a recent mean. Sneak and use an empty hand to
-cycle its alarm threshold. A setting of zero disables the alarm.
+Add-on dials use the same controls. All six sides send alarm power by default.
 
 [Integration API](docs/integrations.md) · [NsTut Discord](https://discord.gg/4vD9WuT2As)
 
@@ -123,7 +122,7 @@ cycle its alarm threshold. A setting of zero disables the alarm.
 
 With Machinometry: Create and Create 6 on Minecraft 1.20.1 or 1.21.1, you can show a reading from any Machinometry instrument on a Display Board.
 
-1. Mount the gauge on its machine and check the reading with an empty hand.
+1. Mount the gauge on its machine and check that the needle appears.
 2. Assemble a Display Board and drive it with a spinning cogwheel.
 3. Hold a Display Link and right-click the board to select the destination.
 4. Without sneaking, place the link on a free face of the gauge. Open the link, choose **Instrument Reading**, select a row and confirm.

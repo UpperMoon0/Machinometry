@@ -1,10 +1,37 @@
 package com.nstut.machinometry.ponder;
 
+import com.nstut.machinometry.api.Instrument;
+import java.math.BigDecimal;
+
 /** Run with the registry paths discovered in the distribution JARs. */
 public final class AssemblyCheck {
+    private static void example(String key, String unit, long scale, String label, float fraction) {
+        Instrument instrument = new Instrument(key, unit, BigDecimal.valueOf(scale));
+        WorkshopReading example = WorkshopReading.probe(instrument);
+        if (!example.label.equals(label) || Math.abs(example.sample.needle(instrument) - fraction) > 0.000001)
+            throw new AssertionError("Wrong example for " + key + ": " + example.label);
+    }
+
     public static void main(String[] ids) {
+        example("machinometry_mekanism:chemical_tank", "mB", 64000, "32000 / 64000 mB", .5f);
+        example("machinometry_mekanism:factory_lanes", "lanes", 9, "2 / 3 lanes", 2f / 3);
+        example("machinometry_mekanism:machine_activity", "on", 1, "1 on", 1);
+        example("machinometry_refined_storage:crafting_errors", "tasks", 1, "1 task", 1);
+        example("machinometry_refined_storage:device_counter", "nodes", 64, "32 nodes", .5f);
+        example("machinometry_refined_storage:fluid_insertion", "droplets/s", 16 * 81000, "648000 droplets/s", .5f);
+        if (!WorkshopReading.base("fluid_flow_meter", true).label.equals("40500 droplets/s") ||
+                !WorkshopReading.base("fluid_flow_meter", false).label.equals("500 mB/s"))
+            throw new AssertionError("Incorrect flow units");
         for (String key : ids) {
             String[] item = key.split(":");
+            if (item[0].equals("machinometry")) {
+                for (boolean fabric : new boolean[] { false, true }) {
+                    WorkshopReading example = WorkshopReading.base(item[1], fabric);
+                    if (!example.sample.available() || example.sample.value().signum() <= 0 ||
+                            item[1].endsWith("_gauge") && example.fill() != 2048)
+                        throw new AssertionError("Incorrect storage example for " + key);
+                }
+            }
             for (boolean modern : new boolean[] { false, true }) {
                 Assembly plan = Assembly.layout(item[0], item[1], block ->
                         !block.equals(modern ? "refinedstorage:crafter" : "refinedstorage:autocrafter"));

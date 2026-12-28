@@ -18,6 +18,7 @@ import net.minecraft.world.World;
 
 /** Vanilla menu protocol. The server owns every button and never accepts item transfers. */
 public final class RedstoneMenu extends ChestContainer {
+    static final String SIDES = "MachinometrySides";
     private static final Item[] ICONS = {
         Items.LEVER, Items.COMPARATOR, Items.QUARTZ, Items.COMPASS, Items.REPEATER, Items.BARRIER,
         Items.PAPER, Items.TRIPWIRE_HOOK, Items.TNT,
@@ -54,8 +55,10 @@ public final class RedstoneMenu extends ChestContainer {
     @Override public ItemStack quickMoveStack(PlayerEntity player, int index) { return ItemStack.EMPTY; }
 
     @Override public ItemStack clicked(int slot, int button, ClickType type, PlayerEntity player) {
-        if (type == ClickType.PICKUP && button == 0 && slot >= 0 && slot < 27 && stillValid(player)) {
-            if (panel.click(slot)) target.setChanged();
+        // Buttons 2 through 7 toggle one face. Vanilla left clicks still cycle presets.
+        boolean toggle = slot == 3 && button >= 2 && button <= 7;
+        if (type == ClickType.PICKUP && (button == 0 || toggle) && slot >= 0 && slot < 27 && stillValid(player)) {
+            if (toggle ? panel.toggleSide(button - 2) : panel.click(slot)) target.setChanged();
             paint();
         }
         if (player instanceof ServerPlayerEntity) ((ServerPlayerEntity) player).refreshContainer(this);
@@ -67,6 +70,7 @@ public final class RedstoneMenu extends ChestContainer {
             if (ICONS[i] == null) continue;
             ItemStack item = new ItemStack(ICONS[i]);
             item.setHoverName(new TranslationTextComponent("machinometry.redstone." + i, panel.label(i)));
+            if (i == 3) item.getOrCreateTag().putInt(SIDES, RedstoneControl.sideMask(panel.label(i)));
             getContainer().setItem(i, item);
         }
     }

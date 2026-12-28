@@ -1,8 +1,12 @@
 package com.nstut.machinometry.ponder;
 
+import com.nstut.machinometry.api.ProbeBlock;
+import com.nstut.machinometry.api.ProbeBlockEntity;
+import com.nstut.machinometry.api.StorageGauge;
 import net.createmod.catnip.api.math.Pointing;
 import net.createmod.ponder.api.client.registration.PonderPlugin;
 import net.createmod.ponder.api.client.registration.PonderSceneRegistrationHelper;
+import net.createmod.ponder.api.client.registration.SharedTextRegistrationHelper;
 import net.createmod.ponder.api.client.PonderIndex;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.Direction;
@@ -36,6 +40,10 @@ public final class WorkshopScenes implements PonderPlugin {
 
     @Override public String getModId() {
         return "machinometry";
+    }
+
+    @Override public void registerSharedText(SharedTextRegistrationHelper helper) {
+        helper.registerSharedText("example_reading", "Example reading — %s");
     }
 
     @Override public void registerScenes(PonderSceneRegistrationHelper<Identifier> helper) {
@@ -82,17 +90,38 @@ public final class WorkshopScenes implements PonderPlugin {
                         .pointAt(util.vector().centerOf(x, y, z));
                 scene.idle(34);
                 scene.world().setBlock(util.grid().at(x, y, z - 1), block.defaultBlockState(), false);
+                WorkshopReading example;
+                if (block instanceof ProbeBlock probe) {
+                    example = WorkshopReading.probe(probe.instrument());
+                    scene.world().modifyBlockEntity(util.grid().at(x, y, z - 1), ProbeBlockEntity.class,
+                            entity -> entity.setPonderReading(example.sample));
+                } else {
+                    // Base instruments are loader-specific. Flow meters have a static face.
+                    boolean fabric = block.getClass().getPackageName().equals("com.nstut.machinometry.fabric");
+                    example = WorkshopReading.base(id.getPath(), fabric);
+                    if (!plan.inline)
+                        scene.world().modifyBlockEntityNBT(util.select().position(x, y, z - 1),
+                                StorageGauge.class, tag -> tag.putInt("Fill", example.fill()));
+                }
                 scene.world().showSection(util.select().position(x, y, z - 1), Direction.SOUTH);
                 if (plan.inline) {
                     scene.idle(20);
                     scene.world().showSection(util.select().position(x, y, z - 2), Direction.DOWN);
                 }
                 scene.idle(70);
+                if (plan.inline) {
+                    // Expose the front of the meter after demonstrating the connection.
+                    scene.world().hideSection(util.select().position(x, y, z - 2), Direction.UP);
+                    scene.idle(20);
+                }
                 scene.overlay().showControls(util.vector().topOf(x, y, z - 1), Pointing.DOWN, 35).rightClick();
                 scene.idle(40);
                 scene.overlay().showText(120).text(I18n.get(key + ".text_2"))
                         .pointAt(util.vector().topOf(x, y, z - 1));
                 scene.idle(125);
+                scene.overlay().showText(95).sharedText("example_reading", example.label)
+                        .pointAt(util.vector().centerOf(x, y, z - 1));
+                scene.idle(100);
                 scene.markAsFinished();
             });
         }

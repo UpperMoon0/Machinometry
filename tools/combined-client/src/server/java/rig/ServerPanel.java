@@ -33,6 +33,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.ClickType;
@@ -58,13 +59,51 @@ public final class ServerPanel {
     // FakePlayer normally refuses to open menus. Capture the real provider's
     // server menu without needing a network transport or a connected client.
     private static FakePlayer operator(GameTestHelper test) {
+        return operator(test, message -> {});
+    }
+
+    private static FakePlayer operator(GameTestHelper test, java.util.function.Consumer<Component> messages) {
         return new FakePlayer(test.getLevel(), new com.mojang.authlib.GameProfile(
                 java.util.UUID.randomUUID(), "PanelTester")) {
+            @Override public void displayClientMessage(Component message, boolean overlay) {
+                messages.accept(message);
+            }
+            @Override public void sendSystemMessage(Component message, boolean overlay) {
+                messages.accept(message);
+            }
             @Override public java.util.OptionalInt openMenu(net.minecraft.world.MenuProvider provider) {
                 containerMenu = provider.createMenu(1, getInventory(), this);
                 return java.util.OptionalInt.of(1);
             }
         };
+    }
+
+    @GameTest(template = "empty")
+    public static void emptyHandSettings(GameTestHelper test) {
+        var level = test.getLevel();
+        var messages = new java.util.ArrayList<Component>();
+        var player = operator(test, messages::add);
+        var pos = test.absolutePos(new BlockPos(3, 2, 3));
+        player.setPos(pos.getX() + .5, pos.getY() + 1, pos.getZ() + .5);
+        var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        for (String id : new String[]{"machinometry:item_flow_meter", "machinometry_mekanism:chemical_tank"}) {
+            level.setBlockAndUpdate(pos, block(id).defaultBlockState());
+            var entity = level.getBlockEntity(pos);
+            var before = entity.saveWithoutMetadata(level.registryAccess());
+            for (boolean shift : new boolean[]{false, true}) {
+                player.containerMenu = player.inventoryMenu;
+                player.setShiftKeyDown(shift);
+                messages.clear();
+                var result = player.gameMode.useItemOn(player, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND, hit);
+                String action = (shift ? "Shift-click " : "Click ") + id;
+                test.assertTrue(result.consumesAction() && player.containerMenu instanceof RedstoneMenu
+                                && player.containerMenu.stillValid(player), action + " did not open settings");
+                test.assertTrue(messages.isEmpty(), action + " sent a message " + messages);
+                test.assertTrue(before.equals(entity.saveWithoutMetadata(level.registryAccess())),
+                        action + " changed the saved settings");
+            }
+        }
+        test.succeed();
     }
 
     private static void paper(GameTestHelper test, FakePlayer player, BlockPos pos, String edit) {
@@ -85,7 +124,7 @@ public final class ServerPanel {
         }
     }
 
-    private static void verifyOutput(GameTestHelper test, BlockPos pos, int comparator, Direction output) {
+    private static void verifyOutput(GameTestHelper test, BlockPos pos, int comparator, Direction output, Direction... additional) {
         var level = test.getLevel();
         var state = level.getBlockState(pos);
         var sample = ComputerReadings.read(level.getBlockEntity(pos));
@@ -94,7 +133,7 @@ public final class ServerPanel {
                         && Boolean.valueOf(output != null).equals(sample.get("alarm")),
                 "Unexpected comparator or computer reading at " + pos + " " + sample);
         for (var face : Direction.values()) {
-            test.assertTrue(state.getSignal(level, pos, face.getOpposite()) == (face == output ? 15 : 0),
+            test.assertTrue(state.getSignal(level, pos, face.getOpposite()) == (face == output || java.util.Arrays.asList(additional).contains(face) ? 15 : 0),
                     "Wrong output on " + face + " at " + pos + " " + sample);
         }
     }
@@ -118,15 +157,15 @@ public final class ServerPanel {
         level.setBlockAndUpdate(probe, block("machinometry_mekanism:chemical_tank").defaultBlockState()
                 .setValue(ProbeBlock.FACING, Direction.NORTH));
         paper(test, player, gauge, ">=8 east scale=16");
-        paper(test, player, flow, ">=8 west latch scale=16");
-        paper(test, player, probe, ">=32000 up scale=64000");
+        paper(test, player, flow, ">=8 west,down latch scale=16");
+        paper(test, player, probe, ">=32000 up,north scale=64000");
         var input = level.getCapability(Capabilities.ItemHandler.BLOCK, flow, Direction.SOUTH);
         test.assertTrue(input != null && input.insertItem(0, new ItemStack(Items.IRON_INGOT, 8), true).isEmpty(),
                 "Missing flow fixture");
         test.runAfterDelay(20, () -> {
             verifyOutput(test, gauge, 7, Direction.EAST);
             verifyOutput(test, flow, 0, null);
-            verifyOutput(test, probe, 7, Direction.UP);
+            verifyOutput(test, probe, 7, Direction.UP, Direction.NORTH);
             paper(test, player, gauge, "");
             player.containerMenu.clicked(3, 0, ClickType.PICKUP, player); // east to south
             test.assertTrue(player.containerMenu.getCarried().isEmpty(), "Panel leaked a button item");
@@ -141,7 +180,7 @@ public final class ServerPanel {
         test.runAfterDelay(55, () -> {
             verifyOutput(test, gauge, 7, null);
             verifyOutput(test, probe, 0, null);
-            verifyOutput(test, flow, 0, Direction.WEST); // transfer ended, latch remains
+            verifyOutput(test, flow, 0, Direction.WEST, Direction.DOWN); // transfer ended, latch remains
             var entity = level.getBlockEntity(flow);
             var saved = entity.saveWithoutMetadata(level.registryAccess());
             level.removeBlock(flow, false);
@@ -151,7 +190,7 @@ public final class ServerPanel {
         });
         test.runAfterDelay(70, () -> {
             verifyOutput(test, gauge, 8, Direction.SOUTH);
-            verifyOutput(test, flow, 0, Direction.WEST);
+            verifyOutput(test, flow, 0, Direction.WEST, Direction.DOWN);
             player.containerMenu = player.inventoryMenu;
             paper(test, player, flow, "");
             player.containerMenu.clicked(7, 0, ClickType.PICKUP, player);

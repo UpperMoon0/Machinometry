@@ -32,7 +32,7 @@ abstract class ProbeBase extends Block {
             Player player, BlockHitResult hit) {
         if (!player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof ProbeBlockEntity probe) {
-            probe.inspect(player);
+            probe.configure(player, "");
         }
         return InteractionResult.SUCCESS;
     }

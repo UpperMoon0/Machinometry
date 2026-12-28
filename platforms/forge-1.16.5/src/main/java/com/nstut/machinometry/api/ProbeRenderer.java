@@ -47,8 +47,9 @@ public final class ProbeRenderer<T extends ProbeBlockEntity> extends TileEntityR
         double dy = camera.y - entity.getBlockPos().getY() - .5;
         double dz = camera.z - entity.getBlockPos().getZ() - .5;
         net.minecraft.util.Direction face = entity.getBlockState().getValue(block.facing());
-        if (!DialDetail.visible(dx, dy, dz, face.getStepX(), face.getStepY(), face.getStepZ())) return;
-        if (fraction < 0 && dx * dx + dy * dy + dz * dz >= DialDetail.LEGEND * DialDetail.LEGEND) return;
+        boolean scene = entity.getLevel() != client.level;
+        if (!scene && !DialDetail.visible(dx, dy, dz, face.getStepX(), face.getStepY(), face.getStepZ())) return;
+        if (!scene && fraction < 0 && dx * dx + dy * dy + dz * dz >= DialDetail.LEGEND * DialDetail.LEGEND) return;
         poses.pushPose();
         poses.translate(0.5, 0.5, 0.5);
         switch (face) {
@@ -80,7 +81,7 @@ public final class ProbeRenderer<T extends ProbeBlockEntity> extends TileEntityR
             poses.popPose();
             return;
         }
-        if (!entity.legend().isEmpty() && dx * dx + dy * dy + dz * dz < DialDetail.LEGEND * DialDetail.LEGEND) {
+        if (!entity.legend().isEmpty() && (scene || dx * dx + dy * dy + dz * dz < DialDetail.LEGEND * DialDetail.LEGEND)) {
             FontRenderer font = client.font;
             poses.pushPose();
             poses.translate(0, -0.169, 0.005);

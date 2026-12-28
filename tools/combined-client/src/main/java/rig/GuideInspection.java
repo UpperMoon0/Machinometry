@@ -1,6 +1,8 @@
 package rig;
 
 import appeng.items.tools.GuideItem;
+import com.nstut.machinometry.api.ProbeBlockEntity;
+import com.nstut.machinometry.api.StorageGauge;
 import guideme.Guides;
 import guideme.PageAnchor;
 import guideme.indices.ItemIndex;
@@ -8,8 +10,10 @@ import guideme.internal.screen.GuideScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
 /** Inspect the actual guide indices after the client's resource reload. */
 final class GuideInspection {
@@ -19,7 +23,15 @@ final class GuideInspection {
     };
 
     private static final java.util.List<ResourceLocation> scenes = new java.util.ArrayList<>();
+    // RIG_GUIDE_FOCUS=1 keeps all route checks but captures two stages
+    // of just these representative lessons on a software-rendered client.
+    private static final boolean FOCUS = "1".equals(System.getenv("RIG_GUIDE_FOCUS"));
+    private static final java.util.Set<String> EXAMPLES = java.util.Set.of(
+            "machinometry_mekanism:chemical_tank", "machinometry:inventory_gauge",
+            "machinometry_refined_storage:device_counter", "machinometry_create:precision_tachometer",
+            "machinometry_create:fluid_tank_gauge", "machinometry_create:press_cycle_gauge");
     private static final int FRAMES = 16;
+    private static final int DURATION = FOCUS ? 2 * FRAMES : FRAMES;
 
     static void tick(Minecraft mc, int tick) {
         if (tick == 30) verify();
@@ -34,16 +46,17 @@ final class GuideInspection {
             if (frame % 25 == 19) capture(mc, "guide-" + item.getPath());
         }
         if (tick == 116) mc.setScreen(null);
-        if (tick >= 130 && tick < 130 + scenes.size() * FRAMES) {
+        if (tick >= 130 && tick < 130 + scenes.size() * DURATION) {
             int frame = tick - 130;
-            var item = scenes.get(frame / FRAMES);
-            if (frame % FRAMES == 0) inspect(mc, item);
-            if (frame % FRAMES == FRAMES - 2) capture(mc, "ponder-" + item.getPath());
+            var item = scenes.get(frame / DURATION);
+            boolean early = FOCUS && frame % DURATION < FRAMES;
+            if (frame % FRAMES == 0) inspect(mc, item, early);
+            if (frame % FRAMES == FRAMES - 2) capture(mc, "ponder-" + item.getPath() + (early ? "-early" : ""));
         }
-        if (tick == 135 + scenes.size() * FRAMES) mc.stop();
+        if (tick == 135 + scenes.size() * DURATION) mc.stop();
     }
 
-    private static void inspect(Minecraft mc, ResourceLocation item) {
+    private static void inspect(Minecraft mc, ResourceLocation item, boolean early) {
         try {
             Class<?> ui = Class.forName("net.createmod.ponder.foundation.ui.PonderUI");
             Screen screen = (Screen) ui.getMethod("of", ResourceLocation.class).invoke(null, item);
@@ -58,14 +71,35 @@ final class GuideInspection {
                         || !title.equals(net.minecraft.client.resources.language.I18n.get(key)))
                     throw new AssertionError("Wrong title for " + item + " " + title);
             }
-            int time = create ? length - 58 : length - 189;
-            ui.getMethod("seekToTime", int.class).invoke(screen, time);
+            var seek = ui.getMethod("seekToTime", int.class);
             var world = (net.minecraft.world.level.Level) scene.getClass().getMethod("getWorld").invoke(scene);
+            float initial = -1;
+            if (create) {
+                var dial = new BlockPos(3, 2, 2);
+                seek.invoke(screen, 90);
+                initial = needle(mc, item, world.getBlockEntity(dial), 90);
+                int change = item.getPath().equals("machine_uptime_meter") ? 280 : 210;
+                seek.invoke(screen, change);
+                float changed = needle(mc, item, world.getBlockEntity(dial), change);
+                if (initial == changed) throw new AssertionError("Stuck needle for " + item);
+                if (early) return;
+            }
+            int time = length - (early ? 189 : 58);
+            seek.invoke(screen, time);
             int matches = 0, links = 0, boards = 0;
-            for (var pos : net.minecraft.core.BlockPos.betweenClosed(0, 1, 0, 10, 11, 10)) {
+            for (var pos : BlockPos.betweenClosed(0, 1, 0, 10, 11, 10)) {
                 var block = world.getBlockState(pos).getBlock();
                 var id = BuiltInRegistries.BLOCK.getKey(block);
-                if (id.equals(item)) matches++;
+                if (id.equals(item)) {
+                    matches++;
+                    // Foundation flow meters have static faces, unlike the three storage gauges.
+                    if (id.getNamespace().equals("machinometry") && id.getPath().endsWith("_flow_meter")) continue;
+                    float value = needle(mc, item, world.getBlockEntity(pos), time);
+                    if (create && value != initial)
+                        throw new AssertionError("Needle did not reset for " + item);
+                    if (!create && value == 0)
+                        throw new AssertionError("Empty example reading for " + item);
+                }
                 if (id.toString().equals("create:display_link")) links++;
                 if (id.toString().equals("create:display_board")) boards++;
             }
@@ -76,6 +110,32 @@ final class GuideInspection {
         } catch (ReflectiveOperationException ex) {
             throw new AssertionError(item.toString(), ex);
         }
+    }
+
+    // Check the interpolated value used by ProbeRenderer. A valid NBT value
+    // can still leave a needle stuck at its previous angle on Ponder's clock.
+    private static float needle(Minecraft mc, ResourceLocation item, BlockEntity entity, int time)
+            throws ReflectiveOperationException {
+        if (!(entity instanceof ProbeBlockEntity || entity instanceof StorageGauge)
+                || mc.getBlockEntityRenderDispatcher().getRenderer(entity) == null)
+            throw new AssertionError("Missing rendered dial for " + item);
+        Class<?> type = entity instanceof StorageGauge ? StorageGauge.class : ProbeBlockEntity.class;
+        var sample = type.getDeclaredMethod("needle", float.class);
+        sample.setAccessible(true);
+        float value = (float) sample.invoke(entity, 0.5f);
+        if (!(value >= 0 && value <= 1)) throw new AssertionError("No needle for " + item + " at " + time);
+        // Compare the displayed angle with the examples described in the captions.
+        float expected = switch (item.getPath()) {
+            case "chemical_tank", "inventory_gauge", "device_counter" -> 0.5f;
+            case "precision_tachometer" -> time == 210 ? 0.5f : 0.25f;
+            case "fluid_tank_gauge" -> time == 210 ? 0.75f : 0.25f;
+            case "press_cycle_gauge" -> time == 210 ? 0.5f : 0;
+            default -> value;
+        };
+        if (value != expected)
+            throw new AssertionError(item + " tick " + time + " expected " + expected + ", saw " + value);
+        System.out.println("RIG needle " + item + " tick " + time + " fraction " + value);
+        return value;
     }
 
     private static void capture(Minecraft mc, String name) {
@@ -116,6 +176,10 @@ final class GuideInspection {
             default -> 1;
         }));
         if (checked != 121) throw new AssertionError("Unexpected instrument count " + checked);
+        if (FOCUS) {
+            scenes.removeIf(item -> !EXAMPLES.contains(item.toString()));
+            if (scenes.size() != EXAMPLES.size()) throw new AssertionError("Missing focused lesson");
+        }
         System.out.println("RIG guide routes " + checked);
     }
 }

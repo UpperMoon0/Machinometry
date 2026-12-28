@@ -18,6 +18,7 @@ import net.minecraft.world.World;
 
 /** The chest is a view only. Every click goes through the server-side panel. */
 public final class RedstoneMenu extends ContainerChest {
+    static final String SIDES = "MachinometrySides";
     private final Buttons buttons;
 
     public static void open(EntityPlayer player, TileEntity target, RedstoneControl control) {
@@ -43,8 +44,10 @@ public final class RedstoneMenu extends ContainerChest {
     @Override public ItemStack transferStackInSlot(EntityPlayer player, int index) { return ItemStack.EMPTY; }
 
     @Override public ItemStack slotClick(int slot, int button, ClickType type, EntityPlayer player) {
-        if (type == ClickType.PICKUP && button == 0 && slot >= 0 && slot < 27 && canInteractWith(player)) {
-            if (buttons.panel.click(slot)) buttons.target.markDirty();
+        // Buttons 2 through 7 toggle one face. Vanilla left clicks still cycle presets.
+        boolean toggle = slot == 3 && button >= 2 && button <= 7;
+        if (type == ClickType.PICKUP && (button == 0 || toggle) && slot >= 0 && slot < 27 && canInteractWith(player)) {
+            if (toggle ? buttons.panel.toggleSide(button - 2) : buttons.panel.click(slot)) buttons.target.markDirty();
             buttons.paint();
         }
         if (player instanceof EntityPlayerMP) ((EntityPlayerMP) player).sendContainerToPlayer(this);
@@ -89,7 +92,9 @@ public final class RedstoneMenu extends ContainerChest {
                 if (icons[i] == null) continue;
                 // Legacy stacks store a plain display name, so resolve the component here.
                 String label = new TextComponentTranslation("machinometry.redstone." + i, panel.label(i)).getUnformattedText();
-                setInventorySlotContents(i, icons[i].setStackDisplayName(label));
+                icons[i].setStackDisplayName(label);
+                if (i == 3) icons[i].getTagCompound().setInteger(SIDES, RedstoneControl.sideMask(panel.label(i)));
+                setInventorySlotContents(i, icons[i]);
             }
         }
 

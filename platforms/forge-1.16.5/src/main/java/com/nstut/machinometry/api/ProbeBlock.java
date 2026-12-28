@@ -21,6 +21,7 @@ public class ProbeBlock extends Block {
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
     public DirectionProperty facing() { return FACING; }
     final Instrument instrument;
+    public Instrument instrument() { return instrument; }
     final Provider provider;
     final int interval;
 
@@ -88,8 +89,7 @@ public class ProbeBlock extends Block {
             return ActionResultType.PASS;
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof ProbeBlockEntity) {
             ProbeBlockEntity probe = (ProbeBlockEntity) level.getBlockEntity(pos);
-            if (stack.isEmpty()) probe.inspect(player);
-            else probe.configure(player, stack.hasCustomHoverName() ? stack.getHoverName().getString() : "");
+            probe.configure(player, stack.hasCustomHoverName() ? stack.getHoverName().getString() : "");
         }
         return ActionResultType.SUCCESS;
     }

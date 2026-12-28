@@ -6,6 +6,114 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RedstoneControlTest {
+    @Test void everyFaceSelectionSurvivesReloadAndRoutesOnlyTheAlarm() {
+        String[] faces = {"north", "east", "south", "west", "up", "down"};
+        RedstoneControl c = RedstoneControl.probe();
+        assertEquals("all", c.snapshot().side);
+        assertEquals("none", RedstoneControl.sideName(0));
+        assertEquals("all", RedstoneControl.sideName(63));
+        for (int mask = 0; mask < 64; mask++) {
+            String side = RedstoneControl.sideName(mask);
+            assertEquals(mask, RedstoneControl.sideMask(side));
+            c.configure(">=50% " + side);
+            assertTrue(c.sample(50, 100, true, 1));
+            RedstoneControl loaded = RedstoneControl.gauge();
+            loaded.load(c.save(), 0);
+            loaded.sample(50, 100, true, 2);
+            assertTrue(loaded.powered());
+            assertEquals(7, loaded.signal());
+            assertEquals(0, loaded.power("invalid"));
+            for (int i = 0; i < faces.length; i++) {
+                int expected = (mask & (1 << i)) != 0 ? 15 : 0;
+                assertEquals(expected, c.power(faces[i]));
+                assertEquals(expected, loaded.power(faces[i]));
+            }
+        }
+    }
+
+    @Test void sidePresetsAreCanonicalAndInvalidEditsAreAtomic() {
+        RedstoneControl c = RedstoneControl.probe();
+        c.configure("DOWN,West,north");
+        assertEquals("north,west,down", c.snapshot().side);
+        String saved = c.save();
+        for (String bad : new String[]{"north,", ",east", "north,,west", "all,up", "none,west", "east,east", "east,bad"}) {
+            assertTrue(c.configure("off " + bad).startsWith("Invalid"));
+            assertEquals(saved, c.save());
+        }
+        assertThrows(IllegalArgumentException.class, () -> RedstoneControl.sideName(-1));
+        assertThrows(IllegalArgumentException.class, () -> RedstoneControl.sideName(64));
+        c.configure("down,up,west,south,east,north");
+        assertEquals("all", c.snapshot().side);
+    }
+
+    @Test void longestFaceListFitsWithFullPrecisionFieldsAndInactiveSettings() {
+        RedstoneControl c = RedstoneControl.probe();
+        String number = "12345678901234567890123456789012";
+        c.configure(">=" + number + " h=" + number + " scale=" + number);
+        c.configure("off north,east,south,west,down pulse=1200 latch missing=hold");
+        String saved = c.save();
+        assertTrue(saved.contains("north,east,south,west,down"));
+        assertTrue(saved.contains("scale=" + number));
+        c.load(saved, 0);
+        assertEquals(saved, c.save());
+    }
+
+    @Test void panelTogglesOneFaceAtATime() {
+        RedstonePanel panel = new RedstonePanel(RedstoneControl.probe());
+        assertFalse(panel.toggleSide(-1));
+        assertFalse(panel.toggleSide(6));
+        for (int i = 0; i < 6; i++) assertTrue(panel.toggleSide(i));
+        assertEquals("none", panel.label(3));
+        panel.toggleSide(5);
+        panel.toggleSide(0);
+        assertEquals("north,down", panel.label(3));
+    }
+
+    @Test void changingFacesMovesALatchEvenAfterTheConditionClears() {
+        RedstoneControl c = RedstoneControl.probe();
+        c.configure(">0 latch north");
+        c.sample(1, 10, true, 1);
+        c.sample(0, 10, true, 2);
+        RedstonePanel panel = new RedstonePanel(c);
+        panel.toggleSide(0);
+        panel.toggleSide(1);
+        assertTrue(c.sample(0, 10, true, 3));
+        assertEquals(0, c.power("north"));
+        assertEquals(15, c.power("east"));
+        c.configure(">1 west");
+        c.sample(0, 10, true, 4);
+        assertFalse(c.powered());
+    }
+
+    @Test void movingAPulseNeitherExtendsItNorRetriggersIt() {
+        RedstoneControl c = RedstoneControl.probe();
+        c.configure(">0 pulse=3 north");
+        c.sample(1, 10, true, 1);
+        c.configure("south,down");
+        assertTrue(c.sample(1, 10, true, 2));
+        assertEquals(15, c.power("down"));
+        assertEquals(0, c.power("north"));
+        assertTrue(c.tick(4));
+        c.configure("east");
+        assertTrue(c.sample(1, 10, true, 5));
+        assertFalse(c.powered());
+        c.sample(0, 10, true, 6);
+        c.sample(1, 10, true, 7);
+        assertEquals(15, c.power("east"));
+    }
+
+    @Test void loadingADifferentRouteDiscardsAnInFlightPulse() {
+        RedstoneControl c = RedstoneControl.probe();
+        c.configure(">0 pulse=20 east");
+        c.sample(1, 10, true, 1);
+        c.load(c.save().replace("east", "north"), 0);
+        c.sample(1, 10, true, 2);
+        assertFalse(c.powered());
+        c.configure("default");
+        assertEquals("all", c.snapshot().side);
+        assertEquals("level", c.snapshot().mode);
+    }
+
     @Test void latchResetPreservesForcedMissingOutput() {
         RedstoneControl c = RedstoneControl.probe();
         c.configure(">0 latch missing=high");

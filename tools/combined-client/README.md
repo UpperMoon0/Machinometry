@@ -99,7 +99,10 @@ Use `-PrigSide=guides` with the eleven combined binaries. The client checks
 121 registry items against Ponder and both GuideME indices, including the
 Create and AE2 exclusions. It opens three example guide pages and the first
 Ponder scene for every instrument with a storyboard. Inspect the mounted
-block checks and the 93 captures in `run-guides/screenshots`.
+block checks and the 93 captures in `run-guides/screenshots`. The client
+checks rendered needle fractions and the change and reset in Create scenes.
+The three static flow meters use example captions. Set `RIG_GUIDE_FOCUS=1`
+for before and after captures of six representative instruments.
 
 ## Computer inspection
 
@@ -116,13 +119,17 @@ The server suite checks the Display Source registry on all 121 blocks. It mounts
 
 ## OpenUI controls
 
+The server suite also opens an Item Flow Meter and a Chemical Tank Gauge
+with an empty hand, with and without Shift. Each must open silently without
+changing the saved rule.
+
 Include OpenUI MC 0.0.20 for NeoForge 1.21.1 in the rig libraries and run with
-`-PrigSide=controls`. The client opens a Chemical Tank Gauge with plain paper,
-changes its threshold, hysteresis and output face, switches from dark to light
+`-PrigSide=controls`. The client opens a Chemical Tank Gauge with an empty hand,
+changes its threshold, hysteresis and output sides to north and up, switches from dark to light
 and selects Apply. Start with the default dark theme in a fresh test directory.
 The test checks that the next panel opens in light mode and switches back to
 dark before cancelling. It checks
 the server rule after closing, opens the gauge again and verifies that Cancel
 discards a new edit. It also checks that NeoForge text shadows remain disabled on all four fields.
-Inspect `controls.png`, `controls-light.png` and the expanded Mode menu in
+Inspect `sides.png`, `controls.png`, `controls-light.png` and the expanded Mode menu in
 `modes.png` under `run-controls/screenshots`.

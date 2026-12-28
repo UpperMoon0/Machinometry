@@ -134,15 +134,6 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
         player.displayClientMessage(new StringTextComponent(message), true);
     }
 
-    public void inspect(PlayerEntity player) {
-        if (player.isShiftKeyDown() && player.abilities.mayBuild) {
-            control.cycle();
-            setChanged();
-        }
-        player.displayClientMessage(new TranslationTextComponent("machinometry.inspect", display(),
-                history.size() == 0 ? "—" : history.summary(), control.describe()), true);
-    }
-
     @Override public CompoundNBT save(CompoundNBT tag) {
         saveConfig(tag);
         return super.save(tag);
@@ -175,6 +166,26 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
         return tag;
     }
 
+    /** Position the pointer in a tutorial world without changing the measurement or its history. */
+    public void setPonderReading(Reading reading) {
+        if (level == null || !level.isClientSide) return;
+        current = reading;
+        updatePointer();
+        previous = needleTarget;
+    }
+
+    private void updatePointer() {
+        needleTarget = current.needle(instrument());
+        String unit = instrument().unitFor(current.value());
+        if (!current.available()) legend = "";
+        else {
+            String number = current.value().toPlainString();
+            if (number.length() > 7) number = current.value()
+                    .round(new java.math.MathContext(3)).stripTrailingZeros().toString();
+            legend = number + " " + unit;
+        }
+    }
+
     float needle(float partial) {
         float target = needleTarget;
         if (previous < 0 || target < 0) return target;
@@ -197,15 +208,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
             current = tag.getBoolean("Available")
                     ? Reading.of(new BigDecimal(tag.getString("Value")), new BigDecimal(tag.getString("Capacity")))
                     : Reading.unavailable();
-            needleTarget = current.needle(instrument());
-            String unit = instrument().unitFor(current.value());
-            if (!current.available()) legend = "";
-            else {
-                String number = current.value().toPlainString();
-                if (number.length() > 7) number = current.value()
-                        .round(new java.math.MathContext(3)).stripTrailingZeros().toString();
-                legend = number + " " + unit;
-            }
+            updatePointer();
         }
     }
 }

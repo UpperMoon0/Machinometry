@@ -30,11 +30,11 @@ def chapter(ns, title, language, folder, entries, position):
         mount, reading = [language[key+'.text_'+n] for n in '12']
         reading = reading.replace("100 percent", "100%")
         if ns != base:
-            action = 'Use the dial to inspect its recent average. Sneak and use an empty hand to cycle the alarm threshold. Set it to zero to disable the alarm.'
+            action = 'Right-click the dial with an empty hand to open settings. Set the alarm threshold and choose which faces send power. Turn the alarm off to keep only the comparator output.'
         elif name.endswith('_flow_meter'):
-            action = 'The meter never starts a transfer or stores resources. Use the meter to inspect the rate and lifetime total. Try stopping the input. The rate falls while the total stays recorded.'
+            action = 'The meter never starts a transfer or stores resources. Right-click with an empty hand to set a rate alarm. Try stopping the input. The rate falls while the total stays recorded.'
         else:
-            action = 'Use the gauge to check the exact amount. If the needle is missing, check the storage side configuration and keep the target loaded.'
+            action = 'Right-click with an empty hand to set a fill alarm. If the needle is missing, check the storage side configuration and keep the target loaded.'
         links.append(f'- [{label}]({name}.md)')
         (folder/(name+'.md')).write_text(f"""---
 navigation:

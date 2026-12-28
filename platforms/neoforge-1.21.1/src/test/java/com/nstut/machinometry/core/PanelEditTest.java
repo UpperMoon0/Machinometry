@@ -5,6 +5,38 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PanelEditTest {
+    @Test void everySelectionRoundTripsAndPreservesLegacyButtonIds() {
+        RedstoneControl source = RedstoneControl.probe();
+        RedstoneControl dest = RedstoneControl.gauge();
+        PanelEdit edit = new PanelEdit();
+        for (int mask = 0; mask < 64; mask++) {
+            source.configure(RedstoneControl.sideName(mask));
+            var buttons = new ArrayList<Integer>();
+            PanelEdit.send(source.snapshot(), buttons::add);
+            if (mask == 63) assertEquals(20, buttons.get(3));
+            if (Integer.bitCount(mask) == 1) assertEquals(21 + Integer.numberOfTrailingZeros(mask), buttons.get(3));
+            String before = dest.save();
+            for (int id : buttons) {
+                assertTrue(id >= 0 && id < 128);
+                assertEquals(before, dest.save());
+                assertEquals(id == 101, edit.receive(id, dest));
+            }
+            assertEquals(source.save(), dest.save());
+        }
+    }
+
+    @Test void invalidOrIncompleteFaceCodesDiscardTheDraft() {
+        RedstoneControl dest = RedstoneControl.gauge();
+        PanelEdit edit = new PanelEdit();
+        String before = dest.save();
+        for (int[] sides : new int[][]{{27}, {63}, {64}, {72}, {64, 21}, {64, 64}, {64, 80}, {64, -1}}) {
+            for (int id : new int[]{100, 3, 10}) assertFalse(edit.receive(id, dest));
+            for (int id : sides) assertFalse(edit.receive(id, dest));
+            for (int id : new int[]{30, 40, 51, 62, 50, 62, 62, 54, 62, 101}) assertFalse(edit.receive(id, dest));
+            assertEquals(before, dest.save());
+        }
+    }
+
     @Test void atomicSettingsRoundTrip() {
         RedstoneControl source = RedstoneControl.probe();
         source.configure("<-12.005 h=0.02 scale=256 pulse=1200 down missing=hold");

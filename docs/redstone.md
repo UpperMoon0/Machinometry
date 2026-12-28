@@ -1,6 +1,6 @@
 # Redstone controls
 
-Use **plain paper** on a Machinometry gauge or flow meter to open its controls. Install the matching [OpenUI MC](https://github.com/UpperMoon0/OpenUI-MC) 0.0.20 client mod for the dedicated settings screen. The server manages the settings and does not need OpenUI.
+**Right-click with an empty hand** on any gauge or flow meter to open its controls. Plain paper also works. Install the matching [OpenUI MC](https://github.com/UpperMoon0/OpenUI-MC) 0.0.20 client mod for the dedicated settings screen. The server manages the settings and does not need OpenUI.
 
 Use the **sun or moon** in the header to switch between light and dark mode. Machinometry remembers your choice on this client across instruments and worlds. Changing the theme leaves edits in place.
 
@@ -12,13 +12,21 @@ On modern OpenUI screens, the item beside the title identifies the instrument. I
 
 On Create, Mekanism, AE2, Refined Storage and standalone instruments, the same settings control the comparator and alarm. On 1.20.1 and newer, enter the exact numbers and select **Apply**. **Cancel** discards the draft. **Reset latch** immediately clears a latch or cancels a pulse and closes the panel. Leave Full scale blank for automatic scaling. Pulse ticks only affects pulse mode.
 
-Forge 1.12.2 and 1.16.5 use an OpenUI button panel with immediate updates. Without OpenUI, the same paper opens a vanilla button panel. Fabric 26.1.2 uses that fallback because OpenUI 0.0.20 has no published build for this target.
+Forge 1.12.2 and 1.16.5 use an OpenUI button panel with immediate updates. Without OpenUI, the same interaction opens a vanilla button panel. Fabric 26.1.2 uses that fallback because OpenUI 0.0.20 has no published build for this target.
 
 ## Set up a warning lamp
 
-Mount a Chemical Tank Gauge on a public tank. Put a lamp immediately north of the gauge. Enable the alarm. Choose **At least**, **Percent**, **North** and **Level**. Enter **80** for the threshold and **5** for hysteresis. Choose **Apply**.
+Mount a Chemical Tank Gauge on a public tank. Put a lamp immediately north of the gauge. Enable the alarm. Choose **At least**, **Percent**, **Level** and the **North** output only. Enter **80** for the threshold and **5** for hysteresis. Choose **Apply**.
 
 On a 64,000 mB tank the lamp comes on at 51,200 mB. It stays on down to 48,000 mB and turns off below that. The gap prevents flickering near the trip point. Select a face away from machinery to avoid switching its redstone input. The compass uses world directions, even when a gauge faces up or down.
+
+## Output sides
+
+All six faces are selected by default. In modern OpenUI choose **Edit**, then **Clear all** and select the sides you need. The compass uses world directions. **Up** and **Down** control vertical connections. Choose **Done** to return to the draft, then **Apply** to save. Hover over a field or a menu option for help.
+
+![Output sides with North and Up selected](sides.png)
+
+Clearing every face silences the alarm output. Comparators still report the measurement. Existing instruments keep their saved sides. On older OpenUI screens toggle the individual direction buttons. For a combination on the vanilla panel, use named paper.
 
 ## Vanilla panel map
 
@@ -42,8 +50,6 @@ Hover over an icon for its name and current value. Left-click to change it. Chan
 | Third row, left | Set hysteresis in native units or percentage points. |
 | Third row, right | Set pulse length to 1–1,200 game ticks. Changing the length selects pulse mode. |
 
-For the quick shortcut, sneak and use an empty hand. This selects a high percentage alarm in ten-point steps, with a disabled step after 100%. It clears hysteresis and keeps the selected output face and mode. Ordinary empty-hand use inspects the reading.
-
 ## Reusable settings
 
 Rename paper in an anvil and use it on one or more instruments. Paper is reusable. Enter only the parts you want to change, separated by spaces. Put the comparison before the hysteresis. Use the unit shown by the gauge and omit the unit suffix, except for `%`.
@@ -51,6 +57,7 @@ Rename paper in an anvil and use it on one or more instruments. Paper is reusabl
 | Paper name | Effect |
 | --- | --- |
 | `>=80% h=5 north level` | Tank warning from the example above |
+| `north,up` | Send alarm power north and above the instrument |
 | `<-128 west` | Alarm below negative 128 on a signed tachometer |
 | `>0 pulse=4 east` | Four-tick pulse when transfer starts |
 | `>=500 latch up` | Latch when a meter reaches 500 native units |
@@ -61,7 +68,7 @@ Rename paper in an anvil and use it on one or more instruments. Paper is reusabl
 | `reset` | Clear a latched output or end a pulse |
 | `default` | Restore the instrument’s original settings |
 
-A comparison enables the alarm. A new configuration rearms it. Decimal thresholds are exact. A native value keeps its sign. Percentage alarms compare magnitude. For a high alarm the release boundary is lower by the hysteresis setting. For a low alarm it is higher. Equality stays active inside the band after an exact match. Inequality activates outside the band and clears at an exact match.
+A comparison enables the alarm. Changing the alarm rule rearms it. Changing only the sides preserves an active latch and the remaining pulse time. Decimal thresholds are exact. A native value keeps its sign. Percentage alarms compare magnitude. For a high alarm the release boundary is lower by the hysteresis setting. For a low alarm it is higher. Equality stays active inside the band after an exact match. Inequality activates outside the band and clears at an exact match.
 
 ## Outputs and timing
 

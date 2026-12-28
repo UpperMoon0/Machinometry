@@ -12,9 +12,7 @@ uses the nominal scale. Missing or ambiguous data returns Reading.unavailable().
 Only a successful reading of zero belongs at the zero mark. The analog output
 is floor(15 × min(1, magnitude / scale)). Percentage alarms compare magnitude and native alarms compare the signed value before quantization. The [redstone controls](redstone.md) can override the analog scale and missing-reading behavior.
 
-Place on the target face. Right-click for the current reading and mean of up
-to 60 consecutive samples. Sneak and use an empty hand to change the alarm
-in 10% steps. It starts at 100% and cycles through disabled and 10–100%.
+Place on the target face. Right-click with an empty hand to open the alarm settings. Select any combination of output sides.
 The threshold persists. The history resets after a disconnect or reload.
 The default interval is ten game ticks. Providers can choose a shorter
 interval for measurements that require it.

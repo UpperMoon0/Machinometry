@@ -38,9 +38,10 @@ final class RedstoneScreen extends ContainerScreen<ChestContainer> {
             public void remove(Widget widget) {}
         });
         new LegacyPanelLayout(this::label, this::press, i -> menu.getSlot(i).getItem(),
+                TranslationTextComponent::new, this::sideMask, index -> press(3, index + 2),
                 minecraft.gameDirectory.toPath().resolve("config")).mount(ui, leftPos, topPos,
                 getTitle(), new TranslationTextComponent("gui.done"),
-                new TranslationTextComponent("machinometry.panel.theme"), this::onClose);
+                this::onClose);
     }
 
     private ITextComponent label(int slot) {
@@ -48,10 +49,17 @@ final class RedstoneScreen extends ContainerScreen<ChestContainer> {
         return icon.isEmpty() ? new StringTextComponent("...") : icon.getHoverName();
     }
 
-    private void press(int slot) {
+    private int sideMask() {
+        ItemStack compass = menu.getSlot(3).getItem();
+        return compass.getTag() == null ? 0 : compass.getTag().getInt(RedstoneMenu.SIDES);
+    }
+
+    private void press(int slot) { press(slot, 0); }
+
+    private void press(int slot, int button) {
         if (minecraft.player.containerMenu != menu || menu.getSlot(slot).getItem().isEmpty()) return;
         // The server returns EMPTY without moving the icon. Avoid predicting a pickup.
-        minecraft.player.connection.send(new CClickWindowPacket(menu.containerId, slot, 0, ClickType.PICKUP,
+        minecraft.player.connection.send(new CClickWindowPacket(menu.containerId, slot, button, ClickType.PICKUP,
                 ItemStack.EMPTY, menu.backup(minecraft.player.inventory)));
     }
 

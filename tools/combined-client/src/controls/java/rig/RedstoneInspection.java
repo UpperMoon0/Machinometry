@@ -16,7 +16,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -25,6 +24,12 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 @EventBusSubscriber(modid = "inspection_rig")
 public final class RedstoneInspection {
     private static int ticks;
+    private static boolean rendered;
+
+    @SubscribeEvent
+    public static void frame(net.neoforged.neoforge.client.event.RenderFrameEvent.Post event) {
+        rendered = true;
+    }
     private static BlockPos target;
 
     private static void collect(UIComponent root, List<UIComponent> all) {
@@ -37,6 +42,9 @@ public final class RedstoneInspection {
         var mc = Minecraft.getInstance();
         var server = mc.getSingleplayerServer();
         if (mc.player == null || mc.level == null || server == null) return;
+        // A slow software renderer may run several client ticks between layout passes.
+        if (!rendered) return;
+        rendered = false;
         int tick = ++ticks;
         if (tick == 90 || tick == 180) server.execute(() -> {
             var player = server.getPlayerList().getPlayers().getFirst();
@@ -46,14 +54,26 @@ public final class RedstoneInspection {
                 level.setBlockAndUpdate(target, BuiltInRegistries.BLOCK.get(
                         ResourceLocation.parse("machinometry_mekanism:chemical_tank")).defaultBlockState());
             }
-            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.PAPER));
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             player.gameMode.useItemOn(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND,
                     new BlockHitResult(target.getCenter(), Direction.SOUTH, target, false));
         });
-        if (tick == 120 || tick == 133 || tick == 143 || tick == 149 || tick == 150 || tick == 199 || tick == 205) {
+        if (tick == 105 || tick == 108 || tick == 110 || tick == 112 || tick == 118 || tick == 120 || tick == 133 || tick == 143 || tick == 149 || tick == 150 || tick == 199 || tick == 205) {
             if (!(mc.screen instanceof UiScreen ui)) throw new AssertionError("Expected OpenUI, got " + mc.screen);
             var all = new ArrayList<UIComponent>();
             collect(ui.uiRuntime().root(), all);
+            String sideAction = switch (tick) {
+                case 105 -> "Edit  6 / 6";
+                case 108 -> "Clear all";
+                case 110 -> "North";
+                case 112 -> "Up";
+                case 118 -> "Done";
+                default -> null;
+            };
+            if (sideAction != null) {
+                click(ui, all, sideAction);
+                return;
+            }
             var fields = all.stream().filter(TextField.class::isInstance).map(TextField.class::cast).toList();
             if (fields.size() != 4 || fields.stream().anyMatch(field -> field.getEditBox().getTextShadow()))
                 throw new AssertionError("Expected four shadow-free numeric fields");
@@ -67,9 +87,8 @@ public final class RedstoneInspection {
             if (tick == 120) {
                 fields.get(0).setValue("80");
                 fields.get(1).setValue("5");
-                for (var c : all) {
-                    if (c instanceof Select<?> select && "all".equals(select.getValue())) north(select);
-                }
+                for (var field : fields)
+                    if (field.tooltip() == null) throw new AssertionError("Missing numeric help");
                 return;
             }
             if (tick == 150 || tick == 199) {
@@ -84,13 +103,10 @@ public final class RedstoneInspection {
                 fields.get(0).setValue("10");
             }
             String label = tick == 150 ? "Apply" : tick == 205 ? "Cancel" : "Switch theme";
-            var button = all.stream().filter(ButtonWidget.class::isInstance).map(ButtonWidget.class::cast)
-                    .filter(b -> label.equals(b.getLabel().getString())).findFirst().orElseThrow();
-            double x = button.getX() + button.getWidth() / 2.0, y = button.getY() + button.getHeight() / 2.0;
-            if (y >= mc.screen.height || x >= mc.screen.width) throw new AssertionError("Clipped button");
-            ui.mouseClicked(x, y, 0);
-            ui.mouseReleased(x, y, 0);
+            click(ui, all, label);
         }
+        if (tick == 116) Screenshot.grab(mc.gameDirectory, "sides.png", mc.getMainRenderTarget(),
+                message -> System.out.println("RIG " + message));
         if (tick == 147) Screenshot.grab(mc.gameDirectory, "modes.png", mc.getMainRenderTarget(),
                 message -> System.out.println("RIG " + message));
         if (tick == 127 || tick == 141) Screenshot.grab(mc.gameDirectory, tick == 141 ? "controls-light.png" : "controls.png", mc.getMainRenderTarget(),
@@ -100,12 +116,20 @@ public final class RedstoneInspection {
                 throw new AssertionError("Menu did not close");
             String rule = server.submit(() -> ComputerReadings.read(server.overworld().getBlockEntity(target))
                     .get("redstone").toString()).join();
-            if (!rule.startsWith(">=80% h=5 north ")) throw new AssertionError("Unexpected rule " + rule);
+            if (!rule.startsWith(">=80% h=5 north,up ")) throw new AssertionError("Unexpected rule " + rule);
             System.out.println("RIG redstone " + tick + " " + rule);
             if (tick == 225) mc.stop();
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private static void north(Select<?> select) { ((Select<String>) select).setValue("north"); }
+    private static void click(UiScreen ui, List<UIComponent> all, String label) {
+        var button = all.stream().filter(ButtonWidget.class::isInstance).map(ButtonWidget.class::cast)
+                .filter(b -> label.equals(b.getLabel().getString())).findFirst()
+                .orElseThrow(() -> new AssertionError("Missing button " + label + " at " + ticks));
+        if (button.tooltip() == null) throw new AssertionError("Missing tooltip " + label);
+        double x = button.getX() + button.getWidth() / 2.0, y = button.getY() + button.getHeight() / 2.0;
+        if (y >= ui.height || x >= ui.width) throw new AssertionError("Clipped button");
+        ui.mouseClicked(x, y, 0);
+        ui.mouseReleased(x, y, 0);
+    }
 }

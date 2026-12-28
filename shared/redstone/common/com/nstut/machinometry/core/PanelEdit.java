@@ -13,16 +13,24 @@ public final class PanelEdit {
     static final String[] MODES = {"level", "pulse", "latch"};
     static final String[] MISSING = {"low", "high", "hold"};
     private static final int BEGIN = 100, APPLY = 101, RESET = 102;
+    // Two groups of three bits keep custom selections clear of existing button IDs.
+    private static final int SIDE_LOW = 64, SIDE_HIGH = 72;
     private static final String DIGITS = "0123456789.-";
     private final StringBuilder number = new StringBuilder();
     private RedstoneControl.Settings draft;
-    private int field;
+    private int field, sideLow;
 
     static void send(RedstoneControl.Settings s, IntConsumer send) {
         send.accept(BEGIN);
         send.accept((s.enabled ? 1 : 0) + (s.relative ? 2 : 0));
         send.accept(10 + index(OPS, s.op));
-        send.accept(20 + index(SIDES, s.side));
+        int mask = RedstoneControl.sideMask(s.side);
+        if (mask == 63 || Integer.bitCount(mask) == 1) {
+            send.accept(20 + index(SIDES, RedstoneControl.sideName(mask)));
+        } else {
+            send.accept(SIDE_LOW + (mask & 7));
+            send.accept(SIDE_HIGH + (mask >> 3));
+        }
         send.accept(30 + index(MODES, s.mode));
         send.accept(40 + index(MISSING, s.missing));
         decimal(s.threshold.toPlainString(), send);
@@ -46,6 +54,7 @@ public final class PanelEdit {
         if (id == BEGIN) {
             draft = new RedstoneControl.Settings(false);
             field = 0;
+            sideLow = -1;
             number.setLength(0);
             return false;
         }
@@ -60,8 +69,16 @@ public final class PanelEdit {
                 draft.enabled = (id & 1) != 0;
                 draft.relative = (id & 2) != 0;
             } else if (field == 1 && id >= 10 && id < 10 + OPS.length) draft.op = OPS[id - 10];
-            else if (field == 2 && id >= 20 && id < 20 + SIDES.length) draft.side = SIDES[id - 20];
-            else if (field == 3 && id >= 30 && id < 30 + MODES.length) draft.mode = MODES[id - 30];
+            else if (field == 2) {
+                if (sideLow >= 0) {
+                    if (id < SIDE_HIGH || id >= SIDE_HIGH + 8) throw new IllegalArgumentException();
+                    draft.side = RedstoneControl.sideName(sideLow | ((id - SIDE_HIGH) << 3));
+                } else if (id >= SIDE_LOW && id < SIDE_LOW + 8) {
+                    sideLow = id - SIDE_LOW;
+                    return false;
+                } else if (id >= 20 && id < 20 + SIDES.length) draft.side = SIDES[id - 20];
+                else throw new IllegalArgumentException();
+            } else if (field == 3 && id >= 30 && id < 30 + MODES.length) draft.mode = MODES[id - 30];
             else if (field == 4 && id >= 40 && id < 40 + MISSING.length) draft.missing = MISSING[id - 40];
             else if (field >= 5 && field <= 8 && id >= 50 && id < 62 && number.length() < 32) {
                 number.append(DIGITS.charAt(id - 50));

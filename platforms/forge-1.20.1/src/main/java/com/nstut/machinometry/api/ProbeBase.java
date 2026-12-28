@@ -17,8 +17,7 @@ abstract class ProbeBase extends Block {
         if (hand != net.minecraft.world.InteractionHand.MAIN_HAND
                 || (!stack.isEmpty() && stack.getItem() != net.minecraft.world.item.Items.PAPER)) return InteractionResult.PASS;
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof ProbeBlockEntity probe) {
-            if (stack.isEmpty()) probe.inspect(player);
-            else probe.configure(player, stack.hasCustomHoverName() ? stack.getHoverName().getString() : "");
+            probe.configure(player, stack.hasCustomHoverName() ? stack.getHoverName().getString() : "");
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

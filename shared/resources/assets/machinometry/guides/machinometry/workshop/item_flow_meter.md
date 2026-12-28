@@ -18,6 +18,6 @@ Counts accepted items. A rejected stack adds nothing and a partial transfer adds
 
 ## Try it
 
-The meter never starts a transfer or stores resources. Use the meter to inspect the rate and lifetime total. Try stopping the input. The rate falls while the total stays recorded.
+The meter never starts a transfer or stores resources. Right-click with an empty hand to set a rate alarm. Try stopping the input. The rate falls while the total stays recorded.
 
 <Recipe id="machinometry:item_flow_meter" />

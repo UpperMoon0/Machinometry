@@ -1,5 +1,7 @@
 package com.nstut.machinometry.ponder;
 
+import com.nstut.machinometry.api.ProbeBlock;
+import com.nstut.machinometry.api.ProbeBlockEntity;
 import com.simibubi.create.foundation.ponder.PonderRegistrationHelper;
 import com.simibubi.create.foundation.ponder.elements.InputWindowElement;
 import com.simibubi.create.foundation.utility.Pointing;
@@ -74,18 +76,32 @@ public final class WorkshopScenes {
                         .pointAt(util.vector.centerOf(x, y, z));
                 scene.idle(34);
                 scene.world.setBlock(util.grid.at(x, y, z - 1), block.defaultBlockState(), false);
+                WorkshopReading example = id.getNamespace().equals("machinometry")
+                        ? WorkshopReading.base(id.getPath(), false)
+                        : WorkshopReading.probe(((ProbeBlock) block).instrument());
+                scene.world.modifyTileEntity(util.grid.at(x, y, z - 1), ProbeBlockEntity.class,
+                        probe -> probe.setPonderReading(example.sample));
                 scene.world.showSection(util.select.position(x, y, z - 1), Direction.SOUTH);
                 if (plan.inline) {
                     scene.idle(20);
                     scene.world.showSection(util.select.position(x, y, z - 2), Direction.DOWN);
                 }
                 scene.idle(70);
+                if (plan.inline) {
+                    // Expose the front of the meter after demonstrating the connection.
+                    scene.world.hideSection(util.select.position(x, y, z - 2), Direction.UP);
+                    scene.idle(20);
+                }
                 scene.overlay.showControls(new InputWindowElement(
                         util.vector.topOf(x, y, z - 1), Pointing.DOWN).rightClick(), 35);
                 scene.idle(40);
                 scene.overlay.showText(120).text(I18n.get(key + ".text_2"))
                         .pointAt(util.vector.topOf(x, y, z - 1));
                 scene.idle(125);
+                // Create 0.3 has no text parameters, so the legacy captions are preformatted.
+                scene.overlay.showText(95).text(I18n.get(key + ".text_3"))
+                        .pointAt(util.vector.centerOf(x, y, z - 1));
+                scene.idle(100);
                 scene.markAsFinished();
             });
         }

@@ -15,6 +15,7 @@ public class ProbeBlock extends ProbeBase implements EntityBlock {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
     final Instrument instrument;
+    public Instrument instrument() { return instrument; }
     final Provider provider;
     final int interval;
 

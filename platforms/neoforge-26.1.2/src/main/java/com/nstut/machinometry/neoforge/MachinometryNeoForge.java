@@ -184,13 +184,14 @@ public final class MachinometryNeoForge {
 
         @Override
         public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+            ItemStack stack = player.getMainHandItem();
+            if (!stack.isEmpty() && stack.getItem() != net.minecraft.world.item.Items.PAPER) return InteractionResult.PASS;
             if (!level.isClientSide() && level.getBlockEntity(pos) instanceof ControlledInstrument meter) {
                 BlockEntity entity = (BlockEntity) meter;
                 RedstoneControl control = meter.control();
-                ItemStack stack = player.getMainHandItem();
                 String message;
                 boolean editable = player.mayBuild() && !player.isSpectator() && level.mayInteract(player, pos);
-                if (editable && stack.getItem() == net.minecraft.world.item.Items.PAPER) {
+                if (editable) {
                     var custom = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
                     String name = custom == null ? "" : custom.getString();
                     if (name.isEmpty()) {
@@ -199,15 +200,8 @@ public final class MachinometryNeoForge {
                     }
                     message = control.configure(name);
                     if (meter.sampleOutput(level.getGameTime())) publishOutput(level, pos, state, entity);
-                } else if (editable && stack.isEmpty() && player.isShiftKeyDown()) {
-                    control.cycle();
-                    meter.sampleOutput(level.getGameTime());
-                    publishOutput(level, pos, state, entity);
-                    message = control.describe();
-                } else {
-                    message = meter.readout() + " | " + control.describe();
+                    player.sendSystemMessage(Component.literal(message));
                 }
-                player.sendSystemMessage(Component.literal(message));
             }
             return InteractionResult.SUCCESS;
         }

@@ -12,7 +12,43 @@ public final class RedstoneControl {
     private static final BigDecimal FIFTEEN = BigDecimal.valueOf(15);
     private static final Pattern CONDITION = Pattern.compile("(>=|<=|>|<|=|!=)?(-?[0-9]+(?:\\.[0-9]+)?)(%?)");
     private static final Pattern NUMBER = Pattern.compile("[0-9]+(?:\\.[0-9]+)?");
-    private static final String HELP = "Name paper in an anvil, e.g. >=80% h=5 north, <128 pulse=4, latch, reset, off";
+    private static final String HELP = "Name paper in an anvil, e.g. >=80% h=5 north,east | <128 pulse=4 | latch | reset | off";
+
+    private static final String[] FACES = {"north", "east", "south", "west", "up", "down"};
+    private static final int ALL = (1 << FACES.length) - 1;
+
+    private static int faceBit(String face) {
+        for (int i = 0; i < FACES.length; i++)
+            if (FACES[i].equals(face)) return 1 << i;
+        return 0;
+    }
+
+    /** Bits from low to high are north, east, south, west, up and down. */
+    public static int sideMask(String side) {
+        if ("all".equals(side)) return ALL;
+        if ("none".equals(side)) return 0;
+        if (side == null || side.length() > "north,east,south,west,up,down".length()) throw new IllegalArgumentException();
+        int mask = 0;
+        for (String face : side.split(",", -1)) {
+            int bit = faceBit(face);
+            if (bit == 0 || (mask & bit) != 0) throw new IllegalArgumentException();
+            mask |= bit;
+        }
+        return mask;
+    }
+
+    public static String sideName(int mask) {
+        if (mask < 0 || mask > ALL) throw new IllegalArgumentException();
+        if (mask == ALL) return "all";
+        if (mask == 0) return "none";
+        StringBuilder name = new StringBuilder();
+        for (int i = 0; i < FACES.length; i++) {
+            if ((mask & (1 << i)) == 0) continue;
+            if (name.length() > 0) name.append(',');
+            name.append(FACES[i]);
+        }
+        return name.toString();
+    }
 
     static final class Settings {
         String op = ">=", side = "all", mode = "level", missing = "low";
@@ -35,6 +71,13 @@ public final class RedstoneControl {
             duration = old.duration;
         }
 
+        boolean sameRule(Settings other) {
+            return enabled == other.enabled && relative == other.relative && duration == other.duration
+                    && op.equals(other.op) && mode.equals(other.mode) && missing.equals(other.missing)
+                    && threshold.compareTo(other.threshold) == 0 && band.compareTo(other.band) == 0
+                    && (scale == null ? other.scale == null : other.scale != null && scale.compareTo(other.scale) == 0);
+        }
+
         String description() {
             String condition = enabled ? op + threshold.toPlainString() + (relative ? "%" : "") : "off";
             return condition + " h=" + band.toPlainString() + " " + side + " "
@@ -46,8 +89,6 @@ public final class RedstoneControl {
             for (String token : text.trim().toLowerCase(Locale.ROOT).split("\\s+")) {
                 switch (token) {
                     case "off": enabled = false; break;
-                    case "all": case "north": case "south": case "east": case "west": case "up": case "down":
-                        side = token; break;
                     case "level": case "pulse": case "latch": mode = token; break;
                     case "missing=low": case "missing=high": case "missing=hold":
                         missing = token.substring(8); break;
@@ -64,7 +105,11 @@ public final class RedstoneControl {
                             mode = "pulse";
                         } else {
                             Matcher m = CONDITION.matcher(token);
-                            if (!m.matches() || m.group(2).length() > 32) throw new IllegalArgumentException();
+                            if (!m.matches()) {
+                                side = sideName(sideMask(token));
+                                break;
+                            }
+                            if (m.group(2).length() > 32) throw new IllegalArgumentException();
                             boolean percent = !m.group(3).isEmpty();
                             if (relative != percent) band = BigDecimal.ZERO;
                             relative = percent;
@@ -88,6 +133,7 @@ public final class RedstoneControl {
     private final boolean defaultEnabled;
     private boolean asserted, powered, latched, dirty;
     private int signal;
+    private int outputMask = ALL;
     private long pulseUntil;
     private boolean pendingReset;
     private BigDecimal flowScale, previousValue, previousScale;
@@ -117,7 +163,7 @@ public final class RedstoneControl {
     public int signal() { return signal; }
     public boolean powered() { return powered; }
     public int power(String side) {
-        return powered && ("all".equals(settings.side) || settings.side.equals(side)) ? 15 : 0;
+        return powered && (outputMask & faceBit(side)) != 0 ? 15 : 0;
     }
 
     /** Compatibility value for the original ten-step shortcut. */
@@ -136,6 +182,16 @@ public final class RedstoneControl {
     }
 
     void apply(Settings next) {
+        // Moving a live output must not clear a latch or create a new rising edge.
+        if (!settings.side.equals(next.side) && settings.sameRule(next)) {
+            outputMask = sideMask(next.side);
+            settings = next;
+            dirty = true;
+        } else replaceSettings(next);
+    }
+
+    private void replaceSettings(Settings next) {
+        outputMask = sideMask(next.side);
         settings = next;
         changed();
     }
@@ -166,16 +222,16 @@ public final class RedstoneControl {
             latched = false;
             pulseUntil = 0;
             dirty = true;
+        } else if ("default".equalsIgnoreCase(text)) {
+            replaceSettings(new Settings(defaultEnabled));
         } else {
             Settings next = new Settings(settings);
             try {
-                if ("default".equalsIgnoreCase(text)) next = new Settings(defaultEnabled);
-                else next.parse(text);
+                next.parse(text);
             } catch (IllegalArgumentException invalid) {
                 return "Invalid setting. " + HELP;
             }
-            settings = next;
-            changed();
+            apply(next);
         }
         return describe();
     }
@@ -283,7 +339,6 @@ public final class RedstoneControl {
     public void load(String saved, int legacyThreshold) {
         Settings next = new Settings(defaultEnabled);
         pendingReset = false;
-        changed();
         signal = 0;
         powered = false;
         if (saved != null && !saved.isEmpty() && saved.length() <= 192) {
@@ -291,7 +346,7 @@ public final class RedstoneControl {
             if (parts.length == 2 && parts[1].matches("[01]{2}")) {
                 try {
                     next.parse(parts[0]);
-                    settings = next;
+                    replaceSettings(next);
                     latched = next.enabled && next.mode.equals("latch") && parts[1].charAt(0) == '1';
                     asserted = next.enabled && parts[1].charAt(1) == '1';
                     return;
@@ -302,6 +357,6 @@ public final class RedstoneControl {
         }
         next.enabled = legacyThreshold > 0;
         next.threshold = BigDecimal.valueOf(next.enabled ? Math.min(legacyThreshold, 100) : 100);
-        settings = next;
+        replaceSettings(next);
     }
 }

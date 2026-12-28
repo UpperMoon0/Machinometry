@@ -122,15 +122,6 @@ public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerR
         player.sendStatusMessage(new TextComponentString(message), true);
     }
 
-    public void inspect(EntityPlayer player) {
-        if (player.isSneaking() && player.capabilities.allowEdit) {
-            control.cycle();
-            markDirty();
-        }
-        player.sendStatusMessage(new TextComponentTranslation("machinometry.inspect", display(),
-                history.size() == 0 ? "—" : history.summary(), control.describe()), true);
-    }
-
     @Override public NBTTagCompound writeToNBT(NBTTagCompound tag) {
         saveConfig(tag);
         return super.writeToNBT(tag);
