@@ -1,0 +1,24 @@
+{
+  "criteria": {
+    "gold": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "item": "minecraft:gold_ingot"
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "recipes": [
+      "machinometry:item_flow_meter",
+      "machinometry:energy_flow_meter",
+      "machinometry:fluid_flow_meter",
+      "machinometry:inventory_gauge",
+      "machinometry:energy_gauge",
+      "machinometry:tank_gauge"
+    ]
+  }
+}

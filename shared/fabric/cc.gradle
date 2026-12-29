@@ -1,0 +1,21 @@
+// CC publishes Fabric API signatures using intermediary names before 26.1.
+// Use the remappable mod jar on those versions and the API modules afterwards.
+repositories {
+    maven {
+        url = 'https://maven.squiddev.cc/'
+        content { includeGroup 'cc.tweaked' }
+    }
+}
+def cc = "cc.tweaked:cc-tweaked-${ccMinecraft}"
+dependencies {
+    if (ccMinecraft.startsWith('1.')) {
+        modCompileOnly "${cc}-fabric:${ccVersion}@jar"
+    } else {
+        compileOnly "${cc}-fabric-api:${ccVersion}@jar"
+        compileOnly "${cc}-core-api:${ccVersion}@jar"
+        if (providers.gradleProperty('gameTests').isPresent() && providers.gradleProperty('ccGameTests').isPresent()) {
+            runtimeOnly "${cc}-fabric:${ccVersion}@jar"
+        }
+    }
+    testImplementation "${cc}-core-api:${ccVersion}@jar"
+}

@@ -1,0 +1,96 @@
+import java.security.MessageDigest
+
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.141'
+}
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+def side = providers.gradleProperty('rigSide').getOrElse('benchmark')
+if (!(side in ['host', 'guest', 'benchmark', 'catalogue', 'recipes', 'guides', 'controls', 'inline'])) throw new GradleException('Unknown inspection side')
+def reloadWorld = providers.gradleProperty('reloadInspection').getOrElse('')
+if (reloadWorld && (side != 'controls' || !(reloadWorld ==~ /Inspection-[0-9]+/))) {
+    throw new GradleException('Use a disposable Inspection-<timestamp> world from the controls run')
+}
+def gameFolder = project.file(side == 'benchmark' ? 'run' : "run-${side}")
+neoForge {
+    version = '21.1.240'
+    runs {
+        client {
+            client()
+            if (side != 'benchmark') {
+                gameDirectory = gameFolder
+                systemProperty 'rig.side', side
+                if (reloadWorld) systemProperty 'rig.reload', reloadWorld
+                programArguments.addAll('--username', side)
+            }
+            jvmArgument '-Xmx2500m'
+            programArguments.addAll('--width', '1280', '--height', '800')
+        }
+    }
+    mods { inspection_rig { sourceSet sourceSets.main } }
+}
+if (side == 'controls') sourceSets.main.java.srcDir 'src/controls/java'
+def jei = providers.gradleProperty('rigJei')
+if (side == 'recipes') {
+    if (!jei.isPresent() || providers.gradleProperty('serverInspection').isPresent()) {
+        throw new GradleException('Recipe inspection needs a client and -PrigJei=/path/to/the/JEI.jar')
+    }
+    sourceSets.main.java.srcDir 'src/recipes/java'
+}
+dependencies {
+    if (jei.isPresent() && !providers.gradleProperty('serverInspection').isPresent()) {
+        def jar = project.file(jei.get())
+        if (!jar.isFile() || MessageDigest.getInstance('SHA-256').digest(jar.bytes).encodeHex().toString() !=
+            '8bc3936d869e4040a5649c58b7e8be1c78c82a245c0dc07bdd68ab49121a222c') {
+            throw new GradleException('Expected JEI 19.51.0.418 for NeoForge 1.21.1. See the inspection README.')
+        }
+        implementation files(jar)
+    }
+    implementation fileTree(providers.gradleProperty('rigLibraries').getOrElse('libs')) {
+        include '*.jar'
+        exclude '*-sources.jar', '*-javadoc.jar'
+    }
+}
+
+def assets = layout.buildDirectory.file('moddev/minecraft_assets.properties')
+def writeAssetIndex = tasks.register('writeAssetIndex') {
+    outputs.file(assets)
+    doLast {
+        def properties = new Properties()
+        properties.setProperty('assets_root', file('assets').absolutePath)
+        properties.setProperty('asset_index', '17')
+        assets.get().asFile.withOutputStream { properties.store(it, null) }
+    }
+}
+tasks.matching { it.name in ['prepareClientRun','prepareGameTestServerRun'] }.configureEach {
+    dependsOn writeAssetIndex
+    assetProperties.set(assets)
+}
+tasks.matching { it.name == 'runClient' }.configureEach {
+    def options = project.file('options.txt')
+    def folder = gameFolder
+    doFirst {
+        folder.mkdirs()
+        new File(folder, 'options.txt').text = side == 'benchmark' ? options.text : options.text.replace('maxFps:120', 'maxFps:28')
+    }
+}
+
+if (providers.gradleProperty('serverInspection').isPresent()) {
+    // Create ships Ponder nested. javac needs it to resolve the motor and link types.
+    def createJar = fileTree(providers.gradleProperty('rigLibraries').getOrElse('libs')) {
+        include 'create-*.jar'
+        exclude '*-sources.jar', '*-javadoc.jar'
+    }.singleFile
+    dependencies {
+        compileOnly files(zipTree(createJar).matching { include 'META-INF/jarjar/ponder-*.jar' })
+    }
+    sourceSets.main.java.setSrcDirs(['src/server/java'])
+    if (providers.gradleProperty('computerInspection').isPresent()) sourceSets.main.java.srcDir 'src/computers/java'
+    sourceSets.main.resources.setSrcDirs(['src/server/resources'])
+    neoForge.runs {
+        gameTestServer {
+            type = 'gameTestServer'
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'inspection_rig'
+        }
+    }
+}

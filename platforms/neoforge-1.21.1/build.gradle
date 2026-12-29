@@ -1,0 +1,56 @@
+plugins { id 'maven-publish'; id 'java'; id 'net.neoforged.moddev' version '2.0.141' }
+group = 'com.nstut'; version = '0.1.0'
+base { archivesName = 'machinometry-neoforge-1.21.1' }
+java { toolchain.languageVersion = JavaLanguageVersion.of(21); withSourcesJar() }
+sourceSets {
+    main.java.srcDirs += ['../../shared/core/src/main/java']
+    main.resources.srcDirs += ['../../shared/resources']
+    test.java.srcDirs += ['../../shared/core/src/test/java']
+    // Exercise the actual PoseStack transforms used by the client renderer.
+    test.compileClasspath += main.compileClasspath
+    test.runtimeClasspath += main.compileClasspath
+}
+neoForge {
+    version = '21.1.240'
+    runs { client { client() }; server { server() } }
+    mods { machinometry { sourceSet sourceSets.main } }
+}
+dependencies { testImplementation platform('org.junit:junit-bom:5.11.4'); testImplementation 'org.junit.jupiter:junit-jupiter' }
+tasks.named('test') { useJUnitPlatform() }
+tasks.withType(JavaCompile).configureEach { options.release = 21 }
+sourceSets.main.java.srcDir '../../shared/probes/src/main/java'
+jar { manifest.attributes('Implementation-Version': project.version) }
+publishing {
+    publications {
+        mod(MavenPublication) {
+            artifactId = base.archivesName.get()
+            from components.java
+        }
+    }
+}
+
+ext.jadeReleaseId = 'eYz2YBGT' // Jade 15.10.6
+ext.wthitApiVersion = '12.10.2'
+apply from: '../../shared/tooltips/providers.gradle'
+sourceSets.main.resources.srcDir '../../shared/1.21.1'
+
+// Ponder is optional. On 1.16.5 the API is part of Create.
+sourceSets.main.java.srcDirs += ['../../shared/ponder/common', '../../shared/ponder/modern']
+sourceSets.main.resources.srcDir '../../shared/ponder/resources'
+repositories {
+    maven {
+        url = 'https://maven.createmod.net'
+        content { includeGroup 'net.createmod.ponder'; includeGroup 'net.createmod.catnip' }
+    }
+}
+dependencies {
+    compileOnly('net.createmod.ponder:ponder-neoforge:1.0.82+mc1.21.1') { transitive = false }
+}
+
+ext.computerCraftVersion = '1.120.2'
+apply from: '../neoforge-1.21.1/computercraft.gradle'
+sourceSets.main.java.srcDirs += ['../../shared/redstone/common', '../../shared/redstone/1.21.1']
+
+apply from: '../../shared/redstone/openui-forge.gradle'
+
+apply from: '../../shared/gameTest/tests.gradle'

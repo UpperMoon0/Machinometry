@@ -1,0 +1,37 @@
+// CC publishes NeoForge APIs under the forge-api artifact name too.
+def mc = project.name.tokenize('-').last()
+sourceSets.main.java.srcDir '../neoforge-1.21.1/src/computercraft/java'
+sourceSets.test.java.srcDir '../neoforge-1.21.1/src/computercraftTest/java'
+if (project.name.startsWith('machinometry-neoforge-')) {
+    sourceSets.main.java.srcDir '../neoforge-1.21.1/src/computercraftNeo/java'
+}
+repositories {
+    maven {
+        url = 'https://maven.squiddev.cc/'
+        content { includeGroup 'cc.tweaked' }
+    }
+}
+dependencies {
+    for (def kind : ['core', 'forge']) {
+        def api = "cc.tweaked:cc-tweaked-${mc}-${kind}-api:${computerCraftVersion}"
+        compileOnly(api) { transitive = false }
+        testImplementation(api) { transitive = false }
+    }
+}
+
+// The foundation and its transport implementations must link without CC installed.
+def checkComputerIsolation = tasks.register('verifyComputerIsolation') {
+    dependsOn tasks.named('classes')
+    inputs.files(sourceSets.main.output.classesDirs)
+    doLast {
+        def expected = ['ReadingPeripheral', 'ComputerCraftBridge'] as Set
+        def linked = [] as Set
+        sourceSets.main.output.classesDirs.asFileTree.matching { include '**/*.class' }.each { file ->
+            if (new String(file.bytes, 'ISO-8859-1').contains('dan200/computercraft/')) {
+                linked.add(file.name.tokenize('$.').first())
+            }
+        }
+        if (linked != expected) throw new GradleException("Unexpected ComputerCraft linkage: ${linked}, expected ${expected}")
+    }
+}
+tasks.named('check') { dependsOn checkComputerIsolation }

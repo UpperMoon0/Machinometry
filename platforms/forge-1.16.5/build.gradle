@@ -1,0 +1,106 @@
+plugins { id 'maven-publish'; id 'java'; id 'net.minecraftforge.gradle' version '6.0.43' }
+group = 'com.nstut'; version = '0.1.0'
+base { archivesName = 'machinometry-forge-1.16.5' }
+java { toolchain.languageVersion = JavaLanguageVersion.of(17); withSourcesJar() }
+sourceSets {
+    main.java.srcDir '../../shared/core/src/main/java'
+    main.java.exclude { file ->
+        file.file.toPath().startsWith(project.file('../../shared/core/src/main/java').toPath()) &&
+            !(file.name in ['MountEditor.java', 'MountSelection.java', 'ComputerReadings.java', 'MeasurementProfile.java', 'Housing.java', 'HousingModels.java', 'DialDetail.java', 'History.java', 'InstrumentKind.java', 'RateTracker.java', 'RedstoneControl.java', 'RedstonePanel.java']) && !file.directory
+    }
+    main.resources.srcDirs += ['../../shared/resources']
+    test.java.srcDirs += ['../../shared/core/src/test/java']
+}
+minecraft {
+    mappings channel: 'official', version: '1.16.5'
+    runs { client { workingDirectory project.file('run'); mods { machinometry { source sourceSets.main } } }; server { workingDirectory project.file('run'); mods { machinometry { source sourceSets.main } } } }
+}
+sourceSets.main.java.srcDir '../../shared/redstone/legacy'
+repositories {
+    maven {
+        url = uri("https://nstut.cloud/maven")
+        content { includeModule 'com.nstut', 'openui-mc-forge-1.16.5' }
+    }
+}
+dependencies {
+    if (project.hasProperty('openuiJar')) {
+        compileOnly files(project.property('openuiJar'))
+    } else {
+        compileOnly('com.nstut:openui-mc-forge-1.16.5:0.0.20') { transitive = false }
+    }
+}
+repositories {
+    mavenCentral()
+    maven { url = 'https://squiddev.cc/maven/'; content { includeGroup 'org.squiddev' } }
+}
+dependencies {
+    compileOnly 'org.squiddev:cc-tweaked-1.16.5:1.101.3:api@jar'
+}
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.16.5-36.2.42'
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+}
+tasks.named('test') { useJUnitPlatform() }
+compileJava { options.release = 8 }
+jar { manifest.attributes('Implementation-Version': project.version) }
+publishing {
+    publications {
+        mod(MavenPublication) {
+            artifactId = base.archivesName.get()
+            artifact tasks.jar
+            artifact(tasks.sourcesJar)
+        }
+    }
+}
+jar.finalizedBy('reobfJar')
+tasks.withType(PublishToMavenLocal).configureEach { dependsOn 'reobfJar' }
+tasks.withType(PublishToMavenRepository).configureEach { dependsOn 'reobfJar' }
+
+sourceSets.main.resources.srcDir '../../shared/1.20.1'
+
+// Replace post-1.16 ingredients and adapt the 1.16 advancement predicate.
+processResources {
+    exclude 'data/minecraft/tags/blocks/mineable/pickaxe.json'
+    filesMatching('data/machinometry/recipes/*.json') {
+        filter { it.replace('minecraft:copper_ingot', 'minecraft:gold_ingot') }
+    }
+    exclude 'data/machinometry/advancements/recipes/meters.json', 'data/machinometry/advancements/recipes/gauge_configurator.json'
+}
+processResources {
+    filesMatching('assets/machinometry/lang/en_us.json') {
+        filter { line -> line.trim() == '{' ? line + '\n  "machinometry.legacy_flow": "%1$s (10s %2$s, total %3$s)",' : line }
+    }
+}
+tasks.withType(JavaExec).matching { it.name in ['runClient', 'runServer'] }.configureEach {
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(8) }
+}
+if (providers.gradleProperty('smoke').isPresent()) {
+    if (providers.gradleProperty('computerSmoke').isPresent()) {
+        dependencies { runtimeOnly fg.deobf('org.squiddev:cc-tweaked-1.16.5:1.101.3') { transitive = false } }
+    }
+    sourceSets.main.java.srcDirs += ['src/smoke/java', '../../tools/legacy-client/src']
+    minecraft.runs.client {
+        workingDirectory project.file('build/smoke')
+        property 'machinometry.smoke', 'true'
+    }
+    minecraft.runs.server {
+        workingDirectory project.file('build/server-smoke')
+        property 'machinometry.smoke', 'true'
+        args 'nogui'
+    }
+    tasks.withType(Jar).configureEach { exclude '**/*Smoke*' }
+}
+
+// Ponder is optional. On 1.16.5 the API is part of Create.
+sourceSets.main.java.srcDirs += ['../../shared/ponder/common', '../../shared/ponder/legacy']
+sourceSets.main.resources.srcDir '../../shared/ponder/resources'
+repositories {
+    maven {
+        url = 'https://www.cursemaven.com'
+        content { includeGroup 'curse.maven' }
+    }
+}
+dependencies {
+    compileOnly fg.deobf('curse.maven:create-328085:3536025')
+}

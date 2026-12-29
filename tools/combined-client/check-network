@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+: "${DISPLAY:?Run on an isolated test display}"
+export LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null LP_NUM_THREADS=2
+out=build/network-check
+mkdir -p "$out"
+exec 9>"$out/lock"
+flock -n 9 || { echo 'A network fixture is already running' >&2; exit 1; }
+rm -f "$out"/{listening,joined,initial,delta,alarm,removed,replacement,cleared,reloaded,settings}
+command=(timeout --kill-after=20s 900 gradle --max-workers=2 -x downloadAssets runClient)
+"${command[@]}" -PrigSide=host "$@" >"$out/host.log" 2>&1 9>&- &
+host=$!
+cleanup() {
+    if [[ -n ${guest:-} ]]; then
+        kill -TERM "$guest" 2>/dev/null || true
+        wait "$guest" 2>/dev/null || true
+    fi
+    kill -TERM "$host" 2>/dev/null || true
+    wait "$host" 2>/dev/null || true
+}
+trap cleanup EXIT
+until test -f "$out/listening"; do kill -0 "$host" || exit 1; sleep 1; done
+"${command[@]}" -PrigSide=guest "$@" >"$out/guest.log" 2>&1 9>&- &
+guest=$!
+# A host crash before login otherwise leaves the second client sitting on the title screen.
+while kill -0 "$guest" 2>/dev/null && ! test -f "$out/settings"; do
+    kill -0 "$host" || exit 1
+    sleep 1
+done
+wait "$guest"
+unset guest
+wait "$host"
+trap - EXIT
+grep -Fx 'SYNC joined' "$out/host.log"
+for event in initial delta alarm removed replacement cleared settings; do
+    grep -Fx "SYNC $event" "$out/guest.log"
+done

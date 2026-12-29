@@ -1,0 +1,23 @@
+// OpenUI is an optional client mod. 26.1.2 has no native Fabric publication.
+def module = "openui-mc-${projectDir.name}"
+def localJar = providers.gradleProperty('openuiJar')
+def mapped = projectDir.name.startsWith('fabric-1.')
+sourceSets.main.java.srcDir(mapped ? '../../shared/redstone/keys1' : '../../shared/redstone/keys26')
+sourceSets.main.java.srcDirs += ['../../shared/redstone/openui', '../../shared/fabric/openui']
+if (mapped) sourceSets.main.java.srcDir '../../shared/fabric/openui1'
+
+repositories {
+    maven {
+        url = 'https://nstut.cloud/maven'
+        content { includeModule 'com.nstut', module }
+    }
+}
+dependencies {
+    // Only the intermediary 1.x jars require Loom's mod remapping.
+    def scope = mapped ? 'modCompileOnly' : 'compileOnly'
+    if (localJar.isPresent()) {
+        add(scope, files(localJar.get()))
+    } else {
+        add(scope, "com.nstut:${module}:0.0.20@jar") { transitive = false }
+    }
+}

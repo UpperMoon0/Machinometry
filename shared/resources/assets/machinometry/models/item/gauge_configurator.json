@@ -1,0 +1,868 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "steel": "machinometry:block/workshop/steel",
+    "vent": "machinometry:block/workshop/vent",
+    "gilt": "machinometry:block/workshop/gilt",
+    "copper": "machinometry:block/workshop/copper",
+    "cyan": "machinometry:block/workshop/cyan",
+    "ivory": "machinometry:block/workshop/ivory",
+    "alert": "machinometry:block/workshop/alert",
+    "iron": "machinometry:block/workshop/iron",
+    "particle": "machinometry:block/workshop/steel"
+  },
+  "elements": [
+    {
+      "name": "Insulated grip",
+      "from": [
+        6,
+        1,
+        6
+      ],
+      "to": [
+        10,
+        8,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            6,
+            4,
+            10,
+            11
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            6,
+            4,
+            10,
+            11
+          ]
+        },
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            6,
+            4,
+            10,
+            11
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            6,
+            4,
+            10,
+            11
+          ]
+        }
+      }
+    },
+    {
+      "name": "Grip rib",
+      "from": [
+        6,
+        1,
+        5
+      ],
+      "to": [
+        10,
+        2,
+        6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#vent",
+          "uv": [
+            6,
+            7,
+            10,
+            8
+          ]
+        },
+        "east": {
+          "texture": "#vent",
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ]
+        },
+        "west": {
+          "texture": "#vent",
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ]
+        },
+        "up": {
+          "texture": "#vent",
+          "uv": [
+            6,
+            7,
+            10,
+            8
+          ]
+        },
+        "down": {
+          "texture": "#vent",
+          "uv": [
+            6,
+            7,
+            10,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "name": "Grip rib",
+      "from": [
+        6,
+        3,
+        5
+      ],
+      "to": [
+        10,
+        4,
+        6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#vent",
+          "uv": [
+            6,
+            7,
+            10,
+            8
+          ]
+        },
+        "east": {
+          "texture": "#vent",
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ]
+        },
+        "west": {
+          "texture": "#vent",
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ]
+        },
+        "up": {
+          "texture": "#vent",
+          "uv": [
+            6,
+            7,
+            10,
+            8
+          ]
+        },
+        "down": {
+          "texture": "#vent",
+          "uv": [
+            6,
+            7,
+            10,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "name": "Grip rib",
+      "from": [
+        6,
+        5,
+        5
+      ],
+      "to": [
+        10,
+        6,
+        6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#vent",
+          "uv": [
+            6,
+            7,
+            10,
+            8
+          ]
+        },
+        "east": {
+          "texture": "#vent",
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ]
+        },
+        "west": {
+          "texture": "#vent",
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ]
+        },
+        "up": {
+          "texture": "#vent",
+          "uv": [
+            6,
+            7,
+            10,
+            8
+          ]
+        },
+        "down": {
+          "texture": "#vent",
+          "uv": [
+            6,
+            7,
+            10,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "name": "Brass heel",
+      "from": [
+        6,
+        0,
+        6
+      ],
+      "to": [
+        10,
+        1,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": "#gilt",
+          "uv": [
+            6,
+            7,
+            10,
+            8
+          ]
+        },
+        "south": {
+          "texture": "#gilt",
+          "uv": [
+            6,
+            7,
+            10,
+            8
+          ]
+        },
+        "east": {
+          "texture": "#gilt",
+          "uv": [
+            6,
+            7,
+            10,
+            8
+          ]
+        },
+        "west": {
+          "texture": "#gilt",
+          "uv": [
+            6,
+            7,
+            10,
+            8
+          ]
+        },
+        "down": {
+          "texture": "#gilt",
+          "uv": [
+            6,
+            6,
+            10,
+            10
+          ]
+        }
+      }
+    },
+    {
+      "name": "Clipboard body",
+      "from": [
+        4,
+        8,
+        6
+      ],
+      "to": [
+        12,
+        14,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": "#copper",
+          "uv": [
+            4,
+            5,
+            12,
+            11
+          ]
+        },
+        "south": {
+          "texture": "#copper",
+          "uv": [
+            4,
+            5,
+            12,
+            11
+          ]
+        },
+        "east": {
+          "texture": "#copper",
+          "uv": [
+            6,
+            5,
+            10,
+            11
+          ]
+        },
+        "west": {
+          "texture": "#copper",
+          "uv": [
+            6,
+            5,
+            10,
+            11
+          ]
+        },
+        "up": {
+          "texture": "#copper",
+          "uv": [
+            4,
+            6,
+            12,
+            10
+          ]
+        },
+        "down": {
+          "texture": "#copper",
+          "uv": [
+            4,
+            6,
+            12,
+            10
+          ]
+        }
+      }
+    },
+    {
+      "name": "Recessed display",
+      "from": [
+        5,
+        9,
+        5
+      ],
+      "to": [
+        11,
+        13,
+        6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            5,
+            6,
+            11,
+            10
+          ]
+        },
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            7,
+            6,
+            8,
+            10
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            7,
+            6,
+            8,
+            10
+          ]
+        },
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            5,
+            7,
+            11,
+            8
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            5,
+            7,
+            11,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "name": "Stored rule",
+      "from": [
+        6,
+        10,
+        4
+      ],
+      "to": [
+        9,
+        11,
+        5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#ivory",
+          "uv": [
+            6,
+            7,
+            9,
+            8
+          ]
+        },
+        "east": {
+          "texture": "#ivory",
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ]
+        },
+        "west": {
+          "texture": "#ivory",
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ]
+        },
+        "down": {
+          "texture": "#ivory",
+          "uv": [
+            6,
+            7,
+            9,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "name": "Stored rule",
+      "from": [
+        6,
+        11,
+        4
+      ],
+      "to": [
+        10,
+        12,
+        5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#cyan",
+          "uv": [
+            6,
+            7,
+            10,
+            8
+          ]
+        },
+        "east": {
+          "texture": "#cyan",
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ]
+        },
+        "west": {
+          "texture": "#cyan",
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ]
+        },
+        "up": {
+          "texture": "#cyan",
+          "uv": [
+            6,
+            7,
+            10,
+            8
+          ]
+        },
+        "down": {
+          "texture": "#cyan",
+          "uv": [
+            6,
+            7,
+            10,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "name": "Copy switch",
+      "from": [
+        10,
+        6,
+        7
+      ],
+      "to": [
+        11,
+        8,
+        9
+      ],
+      "faces": {
+        "north": {
+          "texture": "#alert",
+          "uv": [
+            7,
+            7,
+            8,
+            9
+          ]
+        },
+        "south": {
+          "texture": "#alert",
+          "uv": [
+            7,
+            7,
+            8,
+            9
+          ]
+        },
+        "east": {
+          "texture": "#alert",
+          "uv": [
+            7,
+            7,
+            9,
+            9
+          ]
+        },
+        "down": {
+          "texture": "#alert",
+          "uv": [
+            7,
+            7,
+            8,
+            9
+          ]
+        }
+      }
+    },
+    {
+      "name": "Contact",
+      "from": [
+        5,
+        14,
+        7
+      ],
+      "to": [
+        7,
+        15,
+        9
+      ],
+      "faces": {
+        "north": {
+          "texture": "#iron",
+          "uv": [
+            7,
+            7,
+            9,
+            8
+          ]
+        },
+        "south": {
+          "texture": "#iron",
+          "uv": [
+            7,
+            7,
+            9,
+            8
+          ]
+        },
+        "east": {
+          "texture": "#iron",
+          "uv": [
+            7,
+            7,
+            9,
+            8
+          ]
+        },
+        "west": {
+          "texture": "#iron",
+          "uv": [
+            7,
+            7,
+            9,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "name": "Probe tip",
+      "from": [
+        5,
+        15,
+        7
+      ],
+      "to": [
+        7,
+        16,
+        9
+      ],
+      "faces": {
+        "north": {
+          "texture": "#gilt",
+          "uv": [
+            7,
+            7,
+            9,
+            8
+          ]
+        },
+        "south": {
+          "texture": "#gilt",
+          "uv": [
+            7,
+            7,
+            9,
+            8
+          ]
+        },
+        "east": {
+          "texture": "#gilt",
+          "uv": [
+            7,
+            7,
+            9,
+            8
+          ]
+        },
+        "west": {
+          "texture": "#gilt",
+          "uv": [
+            7,
+            7,
+            9,
+            8
+          ]
+        },
+        "up": {
+          "texture": "#gilt",
+          "uv": [
+            7,
+            7,
+            9,
+            9
+          ]
+        }
+      }
+    },
+    {
+      "name": "Contact",
+      "from": [
+        9,
+        14,
+        7
+      ],
+      "to": [
+        11,
+        15,
+        9
+      ],
+      "faces": {
+        "north": {
+          "texture": "#iron",
+          "uv": [
+            7,
+            7,
+            9,
+            8
+          ]
+        },
+        "south": {
+          "texture": "#iron",
+          "uv": [
+            7,
+            7,
+            9,
+            8
+          ]
+        },
+        "east": {
+          "texture": "#iron",
+          "uv": [
+            7,
+            7,
+            9,
+            8
+          ]
+        },
+        "west": {
+          "texture": "#iron",
+          "uv": [
+            7,
+            7,
+            9,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "name": "Probe tip",
+      "from": [
+        9,
+        15,
+        7
+      ],
+      "to": [
+        11,
+        16,
+        9
+      ],
+      "faces": {
+        "north": {
+          "texture": "#gilt",
+          "uv": [
+            7,
+            7,
+            9,
+            8
+          ]
+        },
+        "south": {
+          "texture": "#gilt",
+          "uv": [
+            7,
+            7,
+            9,
+            8
+          ]
+        },
+        "east": {
+          "texture": "#gilt",
+          "uv": [
+            7,
+            7,
+            9,
+            8
+          ]
+        },
+        "west": {
+          "texture": "#gilt",
+          "uv": [
+            7,
+            7,
+            9,
+            8
+          ]
+        },
+        "up": {
+          "texture": "#gilt",
+          "uv": [
+            7,
+            7,
+            9,
+            9
+          ]
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [
+        18,
+        205,
+        -23
+      ],
+      "scale": [
+        0.89,
+        0.89,
+        0.89
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        1
+      ],
+      "scale": [
+        0.75,
+        0.75,
+        0.75
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        155,
+        -10
+      ],
+      "translation": [
+        -1,
+        2,
+        0
+      ],
+      "scale": [
+        0.48,
+        0.48,
+        0.48
+      ]
+    }
+  }
+}

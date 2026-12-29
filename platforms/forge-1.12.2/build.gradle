@@ -1,0 +1,131 @@
+buildscript {
+    repositories { maven { url='https://maven.minecraftforge.net/' }; mavenCentral() }
+    dependencies { classpath 'net.minecraftforge.gradle:ForgeGradle:3.0.197' }
+}
+apply plugin:'net.minecraftforge.gradle'
+apply plugin:'java-library'
+apply plugin:'maven-publish'
+group = 'com.nstut'
+version = '0.1.0'
+archivesBaseName = 'machinometry-forge-1.12.2'
+sourceCompatibility = targetCompatibility = '1.8'
+compileJava.options.incremental = false
+sourceSets.main.java.srcDir '../../shared/redstone/legacy'
+repositories {
+    maven {
+        url = uri("https://nstut.cloud/maven")
+        content { includeModule 'com.nstut', 'openui-mc-forge-1.12.2' }
+    }
+}
+dependencies {
+    if (project.hasProperty('openuiJar')) {
+        compileOnly files(project.property('openuiJar'))
+    } else {
+        compileOnly('com.nstut:openui-mc-forge-1.12.2:0.0.20') { transitive = false }
+    }
+}
+repositories {
+    mavenCentral()
+    maven { url = 'https://squiddev.cc/maven/'; content { includeGroup 'org.squiddev' } }
+    maven { url = 'https://api.modrinth.com/maven/'; content { includeModule 'maven.modrinth', 'opencomputers' } }
+}
+dependencies {
+    compileOnly 'org.squiddev:cc-tweaked-1.12.2:1.89.2@jar'
+    // OpenComputers 1.8.10 for MC 1.12.2, pinned by Modrinth version ID.
+    compileOnly 'maven.modrinth:opencomputers:J90kUiyR@jar'
+}
+minecraft {
+    mappings channel: 'stable', version: '39-1.12'
+    runs {
+        client { forceExit false; workingDirectory project.file('run') }
+        server { forceExit false; workingDirectory project.file('run'); args 'nogui' }
+    }
+}
+dependencies { minecraft 'net.minecraftforge:forge:1.12.2-14.23.5.2864' }
+sourceSets.main.java.srcDir '../../shared/core/src/main/java'
+sourceSets.main.java.exclude { file ->
+    file.file.toPath().startsWith(project.file('../../shared/core/src/main/java').toPath()) &&
+        !(file.name in ['MountEditor.java', 'MountSelection.java', 'ComputerReadings.java', 'MeasurementProfile.java', 'Housing.java', 'HousingModels.java', 'DialDetail.java', 'History.java', 'InstrumentKind.java', 'RateTracker.java', 'RedstoneControl.java', 'RedstonePanel.java']) && !file.directory
+}
+jar.finalizedBy 'reobfJar'
+publishing {
+    publications {
+        mod(MavenPublication) {
+            artifactId = archivesBaseName
+            artifact tasks.jar
+        }
+    }
+}
+tasks.withType(PublishToMavenLocal).configureEach { dependsOn 'reobfJar' }
+tasks.withType(PublishToMavenRepository).configureEach { dependsOn 'reobfJar' }
+
+// 1.12 resolves blockstate models relative to models/block and keeps recipes in assets.
+processResources {
+    from('../../shared/resources') {
+        include 'assets/machinometry/models/**', 'assets/machinometry/textures/**', 'assets/machinometry/logo.png'
+    }
+    from('../../shared/resources') {
+        include 'assets/machinometry/blockstates/**'
+        filter { line ->
+            def model = new groovy.json.JsonSlurper().parseText(line.replace('machinometry:block/', 'machinometry:'))
+            model.variants['facing=up'] = model.variants['facing=north'] + [x:270]
+            model.variants['facing=down'] = model.variants['facing=north'] + [x:90]
+            groovy.json.JsonOutput.toJson(model)
+        }
+    }
+    from('../../shared/1.20.1/data/machinometry/recipes') {
+        into 'assets/machinometry/recipes'
+        filter { line -> line.replace('minecraft:copper_ingot', 'minecraft:gold_ingot') }
+    }
+}
+if (project.hasProperty('smoke')) {
+    if (project.hasProperty('computerSmoke')) {
+        dependencies {
+            runtimeOnly fg.deobf('org.squiddev:cc-tweaked-1.12.2:1.89.2')
+            runtimeOnly fg.deobf('maven.modrinth:opencomputers:J90kUiyR')
+        }
+    }
+    sourceSets.main.java.srcDirs += ['src/smoke/java', '../../tools/legacy-client/src']
+    minecraft.runs {
+        client {
+            workingDirectory project.file('build/smoke')
+            property 'machinometry.smoke', 'true'
+            // Development classpaths skip the OC JAR manifest and its optional-interface transformer.
+            if (project.hasProperty('computerSmoke')) property 'fml.coreMods.load', 'li.cil.oc.common.launch.TransformerLoader'
+        }
+    }
+}
+// MCP's 1.12.2 merge tool contributes a Side enum with BUKKIT. The pinned Forge
+// runtime creates network maps only for CLIENT and SERVER. Use Forge's own enum
+// on development runs only. Neither the shared Gradle cache nor the mod JAR changes.
+def runtimeSide = file("build/forge-runtime-side")
+def prepareSide = tasks.register("prepareForgeRuntimeSide", Copy) {
+    dependsOn compileJava
+    def forge = file("${gradle.gradleUserHomeDir}/caches/forge_gradle/maven_downloader/net/minecraftforge/forge/1.12.2-14.23.5.2864/forge-1.12.2-14.23.5.2864-universal.jar")
+    from { zipTree(forge) }
+    include "net/minecraftforge/fml/relauncher/Side.class"
+    into runtimeSide
+    doFirst {
+        def sha = java.security.MessageDigest.getInstance("SHA-256").digest(forge.bytes).encodeHex().toString()
+        if (sha != "ff578d670d2c720a72f8fff31ea3d6868595c7e980ecdecba3254f307ef2c2a9")
+            throw new GradleException("Unexpected Forge 2864 universal JAR")
+    }
+}
+// 1.12 FML searches the mod class directory for mcmod.info, models and recipes.
+def devMod = file("build/dev-mod")
+def assembleDev = tasks.register("assembleDevMod", Sync) {
+    dependsOn classes
+    from sourceSets.main.output
+    into devMod
+}
+tasks.withType(JavaExec).matching { it.name in ["runClient", "runServer"] }.configureEach {
+    dependsOn prepareSide, assembleDev
+    doFirst {
+        classpath = files(runtimeSide, devMod) + classpath.filter {
+            !sourceSets.main.output.files.contains(it) && !it.name.matches("asm(-[a-z]+)?-6[.].*")
+        }
+    }
+}
+dependencies { testImplementation 'junit:junit:4.13.2' }
+
+jar { exclude '**/*Smoke*' }

@@ -1,0 +1,34 @@
+package com.nstut.machinometry.api;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+
+abstract class ProbeBase extends Block {
+    ProbeBase(Properties properties) { super(properties); }
+
+    @Override public InteractionResult useItemOn(net.minecraft.world.item.ItemStack stack,
+            BlockState state, Level level, BlockPos pos, Player player,
+            net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
+        if (hand != net.minecraft.world.InteractionHand.MAIN_HAND || stack.getItem() != net.minecraft.world.item.Items.PAPER)
+            return super.useItemOn(stack, state, level, pos, player, hand, hit);
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof ProbeBlockEntity probe) {
+            var name = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
+            probe.configure(player, name == null ? "" : name.getString());
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    @Override public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
+            Player player, BlockHitResult hit) {
+        if (com.nstut.machinometry.core.RedstoneMenu.reservedItem(player.getMainHandItem())) return InteractionResult.PASS;
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof ProbeBlockEntity probe) {
+            probe.configure(player, "");
+        }
+        return InteractionResult.SUCCESS;
+    }
+}

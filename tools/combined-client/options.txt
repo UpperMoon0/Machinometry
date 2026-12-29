@@ -1,0 +1,14 @@
+version:3955
+onboardAccessibility:false
+pauseOnLostFocus:false
+soundCategory_music:0.0
+soundCategory_master:0.0
+renderDistance:3
+simulationDistance:5
+guiScale:2
+particles:2
+maxFps:120
+enableVsync:false
+graphicsMode:0
+fov:-0.35
+bobView:false

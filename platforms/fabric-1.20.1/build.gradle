@@ -1,0 +1,64 @@
+plugins { id 'maven-publish'; id 'fabric-loom' version '1.10.5'; id 'java' }
+group = 'com.nstut'; version = '0.1.0'
+base { archivesName = 'machinometry-fabric-1.20.1' }
+java { toolchain.languageVersion = JavaLanguageVersion.of(17); withSourcesJar() }
+sourceSets {
+    main.java.srcDirs += ['../../shared/core/src/main/java']
+    main.resources.srcDirs += ['../../shared/resources']
+    test.java.srcDirs += ['../../shared/core/src/test/java']
+}
+repositories { mavenCentral(); maven { url = 'https://maven.fabricmc.net/' } }
+dependencies {
+    minecraft 'com.mojang:minecraft:1.20.1'
+    mappings loom.officialMojangMappings()
+    modImplementation 'net.fabricmc:fabric-loader:0.16.10'
+    modImplementation 'net.fabricmc.fabric-api:fabric-api:0.92.6+1.20.1'
+    modImplementation 'teamreborn:energy:3.0.0'
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+}
+tasks.named('test') { useJUnitPlatform() }
+tasks.withType(JavaCompile).configureEach { options.release = 17 }
+processResources { inputs.property 'version', project.version; filesMatching('fabric.mod.json') { expand version: project.version } }
+sourceSets.main.java.srcDir '../../shared/probes/src/main/java'
+jar { manifest.attributes('Implementation-Version': project.version) }
+publishing {
+    publications {
+        mod(MavenPublication) {
+            artifactId = base.archivesName.get()
+            from components.java
+        }
+    }
+}
+loom { accessWidenerPath = file('src/main/resources/machinometry.accesswidener') }
+
+ext.jadeReleaseId = 'ahavHbAT' // Jade 11.13.3
+ext.wthitApiVersion = '8.22.0'
+apply from: '../../shared/tooltips/providers.gradle'
+sourceSets.main.resources.srcDir '../../shared/1.20.1'
+
+sourceSets.main.java.srcDir '../../shared/fabric/src/main/java'
+sourceSets.test.java.srcDir '../../shared/fabric/src/test/java'
+
+// Ponder is optional. On 1.16.5 the API is part of Create.
+sourceSets.main.java.srcDirs += ['../../shared/ponder/common', '../../shared/ponder/modern']
+sourceSets.main.resources.srcDir '../../shared/ponder/resources'
+repositories {
+    maven {
+        url = 'https://maven.createmod.net'
+        content { includeGroup 'net.createmod.ponder'; includeGroup 'net.createmod.catnip' }
+    }
+}
+dependencies {
+    modCompileOnly('net.createmod.ponder:Ponder-Fabric-1.20.1:1.0.91') { transitive = false }
+}
+
+ext.ccMinecraft = '1.20.1'
+ext.ccVersion = '1.115.0'
+apply from: '../../shared/fabric/cc.gradle'
+
+sourceSets.main.java.srcDirs += ['../../shared/redstone/common', '../../shared/redstone/1.20.1']
+
+apply from: '../../shared/fabric/openui.gradle'
+
+apply from: '../../shared/gameTest/tests.gradle'

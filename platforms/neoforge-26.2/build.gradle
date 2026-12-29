@@ -1,0 +1,54 @@
+plugins { id 'maven-publish'; id 'java'; id 'net.neoforged.moddev' version '2.0.152' }
+group = 'com.nstut'; version = '0.1.0'
+base { archivesName = 'machinometry-neoforge-26.2' }
+java { toolchain.languageVersion = JavaLanguageVersion.of(25); withSourcesJar() }
+sourceSets {
+    main.java.srcDirs += ['../../shared/core/src/main/java']
+    main.resources.srcDirs += ['../../shared/resources']
+    test.java.srcDirs += ['../../shared/core/src/test/java']
+}
+neoForge {
+    version = '26.2.0.95'
+    runs { client { client() }; server { server() } }
+    mods { machinometry { sourceSet sourceSets.main } }
+}
+dependencies { testImplementation platform('org.junit:junit-bom:5.11.4'); testImplementation 'org.junit.jupiter:junit-jupiter' }
+tasks.named('test') { useJUnitPlatform() }
+tasks.withType(JavaCompile).configureEach { options.release = 25 }
+
+sourceSets.main.java.srcDir '../../shared/probes26/src/main/java'
+sourceSets.main.resources.srcDir '../../shared/26.1.2'
+jar { manifest.attributes('Implementation-Version': project.version) }
+publishing {
+    publications {
+        mod(MavenPublication) {
+            artifactId = base.archivesName.get()
+            from components.java
+        }
+    }
+}
+dependencies { testRuntimeOnly 'org.junit.platform:junit-platform-launcher' }
+sourceSets.main.java.srcDir '../neoforge-26.1.2/src/main/java'
+sourceSets.test.java.srcDir '../../shared/probes26/src/test/java'
+
+if (providers.gradleProperty('gameTests').isPresent()) {
+    sourceSets.main.java.srcDir '../neoforge-26.1.2/src/gameTest/java'
+    sourceSets.main.resources.srcDir '../neoforge-26.1.2/src/gameTest/resources'
+    tasks.withType(Jar).configureEach { exclude '**/MeterTest.*', '**/structure/empty.nbt' }
+    neoForge.runs {
+        gameTestServer {
+            type = 'gameTestServer'
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'machinometry'
+        }
+    }
+    tasks.matching { it.name == 'prepareGameTestServerRun' }.configureEach {
+        assetProperties.fileValue(project.file('../neoforge-26.1.2/src/gameTest/server-assets.properties'))
+    }
+}
+
+ext.computerCraftVersion = '1.120.2'
+apply from: '../neoforge-1.21.1/computercraft.gradle'
+
+sourceSets.main.java.srcDirs += ['../../shared/redstone/common', '../../shared/redstone/26']
+
+apply from: '../../shared/redstone/openui-forge.gradle'

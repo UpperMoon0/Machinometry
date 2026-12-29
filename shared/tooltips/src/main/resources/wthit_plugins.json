@@ -1,0 +1,8 @@
+{
+  "machinometry:probes": {
+    "side": "client",
+    "entrypoints": {
+      "client": "com.nstut.machinometry.tooltip.ProbeWthitPlugin"
+    }
+  }
+}

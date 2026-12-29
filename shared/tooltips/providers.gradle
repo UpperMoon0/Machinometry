@@ -1,0 +1,48 @@
+// Optional HUD providers are discovered by the respective tooltip mods.
+sourceSets.main.java.srcDir '../../shared/tooltips/src/main/java'
+sourceSets.main.resources.srcDir '../../shared/tooltips/src/main/resources'
+repositories {
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeModule 'maven.modrinth', 'jade' }
+    }
+    maven {
+        url = 'https://maven.bai.lol/'
+        content { includeModule 'mcp.mobius.waila', 'wthit-api' }
+    }
+}
+dependencies {
+    compileOnly "mcp.mobius.waila:wthit-api:mojmap-${wthitApiVersion}@jar"
+    def jade = "maven.modrinth:jade:${jadeReleaseId}"
+    if (plugins.hasPlugin('fabric-loom')) {
+        modCompileOnly(jade) { transitive = false }
+    } else if (plugins.hasPlugin('net.minecraftforge.gradle')) {
+        compileOnly fg.deobf("${jade}@jar")
+    } else {
+        compileOnly("${jade}@jar")
+    }
+}
+
+// The JVM must be able to load every core class with either overlay missing.
+def verifyIsolation = tasks.register('verifyTooltipIsolation') {
+    dependsOn tasks.named('classes')
+    inputs.files(sourceSets.main.output.classesDirs)
+    doLast {
+        def providers = [ProbeJadePlugin: 'snownee/jade/', ProbeWthitPlugin: 'mcp/mobius/waila/']
+        def found = [] as Set
+        sourceSets.main.output.classesDirs.asFileTree.matching { include '**/*.class' }.each { file ->
+            // JVM internal class names are ASCII in the constant pool, even after remapping.
+            String bytes = new String(file.bytes, 'ISO-8859-1')
+            providers.each { provider, prefix ->
+                if (bytes.contains(prefix)) {
+                    if (!file.name.startsWith(provider)) {
+                        throw new GradleException("Optional ${prefix} API referenced from ${file.name}")
+                    }
+                    found.add(provider)
+                }
+            }
+        }
+        if (found != providers.keySet()) throw new GradleException("Missing tooltip providers: ${providers.keySet() - found}")
+    }
+}
+tasks.named('check') { dependsOn verifyIsolation }

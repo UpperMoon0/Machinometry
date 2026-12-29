@@ -1,0 +1,40 @@
+// Keep OpenUI client-only and out of the published dependency graph.
+sourceSets.main.java.srcDirs += ['../../shared/redstone/openui', '../../shared/redstone/forgeclient']
+def platform = project.name.substring('machinometry-'.length())
+sourceSets.main.java.srcDir(platform.contains('-1.') ? '../../shared/redstone/keys1' : '../../shared/redstone/keys26')
+def neo = platform.startsWith('neoforge-')
+if (neo) sourceSets.main.java.srcDir '../neoforge-1.21.1/src/openui/java'
+def groupId = 'com.nstut'
+def moduleId = "openui-mc-${platform}"
+def pin = '0.0.20'
+def overridePath = providers.gradleProperty('openuiJar')
+if (overridePath.isPresent()) {
+    def binary = file(overridePath.get())
+    if (!binary.isFile()) throw new GradleException("Missing OpenUI jar: ${binary}")
+    if (neo) {
+        dependencies { compileOnly files(binary) }
+        return
+    }
+    // ForgeGradle remaps module dependencies, not raw file collections. Use
+    // the file's stem as a flat-directory module, restricted to the unmapped
+    // version so it cannot satisfy ForgeGradle's mapped artifact request.
+    moduleId = binary.name.replaceFirst(/\.jar$/, '')
+    repositories {
+        flatDir {
+            dirs binary.parentFile
+            content { includeVersion(groupId, moduleId, pin) }
+        }
+    }
+} else {
+    repositories {
+        maven {
+            url = uri('https://nstut.cloud/maven')
+            content { includeModule(groupId, moduleId) }
+        }
+    }
+}
+def artifact = "${groupId}:${moduleId}:${pin}@jar"
+dependencies {
+    if (neo) compileOnly artifact
+    else compileOnly fg.deobf(artifact)
+}
