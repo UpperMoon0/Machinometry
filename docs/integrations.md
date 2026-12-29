@@ -54,11 +54,39 @@ The numeric legend is visible within nine blocks. From 1.20.1 onward the
 renderer draws just the front surfaces of the moving pointer and hub from
 12 blocks away. The housing, alarm and needle angle remain unchanged.
 
-## Candidate builds
+## Use Machinometry as a library
 
-Each platform publishes com.nstut:machinometry-<loader>-<minecraft>:0.1.0
-with publishToMavenLocal. Production publication requires the reviewed Maven
-transport and acceptance of the actual loader JAR.
+Use the binary for the exact Minecraft version and loader. The stable
+coordinate is `com.nstut:machinometry-<loader>-<minecraft>:0.1.0`.
+For example, a NeoForge 1.21.1 project using ModDevGradle can use the
+following Groovy configuration.
+
+```groovy
+repositories {
+    maven {
+        name = 'MachinometryPublicMaven'
+        url = uri('https://nstut.cloud/maven')
+        content { includeModule 'com.nstut', 'machinometry-neoforge-1.21.1' }
+    }
+}
+
+dependencies {
+    implementation 'com.nstut:machinometry-neoforge-1.21.1:0.1.0'
+}
+```
+
+For Fabric Loom use `modImplementation` on mapped versions. ForgeGradle
+projects should use `implementation fg.deobf(...)`. Declare the
+`machinometry` runtime dependency in your loader metadata. Players install
+the matching foundation JAR alongside your integration. Keep it separate
+from the integration JAR and use the public API without checking out the
+foundation sources.
+
+The four integrations accept `-PmachinometryRepository` and
+`-PmachinometryVersion` for testing an exact candidate. A candidate keeps
+its in-game version while its Maven version includes the source revision.
+
+## Building the foundation
 
 The six instruments and native probe API are built per loader. Use Java 8
 with the module wrapper for Forge 1.12.2 and Java 17 with an installed Java 8
