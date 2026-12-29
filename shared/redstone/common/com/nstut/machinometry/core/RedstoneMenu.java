@@ -137,7 +137,10 @@ public final class RedstoneMenu extends PanelMenuBase {
                 name = state.getBlock().getName();
                 var item = new ItemStack(state.getBlock());
                 if (!item.isEmpty()) icon = item;
-                if (level.getBlockEntity(pos) == null) problem = "incompatible";
+                if ("direct".equals(status) && target instanceof com.nstut.machinometry.api.StorageGauge storage) {
+                    if (!storage.hasDirectStoragePort(pos, net.minecraft.core.Direction.values()[editor.side()]))
+                        problem = "incompatible";
+                } else if (level.getBlockEntity(pos) == null) problem = "incompatible";
                 else if (("pending".equals(status) || "failed".equals(status))
                         && !((com.nstut.machinometry.api.OffsetPanel)target).canBind(pos,
                         net.minecraft.core.Direction.values()[editor.side()])) problem = "incompatible";

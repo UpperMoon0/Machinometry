@@ -24,10 +24,6 @@ final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge imp
     }
 
     final RedstoneControl control = RedstoneControl.gauge();
-    private GaugeReading reading = GaugeReading.unavailable();
-    private int sampleDelay;
-    private boolean targetLoaded;
-    private long sampleTick = Long.MIN_VALUE;
 
     GaugeBlockEntity(BlockPos pos, BlockState state) {
         super(FabricContent.GAUGE_BLOCK_ENTITY, pos, state);

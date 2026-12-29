@@ -17,7 +17,16 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class ProbeBlockEntity extends ProbeData implements OffsetPanel, ComputerReadings.Source, com.nstut.machinometry.core.RedstoneControl.Target {
     private final MountSelection mount = new MountSelection();
     @Override public MountSelection mount() { return mount; }
-    @Override public void mountChanged() { initialized = false; lastFace = null; }
+    private boolean resample;
+    @Override public void mountChanged() {
+        initialized = false;
+        lastFace = null;
+        current = Reading.unavailable();
+        history.add(current);
+        sampleTick = Long.MIN_VALUE;
+        targetLoaded = false;
+        resample = true;
+    }
 
     @Override public com.nstut.machinometry.core.RedstoneControl control() { return control; }
 
@@ -67,7 +76,8 @@ public final class ProbeBlockEntity extends ProbeData implements OffsetPanel, Co
     void tick(ProbeBlock block, BlockState state) {
         ServerLevel server = (ServerLevel) level;
         long now = server.getGameTime();
-        boolean due = Math.floorMod(now + worldPosition.hashCode(), block.interval) == 0;
+        boolean due = resample || Math.floorMod(now + worldPosition.hashCode(), block.interval) == 0;
+        resample = false;
         boolean changed = false;
         if (due) {
             Direction face = state.getValue(ProbeBlock.FACING);
@@ -84,7 +94,7 @@ public final class ProbeBlockEntity extends ProbeData implements OffsetPanel, Co
                     ? block.provider.sample(server, target, face) : Reading.unavailable();
             sampleTick = now;
             sampleInterval = block.interval;
-            targetLoaded = loaded || (isOffset() && server.hasChunkAt(target));
+            targetLoaded = loaded || server.hasChunkAt(target);
             history.add(next);
             changed = !current.equals(next);
             current = next;

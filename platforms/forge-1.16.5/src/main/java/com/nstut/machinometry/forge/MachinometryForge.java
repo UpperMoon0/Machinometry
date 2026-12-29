@@ -200,7 +200,7 @@ public final class MachinometryForge {
 
         @Override protected Reading sample(ProbeBlock block, ServerWorld server, BlockPos pos, Direction side) {
             int ticks = control.window();
-            return rateTracker.ready(ticks) ? Reading.of(rateTracker.reading(ticks)) : Reading.unavailable();
+            return rateTracker.ready(ticks) ? Reading.of(rateTracker.reading(ticks)) : Reading.warmingUp();
         }
 
         @Override public ITextComponent display() {

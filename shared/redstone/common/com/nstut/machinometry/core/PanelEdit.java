@@ -117,8 +117,13 @@ public final class PanelEdit {
                 s.parse(s.op + value + (s.relative ? "%" : ""));
                 s.enabled = enabled;
                 break;
-            case 6: s.parse("h=" + value); break;
-            case 7: s.parse("scale=" + (value.isEmpty() ? "auto" : value)); break;
+            case 6:
+                if (!value.matches("[0-9]+(?:\\.[0-9]+)?")) throw new IllegalArgumentException();
+                s.parse("h=" + value);
+                break;
+            case 7:
+                if (!value.isEmpty() && !value.matches("[0-9]+(?:\\.[0-9]+)?")) throw new IllegalArgumentException();
+                s.parse("scale=" + (value.isEmpty() ? "auto" : value)); break;
             case 8:
                 if (!value.matches("[0-9]{1,4}")) throw new IllegalArgumentException();
                 String mode = s.mode;

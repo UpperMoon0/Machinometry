@@ -539,10 +539,6 @@ public final class MachinometryForge {
         }
 
         private final RedstoneControl control = RedstoneControl.gauge();
-        private GaugeReading reading = GaugeReading.unavailable();
-        private int sampleDelay;
-        private boolean targetLoaded;
-        private long sampleTick = Long.MIN_VALUE;
 
         @Override public RedstoneControl control() { return control; }
 

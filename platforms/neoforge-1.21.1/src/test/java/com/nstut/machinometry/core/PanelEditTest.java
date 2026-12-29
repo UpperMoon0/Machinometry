@@ -5,6 +5,14 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PanelEditTest {
+    @Test void numericFieldsCannotChangeOtherSettings() {
+        var settings = RedstoneControl.gauge().snapshot();
+        settings.enabled = true;
+        assertThrows(IllegalArgumentException.class, () -> PanelEdit.setNumber(settings, 6, "5 off"));
+        assertThrows(IllegalArgumentException.class, () -> PanelEdit.setNumber(settings, 7, "20 south"));
+        assertTrue(settings.enabled);
+    }
+
     @Test void intervalIsAtomicAndRestrictedToFlowMeters() {
         var c = RedstoneControl.flow("ITEM",false);
         var edit = new PanelEdit();

@@ -269,6 +269,11 @@ public final class ServerPanel {
         original.setItem(0, new ItemStack(Items.IRON_INGOT, 13));
         var a = (OffsetPanel) level.getBlockEntity(first);
         var b = (OffsetPanel) level.getBlockEntity(second);
+        var inline = barrel.south();
+        level.setBlockAndUpdate(inline, block("machinometry:item_flow_meter").defaultBlockState());
+        test.assertTrue(!a.canSample(inline) && !a.canBind(inline, Direction.SOUTH),
+                "Storage gauge can read a forwarding meter as a storage target");
+        level.removeBlock(inline, false);
         test.assertTrue(a.canBind(barrel, Direction.SOUTH)
                 && !original.getPersistentData().contains("machinometry:host_id"), "Preview wrote an identity");
         test.assertTrue(a.bind(barrel, Direction.SOUTH), "First observer failed");
@@ -287,6 +292,9 @@ public final class ServerPanel {
                 var reading = ComputerReadings.read(level.getBlockEntity(pos));
                 test.assertTrue("13".equals(reading.get("valueExact")), "Lost unchanged host " + reading);
             }
+            test.assertTrue(b.bind(barrel, Direction.NORTH), "Face change failed");
+            test.assertTrue(!ComputerReadings.read(level.getBlockEntity(second)).containsKey("valueExact"),
+                    "New face inherited a cached reading");
             level.removeBlock(first, false);
             b.mount().unloaded();
             level.removeBlock(barrel, false);

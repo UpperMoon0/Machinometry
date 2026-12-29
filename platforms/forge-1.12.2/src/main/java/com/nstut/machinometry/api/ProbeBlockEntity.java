@@ -23,7 +23,16 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
         return world != null && world.isRemote ? offsetVisual : MountSelection.Panel.super.isOffset();
     }
     @Override public MountSelection mount() { return mount; }
-    @Override public void mountChanged() { initialized = false; lastFace = null; }
+    private boolean resample;
+    @Override public void mountChanged() {
+        initialized = false;
+        lastFace = null;
+        current = Reading.unavailable();
+        history.add(current);
+        sampleTick = Long.MIN_VALUE;
+        targetLoaded = false;
+        resample = true;
+    }
 
     /** Check the same machine and port as bind without changing any saved selection. */
     public boolean canBind(BlockPos target, EnumFacing face) {
@@ -48,6 +57,7 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
         mount.select(target.getX(), target.getY(), target.getZ(), face.ordinal(),
                 world.getBlockState(target).getBlock().getRegistryName().toString(), identity,
                 identity == machine ? HostIdentity.bind(machine) : "");
+        mount.trackChunk(world.getChunkProvider().getLoadedChunk(target.getX() >> 4, target.getZ() >> 4));
         if (identity instanceof MountSelection.Part) machine.markDirty();
         mountChanged();
         markDirty();
@@ -124,7 +134,8 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
     void tick(ProbeBlock block, IBlockState state) {
         WorldServer server = (WorldServer) world;
         long now = server.getTotalWorldTime();
-        boolean due = Math.floorMod(now + pos.hashCode(), block.interval) == 0;
+        boolean due = resample || Math.floorMod(now + pos.hashCode(), block.interval) == 0;
+        resample = false;
         boolean changed = false;
         if (due) {
             EnumFacing face = state.getValue(ProbeBlock.FACING);
@@ -137,7 +148,9 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
             boolean loaded = !control.isFlow() && (!offset || mount.reachable(pos.getX(), pos.getY(), pos.getZ()))
                     && server.isBlockLoaded(target);
             TileEntity machine = loaded ? server.getTileEntity(target) : null;
+            if (!offset && machine instanceof RedstoneControl.Target) loaded = false;
             if (offset) {
+                if (loaded) mount.trackChunk(world.getChunkProvider().getLoadedChunk(target.getX() >> 4, target.getZ() >> 4));
                 if (!loaded) mount.unloaded();
                 else if (!mount.matches(machine == null || machine instanceof RedstoneControl.Target ? null
                         : block.sampleIdentity(server, target, face),
@@ -156,7 +169,7 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
                     ? sample(block, server, target, face) : Reading.unavailable();
             sampleTick = now;
             sampleInterval = block.interval;
-            targetLoaded = loaded || (isOffset() && server.isBlockLoaded(target));
+            targetLoaded = loaded || (!control.isFlow() && server.isBlockLoaded(target));
             history.add(next);
             changed = !current.equals(next) || displayedWindow != control.window();
             displayedWindow = control.window();

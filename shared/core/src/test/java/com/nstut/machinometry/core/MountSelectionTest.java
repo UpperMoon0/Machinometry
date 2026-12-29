@@ -4,6 +4,31 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MountSelectionTest {
+    @Test void reloadBetweenSamplesStillRequiresTheSameMarker() {
+        Object first = new Object();
+        for (String marker : new String[]{ORIGINAL, REPLACEMENT, ""}) {
+            MountSelection mount = new MountSelection();
+            mount.select(1, 2, 3, 4, "test:host", new Object(), ORIGINAL);
+            mount.trackChunk(first);
+            mount.trackChunk(new Object());
+            assertEquals(ORIGINAL.equals(marker), mount.matches(new Object(), "test:host", marker));
+        }
+        MountSelection live = new MountSelection();
+        live.select(1, 2, 3, 4, "test:host", new Object(), ORIGINAL);
+        live.trackChunk(first);
+        live.trackChunk(first);
+        assertFalse(live.matches(new Object(), "test:host", ORIGINAL));
+    }
+
+    @Test void legacyFurnaceKeepsIdentityWhenItLights() {
+        MountSelection selection = new MountSelection();
+        Object furnace = new Object();
+        selection.load("1,2,3,4,minecraft:lit_furnace,false," + ORIGINAL);
+        assertTrue(selection.matches(furnace, "minecraft:furnace", ORIGINAL));
+        assertTrue(selection.matches(furnace, "minecraft:lit_furnace", ORIGINAL));
+        assertFalse(selection.matches(new Object(), "minecraft:furnace", ORIGINAL));
+    }
+
     @Test void eightBlockRadiusCannotWrap() {
         assertTrue(MountSelection.within(0, 0, 0, 8, 0, 0));
         assertFalse(MountSelection.within(0, 0, 0, 8, 1, 0));

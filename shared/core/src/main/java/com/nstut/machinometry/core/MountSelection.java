@@ -19,7 +19,7 @@ public final class MountSelection {
     private String id;
     private String marker;
     private int x, y, z, face;
-    private WeakReference<Object> seen;
+    private WeakReference<Object> seen, chunk;
     private boolean invalid;
 
     public int x() { return x; }
@@ -49,18 +49,31 @@ public final class MountSelection {
         this.y = y;
         this.z = z;
         this.face = face;
-        this.id = id;
+        // Forge 1.12.2 swaps vanilla block IDs while keeping the same furnace tile.
+        this.id = hostId(id);
+        chunk = null;
         seen = machine == null ? null : new WeakReference<>(machine);
         invalid = false;
     }
 
-    public void unloaded() { seen = null; }
+    private static String hostId(String name) {
+        return "minecraft:lit_furnace".equals(name) ? "minecraft:furnace" : name;
+    }
+
+    public void unloaded() { seen = null; chunk = null; }
+
+    /** A host chunk can unload and reload entirely between two gauge ticks. */
+    public void trackChunk(Object loadedChunk) {
+        if (chunk != null && chunk.get() == loadedChunk) return;
+        if (chunk != null) seen = null;
+        chunk = new WeakReference<>(loadedChunk);
+    }
 
     /** Verify a pinned live reference, or a durable host marker after either chunk reloads. */
     public boolean matches(Object machine, String name, String currentMarker) {
         if (machine instanceof Part)
             currentMarker = ((Part) machine).machinometryMarker(false);
-        if (invalid || machine == null || !name.equals(id)
+        if (invalid || machine == null || !hostId(name).equals(id)
                 || (seen != null && seen.get() != machine)
                 || (marker.isEmpty() ? seen == null : !marker.equals(currentMarker))) {
             invalid = true;

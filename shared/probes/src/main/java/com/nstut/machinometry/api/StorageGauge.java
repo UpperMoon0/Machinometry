@@ -16,6 +16,19 @@ public abstract class StorageGauge extends ProbeData implements OffsetPanel {
     /** Check only for the handler. Previewing a port must never enumerate its contents. */
     protected abstract boolean supportsPort(BlockPos target, net.minecraft.core.Direction face);
 
+    protected GaugeReading reading = GaugeReading.unavailable();
+    protected int sampleDelay;
+    protected boolean targetLoaded;
+    protected long sampleTick = Long.MIN_VALUE;
+
+    @Override public void mountChanged() {
+        reading = GaugeReading.unavailable();
+        sampleDelay = 0;
+        targetLoaded = false;
+        sampleTick = Long.MIN_VALUE;
+        publishGauge(reading);
+    }
+
     private int fill = -1;
     private float previous = -1;
     private long changedAt;
