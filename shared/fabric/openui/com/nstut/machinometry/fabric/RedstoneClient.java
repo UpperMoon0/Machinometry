@@ -50,7 +50,7 @@ public final class RedstoneClient implements ClientModInitializer {
             }
             if (!translated(chest.getTitle(), "machinometry.redstone")
                     || !translated(menu.getSlot(0).getItem().getHoverName(), "machinometry.redstone.0")
-                    || !translated(menu.getSlot(1).getItem().getHoverName(), "machinometry.redstone.1")) return;
+                    || !translated(menu.getSlot(8).getItem().getHoverName(), "machinometry.redstone.8")) return;
 
             // Preserve the container ID and its live slots. Calling onClose would send a close packet.
             ScreenAccess.replace(client, new RedstoneScreen(menu, chest.getTitle()));

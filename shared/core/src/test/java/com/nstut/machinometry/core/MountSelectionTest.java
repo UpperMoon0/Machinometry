@@ -78,4 +78,28 @@ class MountSelectionTest {
         mount.load("");
         assertEquals("", mount.save());
     }
+
+    @Test void reloadedPartNeedsItsOwnMarkerEvenIfHostOrPartInstanceIsReused() {
+        class Part implements MountSelection.Part {
+            String id;
+            public String machinometryMarker(boolean create) {
+                if (create && id == null) id = ORIGINAL;
+                return id;
+            }
+        }
+        MountSelection m = new MountSelection();
+        Part old = new Part();
+        m.select(1, 2, 3, 4, "test:port", old, "");
+        String saved = m.save();
+        m.load(saved);
+        Part restored = new Part();
+        restored.id = old.id;
+        assertTrue(m.matches(restored, "test:port", ""));
+        restored.id = REPLACEMENT;
+        assertFalse(m.matches(restored, "test:port", ORIGINAL));
+        m.load(saved);
+        Part blank = new Part();
+        assertFalse(m.matches(blank, "test:port", ORIGINAL));
+        assertNull(blank.id);
+    }
 }

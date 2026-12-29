@@ -31,7 +31,10 @@ final class LegacyPanelLayout {
     private final java.util.function.IntUnaryOperator read;
     private final java.util.List<com.nstut.openui.state.Signal<String>> offsets = new java.util.ArrayList<>();
     private final int[] sent = new int[3];
-    private Runnable leave;
+    private Runnable leave, refresh;
+    private int alarm, panelHeight = HEIGHT, originY;
+    private boolean flow;
+
     private boolean initialized;
     private boolean ready, resetting, confirmDiscard, invalid;
     private final com.nstut.openui.api.ButtonWidget[] ports = new com.nstut.openui.api.ButtonWidget[6];
@@ -55,38 +58,68 @@ final class LegacyPanelLayout {
     void mount(UiRuntime ui, int x, int y, ITextComponent title, ITextComponent done, Runnable close) {
         offsets.clear();
         ui.theme(light ? Theme.light() : Theme.dark());
-        ui.setViewport(x + 8, y + 8, WIDTH - 16, HEIGHT - 16);
+        originY = y;
+        refresh = () -> mount(ui, x, y, title, done, close);
         leave = () -> {
             press.accept(14);
             mount(ui, x, y, title, done, close);
         };
         if (!initialized && read.applyAsInt(9) >= 0) {
             initialized = true;
-            ui.setRoot(targetPage());
+            showTarget(ui, x);
             return;
         }
         initialized = true;
-        ui.setRoot(Ui.column(
-                Ui.row(item(9), Ui.text(title).flex(),
+        alarm = read.applyAsInt(0);
+        flow = !icon.apply(12).isEmpty();
+        java.util.List<UIComponent> rows = new java.util.ArrayList<>();
+        rows.add(
+                Ui.row(symbol("signal"), Ui.text(title).flex(),
                         Ui.secondaryButton(() -> icon.apply(14).isEmpty() ? translate.apply("machinometry.panel.inline")
                                 : translate.apply("machinometry.panel.target"), () -> {
                             if (icon.apply(14).isEmpty()) return;
                             press.accept(14);
-                            ui.setRoot(targetPage());
+                            showTarget(ui, x);
                         }).height(18).width(60).tooltip(translate.apply("machinometry.panel.help.target")),
                         Ui.secondaryButton(translate.apply("machinometry.panel.theme"), () -> toggle(ui))
-                                .content(IconWidget.custom(12, g -> themeIcon(g, ui.theme().colors())))
+                                .content(symbol(light ? "moon" : "sun"))
                                 .height(18).width(24).tooltip(help("theme")),
-                        Ui.confirmButton(done, close).height(18).width(62).tooltip(help("done"))).gap(4).height(18),
-                pair(0, 4), pair(1, 5), outputs(),
-                adjust(ui, 10), adjust(ui, 19), adjust(ui, 16), adjust(ui, 25),
-                pair(13, 7),
-                Ui.row(Ui.text(() -> label.apply(6)).flex().tooltip(help("6")),
-                        Ui.destructiveButton(() -> label.apply(8), () -> press.accept(8)).height(18).width(106).tooltip(help("8"))).gap(3).height(18)
-        ).gap(4));
+                        Ui.confirmButton(done, close).height(18).width(62).tooltip(help("done"))).gap(4).height(18));
+        if (alarm > 0) {
+            rows.add(pair(0, 4));
+            rows.add(pair(1, 5));
+            rows.add(outputs());
+            rows.add(adjust(ui, 10));
+            rows.add(adjust(ui, 19));
+            if (alarm == 2) rows.add(adjust(ui, 25));
+        } else {
+            rows.add(Ui.row(button(0)).height(18));
+        }
+        rows.add(adjust(ui, 16));
+        rows.add(flow ? pair(13, 12) : Ui.row(button(13)).height(18));
+        UIComponent secondary = alarm >= 2 ? button(7)
+                : Ui.text(() -> label.apply(6)).flex().tooltip(help("6"));
+        rows.add(Ui.row(secondary,
+                Ui.destructiveButton(() -> label.apply(8), () -> press.accept(8)).height(18).width(106).tooltip(help("8"))).gap(3).height(18));
+        viewport(ui, x, 12 + 22 * rows.size());
+        ui.setRoot(Ui.column(rows.toArray(new UIComponent[0])).gap(4));
+    }
+
+    private void viewport(UiRuntime ui, int x, int height) {
+        panelHeight = height;
+        ui.setViewport(x + 8, originY + (HEIGHT - height) / 2 + 8, WIDTH - 16, height - 16);
+    }
+
+    private void showTarget(UiRuntime ui, int x) {
+        viewport(ui, x, HEIGHT);
+        ui.setRoot(targetPage());
     }
 
     void tick() {
+        if (offsets.isEmpty() && (alarm != read.applyAsInt(0) || flow == icon.apply(12).isEmpty())) {
+            refresh.run();
+            return;
+        }
         if (offsets.size() != 3 || read.applyAsInt(9) < 0) return;
         if (resetting && read.applyAsInt(15) < 2) return;
         resetting = false;
@@ -183,30 +216,12 @@ final class LegacyPanelLayout {
         } catch (IOException | SecurityException ignored) {
             // A read-only instance can still switch themes for this screen.
         }
+        refresh.run();
     }
 
-    private void themeIcon(LegacyGuiGraphics g, ColorScheme colors) {
-        if (light) {
-            int blue = colors.primary();
-            g.fill(3, 1, 5, 10, blue);
-            g.fill(5, 1, 6, 3, blue);
-            g.fill(2, 2, 5, 9, blue);
-            g.fill(1, 4, 3, 8, blue);
-            g.fill(4, 7, 10, 10, blue);
-            g.fill(5, 8, 9, 11, blue);
-            g.fill(9, 6, 11, 9, blue);
-        } else {
-            int gold = colors.warning();
-            g.fill(4, 3, 8, 9, gold);
-            g.fill(3, 4, 9, 8, gold);
-            for (int i = 0; i <= 10; i += 10) {
-                g.fill(5, i, 7, i + 2, gold);
-                g.fill(i, 5, i + 2, 7, gold);
-                int x = i == 0 ? 1 : 9;
-                g.fill(x, 1, x + 2, 3, gold);
-                g.fill(x, 9, x + 2, 11, gold);
-            }
-        }
+    private IconWidget symbol(String key) {
+        String file = light ? "light_" + key : key;
+        return IconWidget.texture("machinometry", "textures/gui/panel/" + file + ".png", 64, 64).size(16);
     }
 
     private ITextComponent help(String key) {
@@ -279,15 +294,12 @@ final class LegacyPanelLayout {
                 .gap(6).height(18).tooltip(help(Integer.toString(index)));
     }
 
-    static void draw(LegacyGuiGraphics graphics, UiRuntime ui, int x, int y, int mx, int my, float partial) {
+    void draw(LegacyGuiGraphics graphics, UiRuntime ui, int x, int y, int mx, int my, float partial) {
+        y += (HEIGHT - panelHeight) / 2;
         ColorScheme colors = ui.theme().colors();
-        graphics.fill(x, y, x + WIDTH, y + HEIGHT, colors.borderStrong());
-        graphics.fill(x + 1, y + 1, x + WIDTH - 1, y + HEIGHT - 1, colors.surface());
+        graphics.fill(x, y, x + WIDTH, y + panelHeight, colors.borderStrong());
+        graphics.fill(x + 1, y + 1, x + WIDTH - 1, y + panelHeight - 1, colors.surface());
         graphics.fill(x + 1, y + 1, x + WIDTH - 1, y + 3, colors.primary());
-        for (int i = 0; i < 4; i++) {
-            int top = y + 8 + (4 + i) * 22;
-            graphics.fill(x + 9, top, x + WIDTH - 9, top + 18, colors.input());
-        }
         ui.render(graphics, mx, my, partial);
     }
 }

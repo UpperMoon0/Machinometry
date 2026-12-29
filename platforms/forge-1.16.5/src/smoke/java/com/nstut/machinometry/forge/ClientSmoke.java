@@ -32,6 +32,8 @@ public final class ClientSmoke {
                     || !VisualSmoke.display.equals(((net.minecraft.util.math.BlockRayTraceResult) client.hitResult).getBlockPos()))
                 throw new AssertionError("Gauge outside crosshair");
             client.player.inventory.selected = 8;
+            if (client.player.getMainHandItem().isEmpty())
+                throw new AssertionError("Expected a held block when opening the gauge");
             client.gameMode.useItemOn(client.player, client.level, net.minecraft.util.Hand.MAIN_HAND,
                     (net.minecraft.util.math.BlockRayTraceResult) client.hitResult);
         });
@@ -42,6 +44,11 @@ public final class ClientSmoke {
         Minecraft client = Minecraft.getInstance();
         if (MeterSmoke.passed) {
             if (VisualSmoke.ENABLED && !inspect(client)) return;
+            if ("openui".equals(System.getenv("MACHINOMETRY_VISUAL"))) {
+                client.screen.keyPressed(client.options.keyInventory.getKey().getValue(), 0, 0);
+                if (client.screen != null) throw new AssertionError("Inventory key left settings open");
+                System.out.println("MACHINOMETRY_INVENTORY_KEY_PASS");
+            }
             client.stop();
         } else if (!started && client.screen instanceof MainMenuScreen) {
             started = true;

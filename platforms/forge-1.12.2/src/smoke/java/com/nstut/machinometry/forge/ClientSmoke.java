@@ -27,6 +27,8 @@ public final class ClientSmoke {
             if (client.objectMouseOver == null || !VisualSmoke.display.equals(client.objectMouseOver.getBlockPos()))
                 throw new AssertionError("Gauge outside crosshair");
             client.player.inventory.currentItem = 8;
+            if (client.player.getHeldItemMainhand().isEmpty())
+                throw new AssertionError("Expected a held block when opening the gauge");
             client.playerController.processRightClickBlock(client.player, client.world, VisualSmoke.display,
                     net.minecraft.util.EnumFacing.NORTH, client.objectMouseOver.hitVec, net.minecraft.util.EnumHand.MAIN_HAND);
         });
@@ -37,6 +39,10 @@ public final class ClientSmoke {
         Minecraft client = Minecraft.getMinecraft();
         if (MeterSmoke.passed) {
             if (VisualSmoke.ENABLED && !inspect(client)) return;
+            if ("openui".equals(System.getenv("MACHINOMETRY_VISUAL"))) {
+                com.nstut.machinometry.core.InventoryKeySmoke.close(client);
+                System.out.println("MACHINOMETRY_INVENTORY_KEY_PASS");
+            }
             client.shutdown();
         } else if (!started && client.currentScreen instanceof GuiMainMenu) {
             started = true;

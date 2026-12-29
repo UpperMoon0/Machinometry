@@ -72,14 +72,14 @@ public final class ConfiguratorScreen extends InstrumentScreen {
         return button;
     }
 
-    private UIComponent tab(String key, net.minecraft.world.item.Item icon) {
+    private UIComponent tab(String key) {
         var button = Ui.button(option(key), () -> {
             if (!action.equals(key)) {
                 action = key;
                 rebuildUI();
             }
         }).outline();
-        button.content(Ui.row(Ui.icon(new ItemStack(icon)), Ui.text(option(key)).nowrap().ellipsis().flex())
+        button.content(Ui.row(symbol(key), Ui.text(option(key)).nowrap().ellipsis().flex())
                 .gap(4).align(Alignment.CENTER));
         button.setActive(action.equals(key));
         return button.height(25).flex().tooltip(option(key + ".help"));
@@ -87,10 +87,10 @@ public final class ConfiguratorScreen extends InstrumentScreen {
 
     private UIComponent instructions() {
         boolean link = action.equals("link");
-        var first = Ui.row(Ui.icon(new ItemStack(link ? Items.TRIPWIRE_HOOK : Items.SHEARS)),
+        var first = Ui.row(symbol(action),
                 Ui.column(Ui.heading(option(action + ".step1")), Ui.text(option(action + ".help"))).gap(3).flex())
                 .gap(7).align(Alignment.CENTER);
-        var second = Ui.row(Ui.icon(new ItemStack(link ? Items.COMPASS : Items.REPEATER)),
+        var second = Ui.row(symbol(link ? "target" : "signal"),
                 Ui.column(Ui.heading(option(action + ".step2")),
                         Ui.text(option(link ? "link.range" : "unlink.detail"))).gap(3).flex())
                 .gap(7).align(Alignment.CENTER);
@@ -104,15 +104,14 @@ public final class ConfiguratorScreen extends InstrumentScreen {
                 themeButton()).gap(6).align(Alignment.CENTER);
         rotate = choice(true);
         fixed = choice(false);
-        var preview = Ui.row(Ui.icon(new ItemStack(Items.COMPASS)),
+        var preview = Ui.row(symbol("compass"),
                 Ui.column(Ui.text(option("example")), Ui.text(() ->
                         option(relative.get() ? "example.relative" : "example.absolute"))).gap(3).flex())
                 .align(Alignment.CENTER).gap(6);
         var footer = Ui.row(Ui.spacer().flex(),
                 Ui.button(msg("cancel"), this::onClose).outline().height(18).tooltip(option("cancel")),
                 Ui.confirmButton(msg("apply"), this::apply).width(74).height(18).tooltip(option("apply"))).gap(5);
-        var modes = Ui.row(tab("copy", Items.PAPER), tab("link", Items.TRIPWIRE_HOOK),
-                tab("unlink", Items.SHEARS)).gap(4);
+        var modes = Ui.row(tab("copy"), tab("link"), tab("unlink")).gap(4);
         var transform = Ui.column(Ui.row(rotate, fixed).gap(6), legacy ? Ui.text(option("legacy")) : preview).gap(5);
         return Ui.card(Ui.column(header, modes, Ui.text(source).nowrap().ellipsis().tooltip(source),
                 Ui.divider(), action.equals("copy") ? transform : instructions(),

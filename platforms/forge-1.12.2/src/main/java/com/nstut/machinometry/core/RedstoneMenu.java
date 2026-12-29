@@ -88,19 +88,25 @@ public final class RedstoneMenu extends ContainerChest {
                 new ItemStack(Blocks.LEVER), new ItemStack(Items.COMPARATOR), new ItemStack(Items.QUARTZ),
                 new ItemStack(Items.COMPASS), new ItemStack(Items.REPEATER), new ItemStack(Blocks.BARRIER),
                 new ItemStack(Items.PAPER), new ItemStack(Blocks.TRIPWIRE_HOOK), new ItemStack(Blocks.TNT),
-                minus(), new ItemStack(Blocks.REDSTONE_TORCH), plus(), null, new ItemStack(Items.ENDER_EYE), null,
+                minus(), new ItemStack(Blocks.REDSTONE_TORCH), plus(), new ItemStack(Items.CLOCK), new ItemStack(Items.ENDER_EYE), null,
                 minus(), new ItemStack(Items.GOLD_INGOT), plus(),
                 minus(), new ItemStack(Items.SLIME_BALL), plus(), null, null, null,
                 minus(), new ItemStack(Items.CLOCK), plus()
             };
             for (int i = 0; i < icons.length; i++) {
-                if (editor != null) setInventorySlotContents(i, ItemStack.EMPTY);
+                setInventorySlotContents(i, ItemStack.EMPTY);
                 if (editor != null && (editor.open() || i == 14)) {
                     if (editor.key(i) != null) {
                         String key = "machinometry.mount.ui." + editor.key(i);
                         ItemStack icon = new ItemStack(i == 12 ? Items.EMERALD : i == 14 ? Items.COMPASS : Items.PAPER);
                         icon.setStackDisplayName(new TextComponentTranslation(key, editor.value(i)).getUnformattedText());
-                        if (i == 11 && !"—".equals(editor.value(i))) {
+                        if ((i == 11 || i == 15) && !("changed".equals(editor.key(i)) || "invalid".equals(editor.key(i))
+                                || "pendingDirect".equals(editor.key(i))) && !"—".equals(editor.value(11))
+                                && target.getWorld().getTileEntity(new BlockPos(editor.x(), editor.y(), editor.z())) instanceof RedstoneControl.Target) {
+                            key = "machinometry.mount.ui." + (i == 11 ? "noMachine" : "instrument");
+                            if (i == 11) icon = new ItemStack(Blocks.BARRIER);
+                            icon.setStackDisplayName(new TextComponentTranslation(key).getUnformattedText());
+                        } else if (i == 11 && !"—".equals(editor.value(i))) {
                             ItemStack block = new ItemStack(target.getWorld().getBlockState(new BlockPos(editor.x(), editor.y(), editor.z())).getBlock());
                             if (!block.isEmpty()) icon = block;
                         }
@@ -117,10 +123,12 @@ public final class RedstoneMenu extends ContainerChest {
                     }
                     continue;
                 }
-                if (icons[i] == null) continue;
+                if (icons[i] == null || !panel.visible(i)) continue;
                 // Legacy stacks store a plain display name, so resolve the component here.
-                String label = new TextComponentTranslation("machinometry.redstone." + i, panel.label(i)).getUnformattedText();
+                String label = new TextComponentTranslation(i == 7 && panel.alarmState() == 2
+                        ? "machinometry.panel.stopPulse" : "machinometry.redstone." + i, panel.label(i)).getUnformattedText();
                 icons[i].setStackDisplayName(label);
+                if (i == 0) icons[i].getTagCompound().setInteger("GaugeInput", panel.alarmState());
                 if (i == 3) icons[i].getTagCompound().setInteger(SIDES, RedstoneControl.sideMask(panel.label(i)));
                 setInventorySlotContents(i, icons[i]);
             }

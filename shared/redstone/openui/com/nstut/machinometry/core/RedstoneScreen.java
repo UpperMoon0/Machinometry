@@ -116,7 +116,10 @@ public final class RedstoneScreen extends InstrumentScreen {
     }
 
     @Override protected int uiWidth() { return Math.min(412, width - 12); }
-    @Override protected int uiHeight() { return Math.min(232, height - 8); }
+    @Override protected int uiHeight() {
+        int size = editingTarget || enabled.get() ? 232 : binary() ? 100 : 134;
+        return Math.min(size, height - 8);
+    }
     private static Component tip(String name) { return msg("help." + name); }
 
     private UIComponent field(String label, UIComponent control) {
@@ -228,12 +231,25 @@ public final class RedstoneScreen extends InstrumentScreen {
         };
     }
 
-    private static void enableDuration(TextField field, String mode) {
-        boolean pulse = mode.equals("pulse");
-        field.focusable(pulse);
-        field.getEditBox().active = pulse;
-        field.getEditBox().setEditable(pulse);
-        if (!pulse) field.getEditBox().setFocused(false);
+    private boolean renderedEnabled;
+    private String renderedMode;
+
+    private void reflow() {
+        uiRuntime().setViewport(uiLeft(), uiTop(), uiWidth(), uiHeight());
+        rebuildUI();
+    }
+
+    @Override void closeInventory() {
+        if (editingTarget) {
+            if (saving) return;
+            flushOffsets();
+            confirmLocate = false;
+        if (dirty && !confirmDiscard) {
+                confirmDiscard = true;
+                return;
+            }
+        }
+        super.onClose();
     }
 
     private Component targetLabel(int slot) {
@@ -245,7 +261,7 @@ public final class RedstoneScreen extends InstrumentScreen {
     private final int[] sent = new int[3];
     private static final String[] DIRECTIONS = {"down","up","north","south","west","east"};
     private final com.nstut.openui.api.ButtonWidget[] ports = new com.nstut.openui.api.ButtonWidget[6];
-    private UIComponent machineIcon;
+    private UIComponent machineIcon, locateButton;
     private ItemStack shown = ItemStack.EMPTY;
     private boolean ready, dirty, confirmDiscard, saving, restoring;
     private int port;
@@ -262,10 +278,10 @@ public final class RedstoneScreen extends InstrumentScreen {
 
     private void enterTarget() {
         if (!active()) return;
-        ready = dirty = confirmDiscard = saving = restoring = false;
+        ready = dirty = confirmDiscard = confirmLocate = saving = restoring = false;
         editingTarget = true;
         send(124);
-        rebuildUI();
+        reflow();
     }
 
     private void leaveTarget() {
@@ -277,20 +293,17 @@ public final class RedstoneScreen extends InstrumentScreen {
         }
         send(124);
         editingTarget = false;
-        rebuildUI();
+        reflow();
     }
 
     @Override public void onClose() {
-        if (locating > 0 && active()) {
-            locating = 0;
-            rebuildUI();
-        } else if (editingTarget && active()) leaveTarget();
+        if (editingTarget && active()) leaveTarget();
         else super.onClose();
     }
 
     private void change() {
         dirty = true;
-        confirmDiscard = false;
+        confirmDiscard = confirmLocate = false;
     }
 
     private boolean flushOffsets() {
@@ -319,12 +332,11 @@ public final class RedstoneScreen extends InstrumentScreen {
 
     @Override public void tick() {
         super.tick();
-        if (!active() || !editingTarget || translation(9) == null || translation(15) == null) return;
-        if (locating > 0) {
-            if (locating % 6 == 0) highlight();
-            if (--locating == 0) rebuildUI();
-            return;
+        if (active() && !editingTarget && (renderedEnabled != enabled.get() || !mode.get().equals(renderedMode))) {
+            error.set("");
+            reflow();
         }
+        if (!active() || !editingTarget || translation(9) == null || translation(15) == null) return;
         var status = translation(15);
         if (saving && status.getArgs().length > 0 && !raw(15).equals(revision)) {
             saving = false;
@@ -345,6 +357,7 @@ public final class RedstoneScreen extends InstrumentScreen {
             restoring = false;
         }
         flushOffsets();
+        locateButton.setVisible(canLocate(status.getKey()));
         ItemStack item = slots.getSlot(11).getItem();
         if (item.getItem() != shown.getItem()) {
             shown = item;
@@ -353,8 +366,7 @@ public final class RedstoneScreen extends InstrumentScreen {
         }
     }
 
-    private int locating;
-    private net.minecraft.core.BlockPos highlighted;
+    private boolean confirmLocate;
 
     private boolean previewCurrent() {
         if (translation(9) == null || !translation(9).getKey().endsWith("." + DIRECTIONS[port])) return false;
@@ -363,44 +375,31 @@ public final class RedstoneScreen extends InstrumentScreen {
         return true;
     }
 
-    private void locate() {
-        if (!active() || !flushOffsets() || translation(15) == null || !previewCurrent()) return;
-        String key = translation(15).getKey();
-        if (key.endsWith(".protected") || key.endsWith(".unloaded") || key.endsWith(".range")
-                || key.endsWith(".self") || key.endsWith(".empty")) return;
-        String[] xyz = raw(10).split(", ");
-        if (xyz.length != 3) return;
-        try {
-            highlighted = new net.minecraft.core.BlockPos(Integer.parseInt(xyz[0]),
-                    Integer.parseInt(xyz[1]), Integer.parseInt(xyz[2]));
-        } catch (NumberFormatException ignored) { return; }
-        locating = 60;
-        rebuildUI();
+    private boolean canLocate(String key) {
+        return !key.endsWith(".protected") && !key.endsWith(".unloaded") && !key.endsWith(".range")
+                && !key.endsWith(".self") && !key.endsWith(".instrument") && !key.endsWith(".empty")
+                && !key.endsWith(".pendingDirect") && !key.endsWith(".invalid");
     }
 
-    // A short, local-only outline. No server particles, chunk requests or persistent renderer.
-    private void highlight() {
-        var world = minecraft.level;
-        if (world == null) return;
-        var normal = net.minecraft.core.Direction.values()[port];
-        var u = normal.getAxis() == net.minecraft.core.Direction.Axis.X
-                ? net.minecraft.core.Direction.SOUTH : net.minecraft.core.Direction.EAST;
-        var v = normal.getAxis() == net.minecraft.core.Direction.Axis.Y
-                ? net.minecraft.core.Direction.SOUTH : net.minecraft.core.Direction.UP;
-        var center = net.minecraft.world.phys.Vec3.atCenterOf(highlighted);
-        for (int side : new int[]{-1, 1}) {
-            var point = center.relative(normal, side * .54);
-            for (int i = -2; i <= 2; i++) {
-                for (int edge : new int[]{-1, 1}) {
-                    var a = point.relative(u, edge * .48).relative(v, .20 * i);
-                    var b = point.relative(v, edge * .48).relative(u, .20 * i);
-                    var spark = side > 0 ? net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK
-                            : net.minecraft.core.particles.ParticleTypes.END_ROD;
-                    world.addParticle(spark, a.x, a.y, a.z, 0, 0, 0);
-                    world.addParticle(spark, b.x, b.y, b.z, 0, 0, 0);
-                }
-            }
+    private void locate() {
+        if (!active() || !flushOffsets() || translation(15) == null || !previewCurrent()) return;
+        if (!canLocate(translation(15).getKey())) return;
+        String[] xyz = raw(10).split(", ");
+        if (xyz.length != 3) return;
+        var rule = draft();
+        if (!confirmLocate && (dirty || rule == null || !rule.sameActiveRule(original) || !rule.side.equals(original.side))) {
+            confirmDiscard = false;
+            confirmLocate = true;
+            return;
         }
+        net.minecraft.core.BlockPos pos;
+        try {
+            pos = new net.minecraft.core.BlockPos(Integer.parseInt(xyz[0]),
+                    Integer.parseInt(xyz[1]), Integer.parseInt(xyz[2]));
+        } catch (NumberFormatException ignored) { return; }
+        if (minecraft.level == null || !minecraft.level.hasChunkAt(pos)) return;
+        markBlock(pos, targetLabel(11).getString() + " · " + msg(DIRECTIONS[port]).getString());
+        super.onClose();
     }
 
     private String revision;
@@ -408,7 +407,7 @@ public final class RedstoneScreen extends InstrumentScreen {
         if (!active() || !flushOffsets()) return;
         revision = raw(15);
         saving = true;
-        confirmDiscard = false;
+        confirmDiscard = confirmLocate = false;
         send(122);
     }
 
@@ -443,6 +442,7 @@ public final class RedstoneScreen extends InstrumentScreen {
 
     private Component feedback() {
         if (confirmDiscard) return msg("discard");
+        if (confirmLocate) return msg("confirmLocate");
         if (!ready || saving || restoring) return Component.literal("…");
         for (var value : offsets) if (!value.get().matches("-?[0-8]")) return msg("invalidAxis");
         return previewCurrent() ? targetLabel(15) : Component.literal("…");
@@ -453,9 +453,11 @@ public final class RedstoneScreen extends InstrumentScreen {
                 Ui.text(msg("target")), themeButton()).align(Alignment.CENTER).gap(6);
         shown = ItemStack.EMPTY;
         machineIcon = Ui.row().width(18).height(16);
+        locateButton = Ui.button(msg("locate"), this::locate).outline().height(18).tooltip(tip("locate"));
+        locateButton.setVisible(false);
         var machine = Ui.row(machineIcon, Ui.text(() -> targetLabel(11)).nowrap().ellipsis().flex(),
                 Ui.text(() -> Component.literal(raw(10))).nowrap().tooltip(tip("position")),
-                Ui.button(msg("locate"), this::locate).outline().height(18).tooltip(tip("locate")))
+                locateButton)
                 .align(Alignment.CENTER).gap(6);
         var offset = Ui.row(Ui.heading(msg("offset")), Ui.spacer().flex(), Ui.text(this::distance))
                 .align(Alignment.CENTER).tooltip(tip("offset"));
@@ -486,9 +488,9 @@ public final class RedstoneScreen extends InstrumentScreen {
     }
 
     @Override protected UIComponent buildUI() {
-        if (locating > 0) return Ui.column(Ui.spacer().flex(), Ui.row(Ui.spacer().flex(),
-                Ui.button(msg("back"), this::onClose).outline().height(18), Ui.spacer().flex()));
         if (editingTarget) return targetPage();
+        renderedEnabled = enabled.get();
+        renderedMode = mode.get();
         int gap = uiHeight() < 230 ? 2 : 3;
         var comparison = new HelpSelect(op);
         for (int i = 0; i < PanelEdit.OPS.length; i++) comparison.choice(PanelEdit.OPS[i], msg("op" + i), tip("op" + i), null);
@@ -510,22 +512,42 @@ public final class RedstoneScreen extends InstrumentScreen {
         var header = Ui.row(Ui.icon(gauge), Ui.heading(instrument).nowrap().ellipsis().flex(),
                 hasTarget ? Ui.button(msg("target"), this::enterTarget).outline().height(18).tooltip(tip("target")) : Ui.spacer().width(0),
                 Ui.text(msg("alarm")).tooltip(tip("alarm")), Ui.toggle(enabled).tooltip(tip("alarm")), themeButton()).gap(7).align(Alignment.CENTER);
-        var condition = binary() ? stateCondition() : Ui.row(field("condition", comparison), field("threshold", number(threshold, 32)),
-                field("units", measure), field("hysteresis", number(band, 32))).gap(uiWidth() < 372 ? 4 : 6);
-        var ticks = number(duration, 4);
-        var modes = options(mode, PanelEdit.MODES);
-        enableDuration(ticks, mode.get());
-        modes.onChange(next -> enableDuration(ticks, next));
-        var response = Ui.row(field("mode", modes), field("duration", ticks),
-                field("missing", options(missing, PanelEdit.MISSING))).gap(uiWidth() < 372 ? 4 : 6);
-        if (!binary()) response.addChild(field("scale", number(scale, 32).placeholder(msg("auto").getString())));
-        var preview = Ui.row(Ui.icon(new ItemStack(Items.COMPARATOR)),
+        var body = Ui.column(header, Ui.divider()).gap(gap);
+        if (renderedEnabled) {
+            body.addChild(binary() ? stateCondition() : Ui.row(field("condition", comparison),
+                    field("threshold", number(threshold, 32)), field("units", measure),
+                    field("hysteresis", number(band, 32))).gap(uiWidth() < 372 ? 4 : 6));
+        }
+        if (renderedEnabled || !binary()) {
+            var response = Ui.row().gap(uiWidth() < 372 ? 4 : 6);
+            if (renderedEnabled) {
+                response.addChild(field("mode", options(mode, PanelEdit.MODES)));
+                if ("pulse".equals(renderedMode)) response.addChild(field("duration", number(duration, 4)));
+                response.addChild(field("missing", options(missing, PanelEdit.MISSING)));
+            } else if (flow) {
+                response.addChild(field("units", measure));
+            }
+            if (!binary()) response.addChild(field("scale", number(scale, 32).placeholder(msg("auto").getString())));
+            body.addChild(response);
+            body.addChild(Ui.divider());
+        }
+        if (renderedEnabled) {
+            body.addChild(outputs());
+            body.addChild(Ui.divider());
+        }
+        var preview = Ui.row(symbol("signal"),
                 Ui.text(this::summary).nowrap().ellipsis().flex()).gap(5).align(Alignment.CENTER).tooltip(tip("output"));
-        var footer = Ui.row(Ui.button(msg("reset"), this::reset).outline().height(18).tooltip(tip("reset")), Ui.spacer().flex(),
-                Ui.button(msg("cancel"), this::onClose).outline().height(18).tooltip(tip("cancel")),
-                Ui.confirmButton(msg("apply"), this::apply).width(74).height(18).tooltip(tip("apply"))).gap(5);
-        return Ui.card(Ui.column(header, Ui.divider(), condition, response, Ui.divider(), outputs(),
-                Ui.divider(), preview, footer).gap(gap)).padding(8).outlined(true);
+        var footer = Ui.row().gap(5);
+        if (renderedEnabled && original.enabled && renderedMode.equals(original.mode)
+                && ("latch".equals(renderedMode) || "pulse".equals(renderedMode)))
+            footer.addChild(Ui.button(msg("pulse".equals(renderedMode) ? "stopPulse" : "reset"), this::reset).outline().height(18).tooltip(tip("reset")));
+        footer.addChild(Ui.spacer().flex());
+        footer.addChild(Ui.button(msg("cancel"), this::onClose).outline().height(18).tooltip(tip("cancel")));
+        footer.addChild(Ui.confirmButton(msg("apply"), this::apply).width(74).height(18).tooltip(tip("apply")));
+        body.addChild(preview);
+        body.addChild(Ui.spacer().flex());
+        body.addChild(footer);
+        return Ui.card(body).padding(8).outlined(true);
     }
 
     private void apply() {
@@ -537,7 +559,7 @@ public final class RedstoneScreen extends InstrumentScreen {
     }
 
     private RedstoneControl.Settings draft() {
-        var draft = binary() ? new RedstoneControl.Settings(original) : new RedstoneControl.Settings(false);
+        var draft = new RedstoneControl.Settings(original);
         draft.duration = original.duration;
         draft.enabled = enabled.get();
         draft.relative = units.get().startsWith("%");
@@ -547,9 +569,12 @@ public final class RedstoneScreen extends InstrumentScreen {
         draft.side = side.get();
         draft.mode = mode.get();
         draft.missing = missing.get();
-        if (binary()) AlarmForm.setState(draft, state.get());
+        if (!draft.enabled) {
+            draft.relative = original.relative;
+            draft.op = original.op;
+        } else if (binary()) AlarmForm.setState(draft, state.get());
         String[] numbers = binary() ? new String[0] : new String[]{threshold.get(), band.get(), scale.get()};
-        for (int i = 0; i < numbers.length; i++) {
+        for (int i = draft.enabled ? 0 : 2; i < numbers.length; i++) {
             try {
                 PanelEdit.setNumber(draft, i + 5, numbers[i].trim());
             } catch (IllegalArgumentException badInput) {
@@ -558,7 +583,7 @@ public final class RedstoneScreen extends InstrumentScreen {
             }
         }
         try {
-            AlarmForm.pulseDuration(draft, duration.get());
+            if (draft.enabled) AlarmForm.pulseDuration(draft, duration.get());
         } catch (IllegalArgumentException badInput) {
             error.set("invalid3");
             return null;

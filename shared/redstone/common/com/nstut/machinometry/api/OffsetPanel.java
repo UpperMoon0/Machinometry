@@ -36,6 +36,7 @@ public interface OffsetPanel extends MountSelection.Panel {
         mount().select(target.getX(), target.getY(), target.getZ(), face.ordinal(),
                 BuiltInRegistries.BLOCK.getKey(machine.getBlockState().getBlock()).toString(), identity,
                 identity == machine ? HostIdentity.bind(machine) : "");
+        if (identity instanceof MountSelection.Part) machine.setChanged();
         mountChanged();
         panel.setChanged();
         return true;

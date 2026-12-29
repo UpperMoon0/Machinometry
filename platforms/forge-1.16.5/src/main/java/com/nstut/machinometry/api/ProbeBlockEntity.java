@@ -46,6 +46,7 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
         mount.select(target.getX(), target.getY(), target.getZ(), face.ordinal(),
                 level.getBlockState(target).getBlock().getRegistryName().toString(), identity,
                 identity == machine ? HostIdentity.bind(machine) : "");
+        if (identity instanceof MountSelection.Part) machine.setChanged();
         mountChanged();
         setChanged();
         return true;

@@ -33,6 +33,7 @@ public final class MeterSmoke {
             level.setBlockState(dial.south(), Blocks.CHEST.getDefaultState());
             level.setBlockState(dial, ForgeRegistries.BLOCKS.getValue(
                     new ResourceLocation("machinometry:inventory_gauge")).getDefaultState());
+            level.getMinecraftServer().getPlayerList().getPlayers().get(0).inventory.setInventorySlotContents(8, new ItemStack(Blocks.STONE));
             level.getMinecraftServer().getPlayerList().getPlayers().get(0).connection.setPlayerLocation(
                     dial.getX() + 0.5, dial.getY() - 1, dial.getZ() - 2.5, 0, 2);
             VisualSmoke.display = dial;

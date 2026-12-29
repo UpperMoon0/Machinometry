@@ -22,7 +22,7 @@ public final class RedstoneMenu extends ChestContainer {
     private static final Item[] ICONS = {
         Items.LEVER, Items.COMPARATOR, Items.QUARTZ, Items.COMPASS, Items.REPEATER, Items.BARRIER,
         Items.PAPER, Items.TRIPWIRE_HOOK, Items.TNT,
-        Items.REDSTONE, Items.REDSTONE_TORCH, Items.EMERALD, null, Items.ENDER_EYE, null,
+        Items.REDSTONE, Items.REDSTONE_TORCH, Items.EMERALD, Items.CLOCK, Items.ENDER_EYE, null,
         Items.REDSTONE, Items.GOLD_INGOT, Items.EMERALD,
         Items.REDSTONE, Items.SLIME_BALL, Items.EMERALD, null, null, null,
         Items.REDSTONE, Items.CLOCK, Items.EMERALD
@@ -72,13 +72,19 @@ public final class RedstoneMenu extends ChestContainer {
 
     private void paint() {
         for (int i = 0; i < ICONS.length; i++) {
-            if (editor != null) getContainer().setItem(i, ItemStack.EMPTY);
+            getContainer().setItem(i, ItemStack.EMPTY);
             if (editor != null && (editor.open() || i == 14)) {
                 if (editor.key(i) != null) {
                     String key = "machinometry.mount.ui." + editor.key(i);
                     ItemStack icon = new ItemStack(i == 12 ? Items.EMERALD : i == 14 ? Items.COMPASS : Items.PAPER);
                     icon.setHoverName(new TranslationTextComponent(key, editor.value(i)));
-                    if (i == 11 && !"—".equals(editor.value(i))) {
+                    if ((i == 11 || i == 15) && !("changed".equals(editor.key(i)) || "invalid".equals(editor.key(i))
+                            || "pendingDirect".equals(editor.key(i))) && !"—".equals(editor.value(11))
+                            && target.getLevel().getBlockEntity(new BlockPos(editor.x(), editor.y(), editor.z())) instanceof RedstoneControl.Target) {
+                        key = "machinometry.mount.ui." + (i == 11 ? "noMachine" : "instrument");
+                        if (i == 11) icon = new ItemStack(Items.BARRIER);
+                        icon.setHoverName(new TranslationTextComponent(key));
+                    } else if (i == 11 && !"—".equals(editor.value(i))) {
                         ItemStack block = new ItemStack(target.getLevel().getBlockState(new BlockPos(editor.x(), editor.y(), editor.z())).getBlock());
                         if (!block.isEmpty()) icon = block;
                     }
@@ -95,9 +101,11 @@ public final class RedstoneMenu extends ChestContainer {
                 }
                 continue;
             }
-            if (ICONS[i] == null) continue;
+            if (ICONS[i] == null || !panel.visible(i)) continue;
             ItemStack item = new ItemStack(ICONS[i]);
-            item.setHoverName(new TranslationTextComponent("machinometry.redstone." + i, panel.label(i)));
+            item.setHoverName(new TranslationTextComponent(i == 7 && panel.alarmState() == 2
+                    ? "machinometry.panel.stopPulse" : "machinometry.redstone." + i, panel.label(i)));
+            if (i == 0) item.getOrCreateTag().putInt("GaugeInput", panel.alarmState());
             if (i == 3) item.getOrCreateTag().putInt(SIDES, RedstoneControl.sideMask(panel.label(i)));
             getContainer().setItem(i, item);
         }

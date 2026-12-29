@@ -2,6 +2,7 @@
 def module = "openui-mc-${projectDir.name}"
 def localJar = providers.gradleProperty('openuiJar')
 def mapped = projectDir.name.startsWith('fabric-1.')
+sourceSets.main.java.srcDir(mapped ? '../../shared/redstone/keys1' : '../../shared/redstone/keys26')
 sourceSets.main.java.srcDirs += ['../../shared/redstone/openui', '../../shared/fabric/openui']
 if (mapped) sourceSets.main.java.srcDir '../../shared/fabric/openui1'
 

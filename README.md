@@ -123,7 +123,7 @@ The Gauge Configurator and Create Display Link keep their tool actions. Sneak-us
 
 ### Leave a machine port free
 
-Open **Target** on a passive gauge to inspect the machine, coordinates and face selected with the Configurator. Enter X, Y and Z offsets in blocks, within an eight-block radius. Positive directions are east, up and south. Choose the machine face to inspect. With modern OpenUI, **Locate** briefly marks the machine and its selected face. **Save target** commits the link independently of the alarm form. **Back** discards unsaved target edits. To clear a link, choose **Behind dial** and save.
+Open **Target** on a passive gauge to inspect the machine, coordinates and face selected with the Configurator. Enter X, Y and Z offsets in blocks, within an eight-block radius. Positive directions are east, up and south. Choose the machine face to inspect. With modern OpenUI, **Locate** closes the panel and highlights the machine for ten seconds. If you have unsaved edits, press **Locate** again to discard them or save them first. **Save target** commits the link independently of the alarm form. **Back** discards unsaved target edits. To clear a link, choose **Behind dial** and save.
 
 Pasting a configuration keeps the destination’s current link or direct mount. Relative and absolute copy modes affect redstone output faces only. The tool stays in **Link machine** mode after a selection expires. Switch back to **Copy settings** before pasting.
 
@@ -133,7 +133,7 @@ For example, select the top of a furnace before installing the hopper. Bind an I
 
 The dial keeps its own redstone outputs. Disable outputs facing sensitive machinery or nearby dust before enabling an alarm. An unloaded target has no reading. When you link a machine, Machinometry stores a small identity marker in its loader metadata. Gauges sharing that machine reuse the marker. After a reload, the gauge checks the marker before it resumes monitoring. If you replace the machine, select it again in **Target** and choose **Save target**.
 
-Links made before identity markers were introduced need that confirmation once. Removable parts such as AE2 tunnels have no persistent part ID. Confirm those links after either chunk reloads or the server restarts. A tool that copies the entire block, including its saved metadata, can duplicate the marker. Check your links after cloning a build.
+Links made before identity markers were introduced need that confirmation once. New links to supported AE2 cable parts also mark the selected part. Replacing that part requires a new selection, even if the cable stays in place. A tool that copies the entire block, including its saved metadata, can duplicate the marker. Check your links after cloning a build.
 
 ### Copy settings with the Gauge Configurator
 

@@ -4,6 +4,12 @@ import java.lang.ref.WeakReference;
 
 /** Server-side, per-panel selection. Never part of a copied alarm rule. */
 public final class MountSelection {
+    /** Optional per-part persistence. Never substitute the marker of the surrounding cable. */
+    public interface Part {
+        /** A canonical UUID or an empty string. Only a confirmed bind may create a marker. */
+        String machinometryMarker(boolean create);
+    }
+
     public interface Panel {
         MountSelection mount();
         default boolean isOffset() { return mount().id != null; }
@@ -37,7 +43,8 @@ public final class MountSelection {
 
     // A detachable part must never inherit the identity of its enclosing cable.
     public void select(int x, int y, int z, int face, String id, Object machine, String marker) {
-        this.marker = marker;
+        if (machine instanceof Part) marker = ((Part) machine).machinometryMarker(true);
+        this.marker = marker == null ? "" : marker;
         this.x = x;
         this.y = y;
         this.z = z;
@@ -51,8 +58,11 @@ public final class MountSelection {
 
     /** Verify a pinned live reference, or a durable host marker after either chunk reloads. */
     public boolean matches(Object machine, String name, String currentMarker) {
-        if (invalid || machine == null || !name.equals(id) || (seen != null
-                ? seen.get() != machine : marker.isEmpty() || !marker.equals(currentMarker))) {
+        if (machine instanceof Part)
+            currentMarker = ((Part) machine).machinometryMarker(false);
+        if (invalid || machine == null || !name.equals(id)
+                || (seen != null && seen.get() != machine)
+                || (marker.isEmpty() ? seen == null : !marker.equals(currentMarker))) {
             invalid = true;
             return false;
         }
@@ -77,7 +87,7 @@ public final class MountSelection {
             if (side < 0 || side >= 6) return;
             select(Integer.parseInt(fields[0]), Integer.parseInt(fields[1]),
                     Integer.parseInt(fields[2]), side, fields[4], null);
-            // Older saves and removable parts have no durable identity. Keep the
+            // Older saves and unmarked parts have no durable identity. Keep the
             // coordinates for inspection, but require confirmation before sampling.
             marker = fields.length == 7 ? fields[6] : "";
             invalid = !"false".equals(fields[5]) || marker.isEmpty()

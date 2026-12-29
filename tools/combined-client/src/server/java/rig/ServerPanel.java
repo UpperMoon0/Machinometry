@@ -208,7 +208,15 @@ public final class ServerPanel {
         test.assertTrue(menu instanceof RedstoneMenu && menu.clickMenuButton(actor, 124), "No target menu");
         test.assertTrue(menu.getSlot(1).getItem().getHoverName().getString().contains("-2"),
                 "Target editor did not load the Configurator offset");
+        level.setBlockAndUpdate(dest.west(), state);
         menu.clickMenuButton(actor, 112);
+        test.assertTrue(menu.getSlot(11).getItem().is(Items.BARRIER), "Another gauge shown as a machine");
+        test.assertTrue(menu.getSlot(15).getItem().getHoverName().getContents() instanceof
+                net.minecraft.network.chat.contents.TranslatableContents message
+                && message.getKey().equals("machinometry.mount.ui.instrument"), "Expected gauge-specific error");
+        menu.clickMenuButton(actor, 122);
+        test.assertTrue(link.equals(panel.mount().save()), "A gauge replaced the linked machine");
+        level.removeBlock(dest.west(), false);
         menu.clickMenuButton(actor, 122);
         test.assertTrue(link.equals(panel.mount().save()), "Missing target replaced the link");
         menu.clickMenuButton(actor, 110);

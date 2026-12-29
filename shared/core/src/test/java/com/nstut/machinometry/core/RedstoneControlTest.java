@@ -277,6 +277,27 @@ class RedstoneControlTest {
         assertEquals(saved, c.save());
     }
 
+    @Test void legacyMenuOnlyOffersControlsForTheCurrentAlarmAndMeter() {
+        RedstonePanel gauge = new RedstonePanel(RedstoneControl.gauge());
+        assertFalse(gauge.visible(12));
+        RedstonePanel meter = new RedstonePanel(RedstoneControl.flow("ITEM_FLOW", false));
+        assertEquals(0, meter.alarmState());
+        for (int slot : new int[]{1, 2, 3, 4, 5, 7, 9, 10, 11, 18, 19, 20, 24, 25, 26})
+            assertFalse(meter.visible(slot));
+        for (int slot : new int[]{0, 8, 12, 13, 15, 16, 17}) assertTrue(meter.visible(slot));
+        meter.click(12);
+        assertEquals("1s", meter.label(12));
+        meter.click(0);
+        for (int mode = 1; mode <= 3; mode++) {
+            assertEquals(mode, meter.alarmState());
+            assertTrue(meter.visible(10));
+            assertTrue(meter.visible(12));
+            assertEquals(mode >= 2, meter.visible(7));
+            for (int slot = 24; slot <= 26; slot++) assertEquals(mode == 2, meter.visible(slot));
+            meter.click(4);
+        }
+    }
+
     @Test void panelAndPresetUseSameRules() {
         RedstoneControl c = RedstoneControl.probe();
         RedstonePanel panel = new RedstonePanel(c);

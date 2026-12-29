@@ -6,9 +6,11 @@
 
 **Target** selects the block and machine face the gauge reads. **Output sides** selects the faces of the gauge that can power adjacent blocks. These controls are independent.
 
-Open **Target** to inspect the saved position, machine face and offsets. Adjust X east or west, Y up or down and Z south or north, up to eight blocks in total distance. Enter signed offsets and select a machine face. For example, enter X = −2, Y = 0, Z = 0 to read a block two spaces west. With modern OpenUI, **Locate** marks the block for three seconds, with blue sparks on the selected face. The vanilla fallback uses step buttons and cycles ports. **Save target** applies just this choice. **Back** drops unsaved target changes after a second press in modern OpenUI. Choose **Behind dial** and save to restore direct mounting.
+Open **Target** to inspect the saved position, machine face and offsets. Adjust X east or west, Y up or down and Z south or north, up to eight blocks in total distance. Enter signed offsets and select a machine face. For example, enter X = −2, Y = 0, Z = 0 to read a block two spaces west. With modern OpenUI, **Locate** closes the screen and highlights the block in the world for ten seconds. If you have unsaved edits, select **Locate** a second time to discard them. The vanilla fallback uses step buttons and cycles ports. **Save target** applies just this choice. **Back** drops unsaved target changes after a second press in modern OpenUI. Choose **Behind dial** and save to restore direct mounting.
 
 ![Previewing the east face of a chest two blocks west of the gauge](target.png)
+
+![Locate highlighting the chest and its east face in Minecraft 1.21.1](locate.png)
 
 The green indicator shows the current reading. An amber indicator marks an edit or explains why a reading is missing. The Inventory Gauge shows the item count here. A slot can advertise a higher limit than the item it holds, so summed slot limits do not tell you how many more items will fit.
 
@@ -20,9 +22,11 @@ Use the **sun or moon** in the header to switch between light and dark mode. Mac
 | --- | --- |
 | ![Chemical Tank Gauge in dark mode](controls.png) | ![Chemical Tank Gauge in light mode](controls-light.png) |
 
-On modern OpenUI screens, the item beside the title identifies the instrument. In **Mode**, a rising step means Level follows the condition. A short spike means Pulse sends a timed signal. A closed padlock means Latch holds power until reset. These symbols describe the rule, even when the alarm is off.
+![Alarm off with comparator scaling available](disabled.png)
 
-On Create, Mekanism, AE2, Refined Storage and standalone instruments, the same settings control the comparator and alarm. On 1.20.1 and newer, enter the exact numbers and select **Apply**. **Cancel** discards the draft. **Reset latch** immediately clears a latch or cancels a pulse and closes the panel. Leave **Full scale** blank for automatic scaling. With OpenUI 0.0.21, the Automatic hint disappears when you focus the field and returns when you leave it empty. Pulse ticks only affects pulse mode.
+On modern OpenUI screens, the item beside the title identifies the instrument. In **Mode**, a rising step means Level follows the condition. A short spike means Pulse sends a timed signal. A closed padlock means Latch holds power until reset. **Pulse ticks** appears only in Pulse mode. Turn off **Alarm** to collapse the trigger and routing settings. Numeric gauges keep **Full scale** for the comparator, and flow meters keep their interval selector.
+
+On Create, Mekanism, AE2, Refined Storage and standalone instruments, the same settings control the comparator and alarm. On 1.20.1 and newer, enter the exact numbers and select **Apply**. **Cancel** discards the draft. For a saved Latch or Pulse rule, **Reset latch** or **Stop pulse** acts immediately and closes the panel without applying other edits. Leave **Full scale** blank for automatic scaling. With OpenUI 0.0.21, the Automatic hint disappears when you focus the field and returns when you leave it empty. Press your inventory key (default **E**) to close the panel without applying an alarm draft. Finish typing or dismiss an open menu first. If you changed the target, confirm before discarding those changes.
 
 Forge 1.12.2 and 1.16.5 use an OpenUI button panel with immediate updates. Without OpenUI, the same interaction opens a vanilla button panel. Fabric 26.1.2 uses that fallback because OpenUI 0.0.20 has no published build for this target.
 
@@ -58,7 +62,7 @@ Without OpenUI, choose the paper for Copy settings, the hook for Link machine or
 
 ## State alarms
 
-For an on/off instrument choose the state that should trigger the alarm. For example, the Overstress Trip Relay offers **Overstressed** and **Normal**. An existing custom numeric condition appears as **Saved rule**. Selecting a state and applying it replaces that custom condition. The pulse duration is editable only in Pulse mode.
+For an on/off instrument choose the state that should trigger the alarm. For example, the Overstress Trip Relay offers **Overstressed** and **Normal**. An existing custom numeric condition appears as **Saved rule**. Selecting a state and applying it replaces that custom condition. Pulse duration appears only in Pulse mode.
 
 ![State-based trigger on the Overstress Trip Relay](binary.png)
 
@@ -90,7 +94,7 @@ Hover over an icon for its name and current value. Left-click to change it. Chan
 | Second row, middle | Cycle the adjustment step from 1 through 1,000,000 and then 0.001, 0.01 and 0.1. |
 | Second row, right | Override the comparator and percentage scale. Click the gold ingot for automatic scaling. |
 | Third row, left | Set hysteresis in native units or percentage points. |
-| Third row, right | Set pulse length to 1–1,200 game ticks. Changing the length selects pulse mode. |
+| Third row, right | In Pulse mode, set the length to 1–1,200 game ticks. |
 
 ## Reusable settings
 

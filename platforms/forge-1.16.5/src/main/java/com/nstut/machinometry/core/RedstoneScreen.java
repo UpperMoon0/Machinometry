@@ -74,7 +74,7 @@ final class RedstoneScreen extends ContainerScreen<ChestContainer> {
     @Override public void render(MatrixStack matrix, int x, int y, float partial) {
         layout.tick();
         renderBackground(matrix);
-        LegacyPanelLayout.draw(new LegacyGuiGraphics(matrix), ui, leftPos, topPos, x, y, partial);
+        layout.draw(new LegacyGuiGraphics(matrix), ui, leftPos, topPos, x, y, partial);
     }
 
     @Override protected void renderBg(MatrixStack matrix, float partial, int x, int y) {}
@@ -84,7 +84,13 @@ final class RedstoneScreen extends ContainerScreen<ChestContainer> {
         return ui.charTyped(ch, mods) || super.charTyped(ch, mods);
     }
     @Override public boolean keyPressed(int key, int scan, int mods) {
-        if (key == 256 && layout.back()) return true;
+        if (key == 256 || minecraft.options.keyInventory.matches(key, scan)) {
+            if (ui.overlays().hasBlockingOverlay()) { ui.keyPressed(key, scan, mods); return true; }
+            if (key == 256 || !ui.hasTextInputFocus()) {
+                if (!layout.back()) onClose();
+            } else ui.keyPressed(key, scan, mods);
+            return true;
+        }
         return ui.keyPressed(key, scan, mods) || super.keyPressed(key, scan, mods);
     }
     @Override public void removed() {

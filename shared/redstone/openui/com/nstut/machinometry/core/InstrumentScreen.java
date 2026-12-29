@@ -6,11 +6,10 @@ import com.nstut.openui.theme.Theme;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.io.IOException;
-import com.nstut.openui.minecraft.UiScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.ChestMenu;
 
-abstract class InstrumentScreen extends UiScreen {
+abstract class InstrumentScreen extends InventoryScreen {
     private static final Path LIGHT = Path.of("config", "machinometry-light.flag");
     static boolean light = Files.exists(LIGHT);
 
@@ -41,35 +40,19 @@ abstract class InstrumentScreen extends UiScreen {
         });
     }
 
+    static IconWidget symbol(String key) {
+        String file = (light ? "light_" : "") + key;
+        return IconWidget.texture("machinometry", "textures/gui/panel/" + file + ".png", 64, 64).size(16);
+    }
+
     final UIComponent themeButton() {
         var button = new com.nstut.openui.api.ButtonWidget(msg("theme"));
-        button.content(IconWidget.custom(14, g -> {
-            if (light) {
-                // Crescent between two circular arcs.
-                for (int y = 1; y < 13; y++) {
-                    double dy = y - 6.5;
-                    int radius = (int) Math.round(Math.sqrt(36 - dy * dy));
-                    double cut = y - 4.5;
-                    int end = Math.abs(cut) < 5 ? 10 - (int) Math.round(Math.sqrt(25 - cut * cut)) : 7 + radius;
-                    g.fill(7 - radius, y, Math.min(7 + radius, end), y + 1, 0xFF294989);
-                }
-            } else {
-                int gold = 0xFFFFCB61;
-                g.fill(4, 5, 10, 9, gold);
-                g.fill(5, 4, 9, 10, gold);
-                for (int i = 0; i <= 12; i += 12) {
-                    g.fill(i, 6, i + 2, 8, gold);
-                    g.fill(6, i, 8, i + 2, gold);
-                }
-                for (int x = 2; x <= 10; x += 8)
-                    for (int y = 2; y <= 10; y += 8) g.fill(x, y, x + 2, y + 2, gold);
-            }
-        }));
+        button.content(symbol(light ? "moon" : "sun"));
         button.tooltip(msg(light ? "dark" : "light"));
         button.onPress(() -> {
             light = !light;
             uiRuntime().theme(light ? Theme.light() : Theme.dark());
-            button.tooltip(msg(light ? "dark" : "light"));
+            rebuildUI();
             try {
                 if (light) {
                     Files.createDirectories(LIGHT.getParent());
@@ -81,6 +64,15 @@ abstract class InstrumentScreen extends UiScreen {
         });
         return button.outline().width(24).height(22);
     }
+
+    @Override final boolean inventoryShortcut() {
+        // Follow OpenUI container key ownership without exposing our protocol slots.
+        if (uiRuntime().hasTextInputFocus() || uiRuntime().overlays().hasBlockingOverlay()) return false;
+        closeInventory();
+        return true;
+    }
+
+    void closeInventory() { onClose(); }
 
     @Override public boolean isPauseScreen() { return false; }
     @Override protected int uiLeft() { return (width - uiWidth()) / 2; }

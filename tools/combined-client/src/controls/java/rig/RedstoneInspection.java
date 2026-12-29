@@ -67,6 +67,33 @@ public final class RedstoneInspection {
             player.gameMode.useItemOn(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND,
                     new BlockHitResult(target.getCenter(), Direction.SOUTH, target, false));
         });
+        if (tick >= 94 && tick <= 104 && tick % 2 == 0) {
+            var ui = (UiScreen) mc.screen;
+            var all = new ArrayList<UIComponent>();
+            collect(ui.uiRuntime().root(), all);
+            var numbers = all.stream().filter(TextField.class::isInstance).map(TextField.class::cast).toList();
+            int expected = switch (tick) {
+                case 96, 100 -> 4;
+                case 104 -> 1;
+                default -> 3;
+            };
+            if (numbers.size() != expected) throw new AssertionError("Fields at " + tick + ": " + numbers.size());
+            if (tick == 102 || tick == 104) {
+                if (tick == 104) Screenshot.grab(mc.gameDirectory, "disabled.png", mc.getMainRenderTarget(),
+                        message -> System.out.println("RIG " + message));
+                var toggle = all.stream().filter(com.nstut.openui.controls.SwitchControl.class::isInstance)
+                        .findFirst().orElseThrow();
+                ui.mouseClicked(toggle.getX()+4, toggle.getY()+4, 0);
+                ui.mouseReleased(toggle.getX()+4, toggle.getY()+4, 0);
+            } else {
+                if (tick == 96) numbers.get(2).setValue("12");
+                if (tick == 100 && !numbers.get(2).getValue().equals("12"))
+                    throw new AssertionError("Pulse draft was lost");
+                var select = all.stream().filter(Select.class::isInstance).map(Select.class::cast)
+                        .filter(v -> List.of("level", "pulse", "latch").contains(v.getValue())).findFirst().orElseThrow();
+                select.setValue(tick == 100 ? "level" : tick == 96 ? "latch" : "pulse");
+            }
+        }
         if (tick == 105 || tick == 108 || tick == 110 || tick == 112 || tick == 118 || tick == 120 || tick == 133 || tick == 143 || tick == 149 || tick == 150 || tick == 199 || tick == 205) {
             if (!(mc.screen instanceof UiScreen ui)) throw new AssertionError("Expected OpenUI, got " + mc.screen);
             var all = new ArrayList<UIComponent>();
@@ -89,13 +116,15 @@ public final class RedstoneInspection {
                 return;
             }
             var fields = all.stream().filter(TextField.class::isInstance).map(TextField.class::cast).toList();
-            if (fields.size() != 4 || fields.stream().anyMatch(field -> field.getEditBox().getTextShadow()))
-                throw new AssertionError("Expected four shadow-free numeric fields");
+            if (fields.size() != 3 || fields.stream().anyMatch(field -> field.getEditBox().getTextShadow()))
+                throw new AssertionError("Expected three shadow-free numeric fields");
             if (tick == 118) {
-                var scale = fields.get(3);
+                var scale = fields.get(2);
                 double x = scale.getX() + 5, y = scale.getY() + 6;
                 ui.mouseClicked(x, y, 0);
                 ui.mouseReleased(x, y, 0);
+                ui.keyPressed(69, 0, 0);
+                if (mc.screen != ui) throw new AssertionError("Inventory key interrupted editing");
                 if (!scale.isFocused() || !scale.getValue().isEmpty())
                     throw new AssertionError("Full scale must accept focus with no value");
                 return;
@@ -125,7 +154,11 @@ public final class RedstoneInspection {
                 if (!fields.get(0).getValue().equals("80")) throw new AssertionError("Did not restore threshold");
                 fields.get(0).setValue("10");
             }
-            String label = tick == 150 ? "Apply" : tick == 205 ? "Cancel" : "Switch theme";
+            if (tick == 205) {
+                ui.keyPressed(69, 0, 0);
+                return;
+            }
+            String label = tick == 150 ? "Apply" : "Switch theme";
             click(ui, all, label);
         }
         if (tick == 119) Screenshot.grab(mc.gameDirectory, "focus.png", mc.getMainRenderTarget(),
@@ -207,7 +240,7 @@ public final class RedstoneInspection {
             if (!(mc.screen instanceof UiScreen ui)) throw new AssertionError("Expected binary alarm screen");
             var all = new ArrayList<UIComponent>();
             collect(ui.uiRuntime().root(), all);
-            if (all.stream().filter(TextField.class::isInstance).count() != 1)
+            if (all.stream().anyMatch(TextField.class::isInstance))
                 throw new AssertionError("Binary state editor exposed numeric threshold controls");
             if (tick == 315) Screenshot.grab(mc.gameDirectory, "binary.png", mc.getMainRenderTarget(),
                     message -> System.out.println("RIG " + message));
@@ -230,7 +263,7 @@ public final class RedstoneInspection {
                         new BlockHitResult(target.getCenter(), Direction.NORTH, target, false));
             }).join();
         }
-        if (tick == 345 || tick == 358 || tick == 360 || tick == 365 || tick == 370 || tick == 375 || tick == 385 || tick == 395) {
+        if (tick == 345 || tick == 358 || tick == 360 || tick == 365 || tick == 370 || tick == 373 || tick == 375 || tick == 390) {
             if (!(mc.screen instanceof UiScreen ui)) throw new AssertionError("Missing mount editor");
             var all = new ArrayList<UIComponent>();
             collect(ui.uiRuntime().root(), all);
@@ -251,11 +284,19 @@ public final class RedstoneInspection {
                             message -> System.out.println("RIG " + message));
                 }
                 case 365 -> click(ui, all, "East");
+                case 373 -> click(ui, all, "Locate"); // A dirty draft must stay open.
                 case 375 -> click(ui, all, "Save target");
-                case 385 -> click(ui, all, "Back");
-                case 395 -> click(ui, all, "Cancel");
+                case 390 -> click(ui, all, "Locate");
             }
         }
+        if (tick == 395) {
+            if (mc.screen != null || mc.player.containerMenu != mc.player.inventoryMenu)
+                throw new AssertionError("Locate retained a screen or container");
+            mc.player.setYRot(146);
+            mc.player.setXRot(5);
+        }
+        if (tick == 401) Screenshot.grab(mc.gameDirectory, "locate.png", mc.getMainRenderTarget(),
+                message -> System.out.println("RIG " + message));
         if (tick == 405) {
             server.submit(() -> {
                 var panel = (com.nstut.machinometry.api.OffsetPanel) server.overworld().getBlockEntity(target);

@@ -9,6 +9,26 @@ public final class RedstonePanel {
 
     public RedstonePanel(RedstoneControl control) { this.control = control; }
 
+    /** Display state for vanilla slot menus. The client never parses localized labels. */
+    public int alarmState() {
+        RedstoneControl.Settings settings = control.snapshot();
+        if (!settings.enabled) return 0;
+        if ("pulse".equals(settings.mode)) return 2;
+        if ("latch".equals(settings.mode)) return 3;
+        return 1;
+    }
+
+    public boolean visible(int slot) {
+        switch (slot) {
+            case 12: return control.isFlow();
+            case 7: return alarmState() >= 2;
+            case 24: case 25: case 26: return alarmState() == 2;
+            case 1: case 2: case 3: case 4: case 5:
+            case 9: case 10: case 11: case 18: case 19: case 20: return alarmState() != 0;
+            default: return true;
+        }
+    }
+
     private static String next(String current, String... values) {
         for (int i = 0; i < values.length; i++)
             if (values[i].equals(current)) return values[(i + 1) % values.length];

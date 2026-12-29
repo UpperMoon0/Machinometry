@@ -99,7 +99,7 @@ public final class RedstoneMenu extends PanelMenuBase {
 
     @Override void press(int index) {
         if (editor != null && (editor.open() || index == 14)) editor.press(index);
-        else if (panel.click(index)) target.setChanged();
+        else if (panel.visible(index) && panel.click(index)) target.setChanged();
         paint();
     }
 
@@ -128,6 +128,11 @@ public final class RedstoneMenu extends PanelMenuBase {
         else {
             var state = level.getBlockState(pos);
             if (state.isAir()) problem = "empty";
+            else if (level.getBlockEntity(pos) instanceof RedstoneControl.Target) {
+                // A second gauge can be directly behind this one. Never present it as a machine.
+                problem = "instrument";
+                name = Component.translatable("machinometry.mount.ui.noMachine");
+            }
             else {
                 name = state.getBlock().getName();
                 var item = new ItemStack(state.getBlock());
@@ -164,7 +169,7 @@ public final class RedstoneMenu extends PanelMenuBase {
 
     private void paint() {
         for (int i = 0; i < ICONS.length; i++) {
-            if (editor != null) getContainer().setItem(i, ItemStack.EMPTY);
+            getContainer().setItem(i, ItemStack.EMPTY);
             if (editor != null && (editor.open() || i == 14)) {
                 if (i != 11 && i != 15 && editor.key(i) != null) {
                     String key = "machinometry.mount.ui." + editor.key(i);
@@ -174,9 +179,10 @@ public final class RedstoneMenu extends PanelMenuBase {
                 }
                 continue;
             }
-            if (ICONS[i] == null || (i == 12 && !control.isFlow())) continue;
+            if (ICONS[i] == null || !panel.visible(i)) continue;
             var item = new ItemStack(ICONS[i]);
-            label(item, Component.translatable("machinometry.redstone." + i, panel.label(i)));
+            label(item, Component.translatable(i == 7 && panel.alarmState() == 2
+                    ? "machinometry.panel.stopPulse" : "machinometry.redstone." + i, panel.label(i)));
             getContainer().setItem(i, item);
         }
         if (editor != null && editor.open()) preview();

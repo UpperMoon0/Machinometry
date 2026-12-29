@@ -73,12 +73,20 @@ final class RedstoneScreen extends GuiContainer {
         layout.tick();
         drawDefaultBackground();
         try (LegacyGuiGraphics graphics = new LegacyGuiGraphics()) {
-            LegacyPanelLayout.draw(graphics, ui, guiLeft, guiTop, x, y, partial);
+            layout.draw(graphics, ui, guiLeft, guiTop, x, y, partial);
         }
     }
 
     @Override protected void keyTyped(char ch, int code) throws java.io.IOException {
-        if (code == 1 && layout.back()) return;
+        if (code == 1 || mc.gameSettings.keyBindInventory.isActiveAndMatches(code)) {
+            if (ui.overlays().hasBlockingOverlay()) { ui.keyPressed(code, 0, 0); return; }
+            if (code == 1 || !ui.hasTextInputFocus()) {
+                if (!layout.back()) mc.player.closeScreen();
+                return;
+            }
+            ui.charTyped(ch, 0);
+            return;
+        }
         if (!ui.keyPressed(code, 0, 0) && !ui.charTyped(ch, 0)) super.keyTyped(ch, code);
     }
     @Override protected void drawGuiContainerBackgroundLayer(float partial, int x, int y) {}
