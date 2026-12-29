@@ -11,6 +11,7 @@ public final class MountSelection {
     }
 
     private String id;
+    private String marker;
     private int x, y, z, face;
     private WeakReference<Object> seen;
     private boolean invalid;
@@ -31,6 +32,12 @@ public final class MountSelection {
     }
 
     public void select(int x, int y, int z, int face, String id, Object machine) {
+        select(x, y, z, face, id, machine, "");
+    }
+
+    // A detachable part must never inherit the identity of its enclosing cable.
+    public void select(int x, int y, int z, int face, String id, Object machine, String marker) {
+        this.marker = marker;
         this.x = x;
         this.y = y;
         this.z = z;
@@ -42,9 +49,10 @@ public final class MountSelection {
 
     public void unloaded() { seen = null; }
 
-    /** A replacement while observed must be explicitly selected again. */
-    public boolean matches(Object machine, String name) {
-        if (invalid || machine == null || !name.equals(id) || (seen != null && seen.get() != machine)) {
+    /** Verify a pinned live reference, or a durable host marker after either chunk reloads. */
+    public boolean matches(Object machine, String name, String currentMarker) {
+        if (invalid || machine == null || !name.equals(id) || (seen != null
+                ? seen.get() != machine : marker.isEmpty() || !marker.equals(currentMarker))) {
             invalid = true;
             return false;
         }
@@ -53,7 +61,7 @@ public final class MountSelection {
     }
 
     public String save() {
-        return id == null ? "" : x + "," + y + "," + z + "," + face + "," + id + "," + invalid;
+        return id == null ? "" : x + "," + y + "," + z + "," + face + "," + id + "," + invalid + "," + marker;
     }
 
     public void load(String data) {
@@ -63,15 +71,19 @@ public final class MountSelection {
         id = "";
         if (data.length() > 512) return;
         String[] fields = data.split(",", -1);
-        if (fields.length != 6 || fields[4].isEmpty()) return;
+        if ((fields.length != 6 && fields.length != 7) || fields[4].isEmpty()) return;
         try {
             int side = Integer.parseInt(fields[3]);
             if (side < 0 || side >= 6) return;
             select(Integer.parseInt(fields[0]), Integer.parseInt(fields[1]),
                     Integer.parseInt(fields[2]), side, fields[4], null);
-            invalid = !"false".equals(fields[5]);
-        } catch (NumberFormatException ignored) {
-            // Keep corrupt bindings disconnected instead of sampling an unrelated neighbor.
+            // Older saves and removable parts have no durable identity. Keep the
+            // coordinates for inspection, but require confirmation before sampling.
+            marker = fields.length == 7 ? fields[6] : "";
+            invalid = !"false".equals(fields[5]) || marker.isEmpty()
+                    || !java.util.UUID.fromString(marker).toString().equals(marker);
+        } catch (IllegalArgumentException ignored) {
+            invalid = true;
         }
     }
 }

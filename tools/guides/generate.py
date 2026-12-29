@@ -38,7 +38,7 @@ def chapter(ns, title, language, folder, entries, position):
             port = {'inventory_gauge': 'Select the top of a furnace before installing the hopper. The top reads ingredients. The side reads fuel.',
                     'tank_gauge': 'Select the fluid valve before attaching the pipe. Keep the same fluid compartment exposed.',
                     'energy_gauge': 'Select the battery socket before attaching the cable. The gauge reads stored energy.'}[name]
-            action += '\n\n## Leave the port free\n\n' + port + ' Sneak-use the Gauge Configurator on the machine face, then use it on this gauge within 30 seconds and eight blocks. Open Target to edit the coordinates and machine face. Choose Behind dial and Save target to clear the link.'
+            action += '\n\n## Leave the port free\n\n' + port + ' Right-click air with the Gauge Configurator and choose Link machine. Sneak-use the machine face, then use the tool on this gauge within 30 seconds and eight blocks. Open Target to edit the coordinates and machine face. Choose Behind dial and Save target to clear the link.'
         links.append(f'- [{label}]({name}.md)')
         (folder/(name+'.md')).write_text(f"""---
 navigation:

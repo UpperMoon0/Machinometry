@@ -25,17 +25,29 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
     @Override public MountSelection mount() { return mount; }
     @Override public void mountChanged() { initialized = false; lastFace = null; }
 
+    /** Check the same machine and port as bind without changing any saved selection. */
+    public boolean canBind(BlockPos target, EnumFacing face) {
+        return tryBind(target, face, false);
+    }
+
     public boolean bind(BlockPos target, EnumFacing face) {
+        return tryBind(target, face, true);
+    }
+
+    private boolean tryBind(BlockPos target, EnumFacing face, boolean commit) {
         if (control.isFlow() || face == null || world == null || world.isRemote
                 || !MountSelection.within(pos.getX(), pos.getY(), pos.getZ(), target.getX(), target.getY(), target.getZ())
                 || !world.isBlockLoaded(target)) return false;
         TileEntity machine = world.getTileEntity(target);
         if (machine == null || machine instanceof RedstoneControl.Target) return false;
         ProbeBlock block = (ProbeBlock) world.getBlockState(pos).getBlock();
+        if (!block.acceptsTarget((net.minecraft.world.WorldServer) world, target, face)) return false;
         Object identity = block.sampleIdentity((net.minecraft.world.WorldServer) world, target, face);
         if (identity == null) return false;
+        if (!commit) return true;
         mount.select(target.getX(), target.getY(), target.getZ(), face.ordinal(),
-                world.getBlockState(target).getBlock().getRegistryName().toString(), identity);
+                world.getBlockState(target).getBlock().getRegistryName().toString(), identity,
+                identity == machine ? HostIdentity.bind(machine) : "");
         mountChanged();
         markDirty();
         return true;
@@ -128,7 +140,7 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
                 if (!loaded) mount.unloaded();
                 else if (!mount.matches(machine == null || machine instanceof RedstoneControl.Target ? null
                         : block.sampleIdentity(server, target, face),
-                        server.getBlockState(target).getBlock().getRegistryName().toString())) {
+                        server.getBlockState(target).getBlock().getRegistryName().toString(), HostIdentity.read(machine))) {
                     loaded = false;
                     machine = null;
                     markDirty();

@@ -169,6 +169,13 @@ discards a new edit. It also checks that NeoForge text shadows remain disabled o
 In `focus.png` check that the empty Full scale input has a clear caret with no placeholder. Inspect `sides.png`, `controls.png`, `controls-light.png` and the expanded Mode menu in
 `modes.png` under `run-controls/screenshots`.
 
+Compare `target.png` and `target-draft.png`. The selected barrel should become a chest after entering −2 on X. Check that the icon, face and position follow the edited block. The test asserts that the saved target survives closing the alarm menu.
+
+To test restart and natural chunk unload, repeat the controls run with
+`-PreloadInspection=Inspection-<timestamp>` using the disposable save just created
+in `run-controls/saves`. This modifies the test world. Look for `RIG RESTART OK`,
+`RIG BOTH CHUNKS UNLOADED` and `RIG REPLACEMENT REJECTED`.
+
 The same run copies the settings onto an east-facing gauge. Inspect
 `relative.png` and `absolute.png`. The first paste should enable east and up.
 The second should enable north and up without recopying the source. Finally,

@@ -241,42 +241,253 @@ public final class RedstoneScreen extends InstrumentScreen {
         return item.isEmpty() ? Component.literal("…") : item.getHoverName();
     }
 
-    private void targetButton(int slot) {
+    private final java.util.List<Signal<String>> offsets = java.util.List.of(Signals.of(""), Signals.of(""), Signals.of(""));
+    private final int[] sent = new int[3];
+    private static final String[] DIRECTIONS = {"down","up","north","south","west","east"};
+    private final com.nstut.openui.api.ButtonWidget[] ports = new com.nstut.openui.api.ButtonWidget[6];
+    private UIComponent machineIcon;
+    private ItemStack shown = ItemStack.EMPTY;
+    private boolean ready, dirty, confirmDiscard, saving, restoring;
+    private int port;
+
+    private TranslatableContents translation(int slot) {
+        return targetLabel(slot).getContents() instanceof TranslatableContents t &&
+                t.getKey().startsWith("machinometry.mount.ui.") ? t : null;
+    }
+
+    private String raw(int slot) {
+        var label = translation(slot);
+        return label != null && label.getArgs().length > 0 ? label.getArgs()[0].toString() : "";
+    }
+
+    private void enterTarget() {
         if (!active()) return;
-        send(110 + slot);
-        if (slot == 14) {
-            editingTarget = !editingTarget;
+        ready = dirty = confirmDiscard = saving = restoring = false;
+        editingTarget = true;
+        send(124);
+        rebuildUI();
+    }
+
+    private void leaveTarget() {
+        if (saving || !active()) return;
+        flushOffsets();
+        if (dirty && !confirmDiscard) {
+            confirmDiscard = true;
+            return;
+        }
+        send(124);
+        editingTarget = false;
+        rebuildUI();
+    }
+
+    @Override public void onClose() {
+        if (locating > 0 && active()) {
+            locating = 0;
             rebuildUI();
+        } else if (editingTarget && active()) leaveTarget();
+        else super.onClose();
+    }
+
+    private void change() {
+        dirty = true;
+        confirmDiscard = false;
+    }
+
+    private boolean flushOffsets() {
+        if (!ready || saving || restoring) return false;
+        boolean valid = true;
+        for (int axis = 0; axis < 3; axis++) {
+            String text = offsets.get(axis).get();
+            if (!text.matches("-?[0-8]")) {
+                dirty = true;
+                valid = false;
+                continue;
+            }
+            int value = Integer.parseInt(text);
+            if (sent[axis] != value) {
+                change();
+                send(axis * 17 + value + 8);
+                sent[axis] = value;
+            }
+        }
+        return valid;
+    }
+
+    private void refreshPorts() {
+        for (int i = 0; i < ports.length; i++) ports[i].setActive(i == port);
+    }
+
+    @Override public void tick() {
+        super.tick();
+        if (!active() || !editingTarget || translation(9) == null || translation(15) == null) return;
+        if (locating > 0) {
+            if (locating % 6 == 0) highlight();
+            if (--locating == 0) rebuildUI();
+            return;
+        }
+        var status = translation(15);
+        if (saving && status.getArgs().length > 0 && !raw(15).equals(revision)) {
+            saving = false;
+            dirty = status.getKey().endsWith(".failed") || status.getKey().endsWith(".changed")
+                    || raw(15).startsWith("error");
+        }
+        if (restoring && !status.getKey().endsWith(".pendingDirect") && !status.getKey().endsWith(".changed")) return;
+        if (!ready || restoring) {
+            for (int i = 0; i < 3; i++) {
+                String value = raw(3*i + 1);
+                if (!value.matches("-?[0-9]+")) return;
+                sent[i] = Integer.parseInt(value);
+                offsets.get(i).set(value);
+            }
+            for (int i = 0; i < 6; i++) if (translation(9).getKey().endsWith("." + DIRECTIONS[i])) port = i;
+            refreshPorts();
+            ready = true;
+            restoring = false;
+        }
+        flushOffsets();
+        ItemStack item = slots.getSlot(11).getItem();
+        if (item.getItem() != shown.getItem()) {
+            shown = item;
+            machineIcon.clearChildren();
+            machineIcon.addChild(Ui.icon(item));
         }
     }
 
-    private UIComponent offsetAxis(int center) {
-        return Ui.row(Ui.button("-", () -> targetButton(center - 1)).outline().width(23).height(20),
-                Ui.text(() -> targetLabel(center)).nowrap().ellipsis().flex(),
-                Ui.button("+", () -> targetButton(center + 1)).outline().width(23).height(20))
-                .align(Alignment.CENTER).gap(4).flex().tooltip(tip("axis" + center));
+    private int locating;
+    private net.minecraft.core.BlockPos highlighted;
+
+    private boolean previewCurrent() {
+        if (translation(9) == null || !translation(9).getKey().endsWith("." + DIRECTIONS[port])) return false;
+        for (int i = 0; i < 3; i++)
+            if (!raw(i * 3 + 1).equals(Integer.toString(sent[i]))) return false;
+        return true;
+    }
+
+    private void locate() {
+        if (!active() || !flushOffsets() || translation(15) == null || !previewCurrent()) return;
+        String key = translation(15).getKey();
+        if (key.endsWith(".protected") || key.endsWith(".unloaded") || key.endsWith(".range")
+                || key.endsWith(".self") || key.endsWith(".empty")) return;
+        String[] xyz = raw(10).split(", ");
+        if (xyz.length != 3) return;
+        try {
+            highlighted = new net.minecraft.core.BlockPos(Integer.parseInt(xyz[0]),
+                    Integer.parseInt(xyz[1]), Integer.parseInt(xyz[2]));
+        } catch (NumberFormatException ignored) { return; }
+        locating = 60;
+        rebuildUI();
+    }
+
+    // A short, local-only outline. No server particles, chunk requests or persistent renderer.
+    private void highlight() {
+        var world = minecraft.level;
+        if (world == null) return;
+        var normal = net.minecraft.core.Direction.values()[port];
+        var u = normal.getAxis() == net.minecraft.core.Direction.Axis.X
+                ? net.minecraft.core.Direction.SOUTH : net.minecraft.core.Direction.EAST;
+        var v = normal.getAxis() == net.minecraft.core.Direction.Axis.Y
+                ? net.minecraft.core.Direction.SOUTH : net.minecraft.core.Direction.UP;
+        var center = net.minecraft.world.phys.Vec3.atCenterOf(highlighted);
+        for (int side : new int[]{-1, 1}) {
+            var point = center.relative(normal, side * .54);
+            for (int i = -2; i <= 2; i++) {
+                for (int edge : new int[]{-1, 1}) {
+                    var a = point.relative(u, edge * .48).relative(v, .20 * i);
+                    var b = point.relative(v, edge * .48).relative(u, .20 * i);
+                    var spark = side > 0 ? net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK
+                            : net.minecraft.core.particles.ParticleTypes.END_ROD;
+                    world.addParticle(spark, a.x, a.y, a.z, 0, 0, 0);
+                    world.addParticle(spark, b.x, b.y, b.z, 0, 0, 0);
+                }
+            }
+        }
+    }
+
+    private String revision;
+    private void saveTarget() {
+        if (!active() || !flushOffsets()) return;
+        revision = raw(15);
+        saving = true;
+        confirmDiscard = false;
+        send(122);
+    }
+
+    private UIComponent offsetAxis(int axis) {
+        var signal = offsets.get(axis);
+        var box = number(signal, 2);
+        var help = tip("axis" + (axis*3+1));
+        return Ui.row(Ui.heading(Component.literal("XYZ".substring(axis,axis+1))),
+                box.height(20).flex().tooltip(help)).gap(5).align(Alignment.CENTER).flex().tooltip(help);
+    }
+
+    private UIComponent portButton(int index) {
+        var label = msg(DIRECTIONS[index]);
+        var button = Ui.button(label, () -> {
+            if (!active() || !ready || saving || restoring) return;
+            port = index;
+            send(51 + index);
+            change();
+            refreshPorts();
+        }).outline();
+        ports[index] = button;
+        button.content(Ui.row(selectionMark(() -> port == index), Ui.text(label).nowrap().ellipsis().flex())
+                .gap(5).align(Alignment.CENTER));
+        return button.flex().height(19).tooltip(msg("portHelp", label));
+    }
+
+    private Component distance() {
+        int sum = 0;
+        for (int v : sent) sum += v * v;
+        return msg("distance", String.format(java.util.Locale.ROOT, "%.1f", Math.sqrt(sum)));
+    }
+
+    private Component feedback() {
+        if (confirmDiscard) return msg("discard");
+        if (!ready || saving || restoring) return Component.literal("…");
+        for (var value : offsets) if (!value.get().matches("-?[0-8]")) return msg("invalidAxis");
+        return previewCurrent() ? targetLabel(15) : Component.literal("…");
     }
 
     private UIComponent targetPage() {
-        var title = Ui.row(Ui.icon(gauge), Ui.heading(msg("target")).flex(), themeButton())
+        var title = Ui.row(Ui.icon(gauge), Ui.heading(instrument).nowrap().ellipsis().flex(),
+                Ui.text(msg("target")), themeButton()).align(Alignment.CENTER).gap(6);
+        shown = ItemStack.EMPTY;
+        machineIcon = Ui.row().width(18).height(16);
+        var machine = Ui.row(machineIcon, Ui.text(() -> targetLabel(11)).nowrap().ellipsis().flex(),
+                Ui.text(() -> Component.literal(raw(10))).nowrap().tooltip(tip("position")),
+                Ui.button(msg("locate"), this::locate).outline().height(18).tooltip(tip("locate")))
                 .align(Alignment.CENTER).gap(6);
-        var position = Ui.row(Ui.icon(new ItemStack(Items.COMPASS)),
-                Ui.text(() -> targetLabel(10)).nowrap().ellipsis().flex()).align(Alignment.CENTER).gap(5);
-        var face = Ui.row(Ui.text(() -> targetLabel(9)).flex(),
-                Ui.button(msg("cycle"), () -> targetButton(9)).outline().height(18).tooltip(tip("cycle")))
-                .align(Alignment.CENTER).gap(5);
-        var footer = Ui.row(Ui.button(msg("back"), () -> targetButton(14)).outline().height(18).tooltip(tip("back")),
+        var offset = Ui.row(Ui.heading(msg("offset")), Ui.spacer().flex(), Ui.text(this::distance))
+                .align(Alignment.CENTER).tooltip(tip("offset"));
+        var footer = Ui.row(Ui.button(msg("back"), this::leaveTarget).outline().height(18).tooltip(tip("back")),
                 Ui.spacer().flex(),
-                Ui.button(msg("behind"), () -> targetButton(13)).outline().height(18).tooltip(tip("behind")),
-                Ui.confirmButton(msg("saveTarget"), () -> targetButton(12)).height(18).tooltip(tip("saveTarget"))).gap(4);
-        return Ui.card(Ui.column(title, Ui.divider(), Ui.text(() -> targetLabel(16)).nowrap().ellipsis(),
-                Ui.row(offsetAxis(1), offsetAxis(4), offsetAxis(7)).gap(6), position,
-                Ui.text(() -> targetLabel(11)).nowrap().ellipsis(), face, Ui.divider(),
-                Ui.text(() -> targetLabel(15)).nowrap().ellipsis(), Ui.spacer().flex(), footer)
-                .gap(uiHeight() < 220 ? 3 : 6)).padding(8).outlined(true);
+                Ui.button(msg("behind"), () -> {
+                    if (!active() || !ready || saving) return;
+                    restoring = true;
+                    change();
+                    send(123);
+                }).outline().height(18).tooltip(tip("behind")),
+                Ui.confirmButton(msg("saveTarget"), this::saveTarget).height(18).tooltip(tip("saveTarget"))).gap(4);
+        var portsTop = Ui.row(portButton(2), portButton(4), portButton(1)).gap(5);
+        var portsBottom = Ui.row(portButton(3), portButton(5), portButton(0)).gap(5);
+        refreshPorts();
+        return Ui.card(Ui.column(title, Ui.divider(), machine, Ui.divider(), offset,
+                Ui.row(offsetAxis(0), offsetAxis(1), offsetAxis(2)).gap(12),
+                Ui.row(Ui.heading(msg("machineFace")).tooltip(tip("machineFace")), Ui.spacer().flex()), portsTop, portsBottom,
+                Ui.divider(), Ui.row(IconWidget.custom(10, g -> {
+                    var t = translation(15);
+                    boolean live = t != null && (t.getKey().endsWith(".live") || t.getKey().endsWith(".directLive"));
+                    int color = live && !dirty ? (light ? 0xff146444 : 0xff60dbac) : (light ? 0xff945707 : 0xffffc564);
+                    g.fill(2, 1, 8, 9, color);
+                    g.fill(1, 2, 9, 8, color);
+                }), Ui.text(this::feedback).nowrap().ellipsis().flex()).gap(6).align(Alignment.CENTER),
+                Ui.spacer().flex(), footer)
+                .gap(uiHeight() < 224 ? 3 : 5)).padding(8).outlined(true);
     }
 
     @Override protected UIComponent buildUI() {
+        if (locating > 0) return Ui.column(Ui.spacer().flex(), Ui.row(Ui.spacer().flex(),
+                Ui.button(msg("back"), this::onClose).outline().height(18), Ui.spacer().flex()));
         if (editingTarget) return targetPage();
         int gap = uiHeight() < 230 ? 2 : 3;
         var comparison = new HelpSelect(op);
@@ -297,7 +508,7 @@ public final class RedstoneScreen extends InstrumentScreen {
             measure.choice("native", label, msg("help." + choice, unit), null);
         }
         var header = Ui.row(Ui.icon(gauge), Ui.heading(instrument).nowrap().ellipsis().flex(),
-                hasTarget ? Ui.button(msg("target"), () -> targetButton(14)).outline().height(18).tooltip(tip("target")) : Ui.spacer().width(0),
+                hasTarget ? Ui.button(msg("target"), this::enterTarget).outline().height(18).tooltip(tip("target")) : Ui.spacer().width(0),
                 Ui.text(msg("alarm")).tooltip(tip("alarm")), Ui.toggle(enabled).tooltip(tip("alarm")), themeButton()).gap(7).align(Alignment.CENTER);
         var condition = binary() ? stateCondition() : Ui.row(field("condition", comparison), field("threshold", number(threshold, 32)),
                 field("units", measure), field("hysteresis", number(band, 32))).gap(uiWidth() < 372 ? 4 : 6);

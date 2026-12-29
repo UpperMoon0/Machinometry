@@ -58,9 +58,11 @@ public final class RedstoneMenu extends ChestContainer {
 
     @Override public ItemStack clicked(int slot, int button, ClickType type, PlayerEntity player) {
         // Buttons 2 through 7 toggle one face. Vanilla left clicks still cycle presets.
+        boolean input = slot == 9 && button >= 10 && button <= 66 && editor != null && editor.open();
         boolean toggle = slot == 3 && button >= 2 && button <= 7;
-        if (type == ClickType.PICKUP && (button == 0 || toggle) && slot >= 0 && slot < 27 && stillValid(player)) {
-            if (editor != null && (editor.open() || slot == 14)) editor.press(slot);
+        if (type == ClickType.PICKUP && (button == 0 || toggle || input) && slot >= 0 && slot < 27 && stillValid(player)) {
+            if (input) editor.input(button - 10);
+            else if (editor != null && (editor.open() || slot == 14)) editor.press(slot);
             else if (toggle ? panel.toggleSide(button - 2) : panel.click(slot)) target.setChanged();
             paint();
         }
@@ -76,6 +78,19 @@ public final class RedstoneMenu extends ChestContainer {
                     String key = "machinometry.mount.ui." + editor.key(i);
                     ItemStack icon = new ItemStack(i == 12 ? Items.EMERALD : i == 14 ? Items.COMPASS : Items.PAPER);
                     icon.setHoverName(new TranslationTextComponent(key, editor.value(i)));
+                    if (i == 11 && !"—".equals(editor.value(i))) {
+                        ItemStack block = new ItemStack(target.getLevel().getBlockState(new BlockPos(editor.x(), editor.y(), editor.z())).getBlock());
+                        if (!block.isEmpty()) icon = block;
+                    }
+                    if (i == 15) {
+                        String status = editor.key(i);
+                        int state = "changed".equals(status) ? 3 : "pendingDirect".equals(status) ? 2
+                                : "direct".equals(status) || "linked".equals(status) ? 0 : 1;
+                        icon.getOrCreateTag().putInt("GaugeInput", state);
+                    }
+                    if (i == 1 || i == 4 || i == 7 || i == 9) {
+                        icon.getOrCreateTag().putInt("GaugeInput", i == 9 ? editor.side() : Integer.parseInt(editor.value(i)));
+                    }
                     getContainer().setItem(i, icon);
                 }
                 continue;

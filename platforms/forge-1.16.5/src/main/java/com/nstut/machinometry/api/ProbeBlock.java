@@ -16,6 +16,12 @@ import net.minecraft.world.*;
 import net.minecraft.world.server.ServerWorld;
 
 public class ProbeBlock extends Block {
+    /** Structural check for a prospective offset link. Never sample a rate or mutate a network here.
+     * A stopped or still warming machine may be compatible without a current reading. */
+    public boolean acceptsTarget(net.minecraft.world.server.ServerWorld level, net.minecraft.util.math.BlockPos target, net.minecraft.util.Direction face) {
+        return true;
+    }
+
     /** Override for multipart hosts. Return the stable part instance on this face, or null when absent. */
     public Object sampleIdentity(net.minecraft.world.server.ServerWorld level, net.minecraft.util.math.BlockPos target, net.minecraft.util.Direction face) {
         return level.getBlockEntity(target);

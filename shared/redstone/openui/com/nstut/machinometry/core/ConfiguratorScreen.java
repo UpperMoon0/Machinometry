@@ -21,26 +21,30 @@ public final class ConfiguratorScreen extends InstrumentScreen {
     private final boolean legacy;
     private final Signal<Boolean> relative;
     private ButtonWidget rotate, fixed;
+    private String action;
 
     public static ConfiguratorScreen from(ChestMenu menu, Component title) {
         if (!(title.getContents() instanceof TranslatableContents text)
                 || !"machinometry.selector.title".equals(text.getKey())) return null;
         Object[] args = text.getArgs();
-        if (args.length != 2 || !(args[1] instanceof Component source)) return null;
+        if (args.length != 3 || !(args[1] instanceof Component source)) return null;
         String mode = args[0] instanceof Component value ? value.getString() : args[0].toString();
         if (!"relative".equals(mode) && !"absolute".equals(mode) && !"legacy".equals(mode)) return null;
-        return new ConfiguratorScreen(menu, title, mode, source);
+        String action = args[2] instanceof Component name ? name.getString() : args[2].toString();
+        if (!java.util.Set.of("copy", "link", "unlink").contains(action)) return null;
+        return new ConfiguratorScreen(menu, title, mode, source, action);
     }
 
-    private ConfiguratorScreen(ChestMenu menu, Component title, String mode, Component source) {
+    private ConfiguratorScreen(ChestMenu menu, Component title, String mode, Component source, String action) {
         super(menu, title);
         this.source = source;
+        this.action = action;
         legacy = "legacy".equals(mode);
         relative = Signals.of("relative".equals(mode));
     }
 
-    @Override protected int uiWidth() { return Math.min(350, width - 12); }
-    @Override protected int uiHeight() { return Math.min(166, height - 8); }
+    @Override protected int uiWidth() { return Math.min(378, width - 12); }
+    @Override protected int uiHeight() { return Math.min(209, height - 8); }
 
     private void select(boolean value) {
         if (legacy) return;
@@ -68,6 +72,31 @@ public final class ConfiguratorScreen extends InstrumentScreen {
         return button;
     }
 
+    private UIComponent tab(String key, net.minecraft.world.item.Item icon) {
+        var button = Ui.button(option(key), () -> {
+            if (!action.equals(key)) {
+                action = key;
+                rebuildUI();
+            }
+        }).outline();
+        button.content(Ui.row(Ui.icon(new ItemStack(icon)), Ui.text(option(key)).nowrap().ellipsis().flex())
+                .gap(4).align(Alignment.CENTER));
+        button.setActive(action.equals(key));
+        return button.height(25).flex().tooltip(option(key + ".help"));
+    }
+
+    private UIComponent instructions() {
+        boolean link = action.equals("link");
+        var first = Ui.row(Ui.icon(new ItemStack(link ? Items.TRIPWIRE_HOOK : Items.SHEARS)),
+                Ui.column(Ui.heading(option(action + ".step1")), Ui.text(option(action + ".help"))).gap(3).flex())
+                .gap(7).align(Alignment.CENTER);
+        var second = Ui.row(Ui.icon(new ItemStack(link ? Items.COMPASS : Items.REPEATER)),
+                Ui.column(Ui.heading(option(action + ".step2")),
+                        Ui.text(option(link ? "link.range" : "unlink.detail"))).gap(3).flex())
+                .gap(7).align(Alignment.CENTER);
+        return Ui.column(first, second).gap(10);
+    }
+
     @Override protected UIComponent buildUI() {
         ItemStack tool = BuiltInRegistries.ITEM.stream().filter(item -> item instanceof GaugeConfigurator)
                 .findFirst().map(ItemStack::new).orElseGet(() -> new ItemStack(Items.COMPASS));
@@ -82,13 +111,21 @@ public final class ConfiguratorScreen extends InstrumentScreen {
         var footer = Ui.row(Ui.spacer().flex(),
                 Ui.button(msg("cancel"), this::onClose).outline().height(18).tooltip(option("cancel")),
                 Ui.confirmButton(msg("apply"), this::apply).width(74).height(18).tooltip(option("apply"))).gap(5);
-        return Ui.card(Ui.column(header, Ui.text(source).nowrap().ellipsis().tooltip(source),
-                Ui.divider(), Ui.row(rotate, fixed).gap(6), legacy ? Ui.text(option("legacy")) : preview,
+        var modes = Ui.row(tab("copy", Items.PAPER), tab("link", Items.TRIPWIRE_HOOK),
+                tab("unlink", Items.SHEARS)).gap(4);
+        var transform = Ui.column(Ui.row(rotate, fixed).gap(6), legacy ? Ui.text(option("legacy")) : preview).gap(5);
+        return Ui.card(Ui.column(header, modes, Ui.text(source).nowrap().ellipsis().tooltip(source),
+                Ui.divider(), action.equals("copy") ? transform : instructions(),
                 Ui.spacer().flex(), footer).gap(5)).padding(8).outlined(true);
     }
 
     private void apply() {
-        if (active() && !legacy) send(relative.get() ? ConfiguratorMenu.RELATIVE : ConfiguratorMenu.ABSOLUTE);
+        if (active()) send(switch (action) {
+            case "link" -> ConfiguratorMenu.LINK;
+            case "unlink" -> ConfiguratorMenu.UNLINK;
+            default -> legacy ? ConfiguratorMenu.COPY :
+                    relative.get() ? ConfiguratorMenu.RELATIVE : ConfiguratorMenu.ABSOLUTE;
+        });
         onClose();
     }
 }

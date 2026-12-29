@@ -12,6 +12,12 @@ import net.minecraft.world.level.block.state.properties.*;
 import net.minecraft.world.phys.shapes.*;
 
 public class ProbeBlock extends ProbeBase implements EntityBlock {
+    /** Structural check for a prospective offset link. Never sample a rate or mutate a network here.
+     * A stopped or still warming machine may be compatible without a current reading. */
+    public boolean acceptsTarget(net.minecraft.server.level.ServerLevel level, BlockPos target, Direction face) {
+        return true;
+    }
+
     /** Override for multipart hosts. Return the stable part instance on this face, or null when absent. */
     public Object sampleIdentity(net.minecraft.server.level.ServerLevel level, BlockPos target, Direction face) {
         return level.getBlockEntity(target);

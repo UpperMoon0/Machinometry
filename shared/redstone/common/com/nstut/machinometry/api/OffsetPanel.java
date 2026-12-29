@@ -10,7 +10,16 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 
 /** Only passive probes implement this. Inline meters must stay in the transfer path. */
 public interface OffsetPanel extends MountSelection.Panel {
+    /** Check the same machine and port as bind without changing any saved selection. */
+    default boolean canBind(BlockPos target, Direction face) {
+        return tryBind(target, face, false);
+    }
+
     default boolean bind(BlockPos target, Direction face) {
+        return tryBind(target, face, true);
+    }
+
+    private boolean tryBind(BlockPos target, Direction face, boolean commit) {
         BlockEntity panel = (BlockEntity)this;
         BlockPos pos = panel.getBlockPos();
         if (!(panel.getLevel() instanceof ServerLevel server) || panel.isRemoved() || face == null
@@ -18,11 +27,15 @@ public interface OffsetPanel extends MountSelection.Panel {
                 || !server.hasChunkAt(target)) return false;
         BlockEntity machine = server.getBlockEntity(target);
         if (machine == null || machine.isRemoved() || machine instanceof RedstoneControl.Target) return false;
+        if (panel.getBlockState().getBlock() instanceof ProbeBlock probe && !probe.acceptsTarget(server, target, face)) return false;
         Object identity = panel.getBlockState().getBlock() instanceof ProbeBlock probe
                 ? probe.sampleIdentity(server, target, face) : machine;
         if (identity == null) return false;
+        if (this instanceof StorageGauge storage && !storage.supportsPort(target, face)) return false;
+        if (!commit) return true;
         mount().select(target.getX(), target.getY(), target.getZ(), face.ordinal(),
-                BuiltInRegistries.BLOCK.getKey(machine.getBlockState().getBlock()).toString(), identity);
+                BuiltInRegistries.BLOCK.getKey(machine.getBlockState().getBlock()).toString(), identity,
+                identity == machine ? HostIdentity.bind(machine) : "");
         mountChanged();
         panel.setChanged();
         return true;
@@ -51,7 +64,7 @@ public interface OffsetPanel extends MountSelection.Panel {
         Object identity = machine != null && panel.getBlockState().getBlock() instanceof ProbeBlock probe
                 ? probe.sampleIdentity((ServerLevel) level, target, Direction.values()[mount().face()]) : machine;
         if (mount().matches(identity, machine == null ? "" :
-                BuiltInRegistries.BLOCK.getKey(machine.getBlockState().getBlock()).toString())) return true;
+                BuiltInRegistries.BLOCK.getKey(machine.getBlockState().getBlock()).toString(), HostIdentity.read(machine))) return true;
         panel.setChanged();
         return false;
     }

@@ -17,6 +17,7 @@ import net.minecraftforge.client.event.GuiOpenEvent;
 
 final class RedstoneScreen extends GuiContainer {
     private UiRuntime ui;
+    private LegacyPanelLayout layout;
 
     static void replace(GuiOpenEvent event, ContainerChest menu) {
         event.setGui(new RedstoneScreen(menu));
@@ -35,9 +36,11 @@ final class RedstoneScreen extends GuiContainer {
             public void add(LegacyWidget widget) {}
             public void remove(LegacyWidget widget) {}
         });
-        new LegacyPanelLayout(this::label, this::press, i -> inventorySlots.getSlot(i).getStack(),
+        layout = new LegacyPanelLayout(this::label, this::press, i -> inventorySlots.getSlot(i).getStack(),
                 TextComponentTranslation::new, this::sideMask, index -> press(3, index + 2),
-                mc.gameDir.toPath().resolve("config")).mount(ui, guiLeft, guiTop,
+                id -> press(9, 10 + id), this::input,
+                mc.gameDir.toPath().resolve("config"));
+        layout.mount(ui, guiLeft, guiTop,
                 new TextComponentTranslation("machinometry.redstone"), new TextComponentTranslation("gui.done"),
                 () -> mc.player.closeScreen());
     }
@@ -45,6 +48,11 @@ final class RedstoneScreen extends GuiContainer {
     private ITextComponent label(int slot) {
         ItemStack icon = inventorySlots.getSlot(slot).getStack();
         return new TextComponentString(icon.isEmpty() ? "..." : icon.getDisplayName());
+    }
+
+    private int input(int slot) {
+        net.minecraft.nbt.NBTTagCompound tag = inventorySlots.getSlot(slot).getStack().getTagCompound();
+        return tag == null || !tag.hasKey("GaugeInput") ? -10 : tag.getInteger("GaugeInput");
     }
 
     private int sideMask() {
@@ -62,12 +70,17 @@ final class RedstoneScreen extends GuiContainer {
     }
 
     @Override public void drawScreen(int x, int y, float partial) {
+        layout.tick();
         drawDefaultBackground();
         try (LegacyGuiGraphics graphics = new LegacyGuiGraphics()) {
             LegacyPanelLayout.draw(graphics, ui, guiLeft, guiTop, x, y, partial);
         }
     }
 
+    @Override protected void keyTyped(char ch, int code) throws java.io.IOException {
+        if (code == 1 && layout.back()) return;
+        if (!ui.keyPressed(code, 0, 0) && !ui.charTyped(ch, 0)) super.keyTyped(ch, code);
+    }
     @Override protected void drawGuiContainerBackgroundLayer(float partial, int x, int y) {}
     @Override protected void mouseClicked(int x, int y, int button) { ui.mouseClicked(x, y, button); }
     @Override protected void mouseReleased(int x, int y, int button) { ui.mouseReleased(x, y, button); }

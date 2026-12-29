@@ -446,6 +446,15 @@ public final class MachinometryNeoForge {
 
         public String readout() { return MeasurementFormatter.gauge(kind(), reading); }
 
+        @Override protected boolean supportsPort(BlockPos target, Direction face) {
+            return switch (kind()) {
+                case INVENTORY_GAUGE -> level.getCapability(Capabilities.Item.BLOCK, target, face) != null;
+                case TANK_GAUGE -> level.getCapability(Capabilities.Fluid.BLOCK, target, face) != null;
+                case ENERGY_GAUGE -> level.getCapability(Capabilities.Energy.BLOCK, target, face) != null;
+                default -> false;
+            };
+        }
+
         private GaugeReading sample() {
             if (level == null) return GaugeReading.unavailable();
             BlockPos target = samplePosition(worldPosition.relative(targetDirection()));

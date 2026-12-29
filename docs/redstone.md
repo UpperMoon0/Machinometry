@@ -6,7 +6,11 @@
 
 **Target** selects the block and machine face the gauge reads. **Output sides** selects the faces of the gauge that can power adjacent blocks. These controls are independent.
 
-Open **Target** to inspect the saved position, machine face and offsets. Adjust X east or west, Y up or down and Z south or north, up to eight blocks in total distance. Choose **Change face** to cycle ports. **Save target** applies just this choice. **Back** drops any unsaved target changes. Choose **Behind dial** and save to restore direct mounting.
+Open **Target** to inspect the saved position, machine face and offsets. Adjust X east or west, Y up or down and Z south or north, up to eight blocks in total distance. Enter signed offsets and select a machine face. For example, enter X = −2, Y = 0, Z = 0 to read a block two spaces west. With modern OpenUI, **Locate** marks the block for three seconds, with blue sparks on the selected face. The vanilla fallback uses step buttons and cycles ports. **Save target** applies just this choice. **Back** drops unsaved target changes after a second press in modern OpenUI. Choose **Behind dial** and save to restore direct mounting.
+
+![Previewing the east face of a chest two blocks west of the gauge](target.png)
+
+The green indicator shows the current reading. An amber indicator marks an edit or explains why a reading is missing. The Inventory Gauge shows the item count here. A slot can advertise a higher limit than the item it holds, so summed slot limits do not tell you how many more items will fit.
 
 The Gauge Configurator uses the same target. Pasting settings preserves the destination link. Inline flow meters always read their own transfer path and have no editable target.
 
@@ -24,7 +28,7 @@ Forge 1.12.2 and 1.16.5 use an OpenUI button panel with immediate updates. Witho
 
 ## Copy a complete rule
 
-Use the [Gauge Configurator](../README.md#copy-settings-with-the-gauge-configurator) for repeated setups. Sneak-use copies the saved rule. Use without sneaking applies it immediately to another instance of the exact same instrument, including add-on gauges. Right-click air with the tool to choose **Relative** (rotate sides with the dial, the default) or **Absolute** (keep world directions). Vertical placements follow the dial face. For example, the top output on a north-facing source points south on an upward-facing copy and north on a downward-facing copy. Applying an identical rule again leaves an active pulse or latch alone.
+Use the [Gauge Configurator](../README.md#copy-settings-with-the-gauge-configurator) for repeated setups. In **Copy settings** mode, sneak-use copies the saved rule. Use without sneaking applies it immediately to another instance of the exact same instrument, including add-on gauges. In Copy settings, choose **Relative** (rotate sides with the dial, the default) or **Absolute** (keep world directions). Vertical placements follow the dial face. For example, the top output on a north-facing source points south on an upward-facing copy and north on a downward-facing copy. Applying an identical rule again leaves an active pulse or latch alone.
 
 ## Choose a flow interval
 
@@ -44,11 +48,15 @@ Mount a Chemical Tank Gauge on a public tank. Put a lamp immediately north of th
 
 On a 64,000 mB tank the lamp comes on at 51,200 mB. It stays on down to 48,000 mB and turns off below that. The gap prevents flickering near the trip point. Select a face away from machinery to avoid switching its redstone input. The directions stay fixed even when a gauge faces up or down.
 
-## Copy orientation
+## Configurator modes
 
-![Relative and Absolute choices on the Gauge Configurator](configurator.png)
+To change the monitored machine, right-click air and choose **Link machine**. Sneak-use a machine face, then use a passive gauge within eight blocks and 30 seconds. If the selection expires, select the machine again. **Unlink** returns a gauge to reading the block behind it. Both modes preserve the copied rule.
 
-On the OpenUI screen select a mode or scroll over the two choices. **Apply** saves the choice on this tool. **Cancel** leaves it unchanged. Without OpenUI, choose the repeater for Relative or the compass for Absolute. On Forge 1.12.2 and 1.16.5, right-clicking air switches modes immediately.
+On the OpenUI screen choose **Copy settings**, **Link machine** or **Unlink**. In **Copy settings**, click or scroll to choose an output orientation. **Apply** saves the choice on this tool. **Cancel** leaves it unchanged.
+
+Without OpenUI, choose the paper for Copy settings, the hook for Link machine or the shears for Unlink. In Copy settings, choose the repeater for Relative or the compass for Absolute. On Forge 1.12.2 and 1.16.5, right-click air to cycle tool modes and sneak-right-click air to toggle output orientation.
+
+## State alarms
 
 For an on/off instrument choose the state that should trigger the alarm. For example, the Overstress Trip Relay offers **Overstressed** and **Normal**. An existing custom numeric condition appears as **Saved rule**. Selecting a state and applying it replaces that custom condition. The pulse duration is editable only in Pulse mode.
 

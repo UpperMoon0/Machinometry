@@ -35,6 +35,13 @@ public final class GaugeConfigurator extends Item {
         }
     }
 
+    private static final String ACTION = "MachinometryAction", PREVIEW = "MachinometrySelection", UNTIL = "MachinometryUntil";
+
+    private static String action(ItemStack stack) {
+        String value = stack.hasTag() ? stack.getTag().getString(ACTION) : "";
+        return value.equals("link") || value.equals("unlink") ? value : "copy";
+    }
+
     private static final String KEY = "MachinometryRule";
 
     GaugeConfigurator() { super(new Item.Properties().stacksTo(1)); }
@@ -49,6 +56,9 @@ public final class GaugeConfigurator extends Item {
     }
 
     @Override public ITextComponent getName(ItemStack stack) {
+        if (!action(stack).equals("copy"))
+            return new TranslationTextComponent("machinometry.configurator.mode.label", super.getName(stack),
+                    new TranslationTextComponent("machinometry.selector." + action(stack)));
         String data = read(stack);
         String key = RedstoneControl.copiedType(data);
         ITextComponent name = key.isEmpty() ? super.getName(stack) : new TranslationTextComponent(
@@ -58,9 +68,26 @@ public final class GaugeConfigurator extends Item {
 
     @Override public void appendHoverText(ItemStack stack, World level, java.util.List<ITextComponent> lines,
             net.minecraft.client.util.ITooltipFlag flag) {
-        lines.add(new TranslationTextComponent("machinometry.mount.hint"));
-        lines.add(new TranslationTextComponent(RedstoneControl.legacyCopy(read(stack))
-                ? "machinometry.configurator.mode.recopy" : "machinometry.configurator.mode.cycle"));
+        String mode = action(stack);
+        lines.add(new TranslationTextComponent("machinometry.selector." + mode + ".help"));
+        if (mode.equals("link") && level != null) {
+            String[] parts = stack.getTag().getString(PREVIEW).split("[|]");
+            long remaining = stack.getTag().getLong(UNTIL) - level.getGameTime();
+            if (parts.length == 3 && remaining > 0 && remaining <= 600) {
+                lines.add(new TranslationTextComponent("machinometry.selector.selection",
+                        new TranslationTextComponent(parts[0]), parts[1], parts[2]));
+                lines.add(new TranslationTextComponent("machinometry.selector.remaining", (remaining + 19) / 20));
+            }
+        }
+        if (!mode.equals("copy")) {
+            String key = RedstoneControl.copiedType(read(stack));
+            if (!key.isEmpty()) {
+                lines.add(new TranslationTextComponent("machinometry.selector.source",
+                        new TranslationTextComponent("block." + key)));
+                lines.add(mode(read(stack)));
+            }
+        }
+        lines.add(new TranslationTextComponent("machinometry.selector.cycle"));
     }
 
     @Override public ActionResult<ItemStack> use(World level, PlayerEntity player, Hand hand) {
@@ -70,7 +97,14 @@ public final class GaugeConfigurator extends Item {
             return new ActionResult<>(ActionResultType.PASS, stack);
         if (!level.isClientSide) {
             String data = read(stack);
-            if (RedstoneControl.legacyCopy(data)) {
+            if (!player.isShiftKeyDown()) {
+                String current = action(stack);
+                String next = current.equals("copy") ? "link" : current.equals("link") ? "unlink" : "copy";
+                selections.remove(stack);
+                stack.getOrCreateTag().putString(ACTION, next);
+                stack.getOrCreateTag().putString(PREVIEW, "");
+                player.displayClientMessage(new TranslationTextComponent("machinometry.selector." + next + ".help"), true);
+            } else if (RedstoneControl.legacyCopy(data)) {
                 player.displayClientMessage(new TranslationTextComponent("machinometry.configurator.mode.recopy"), true);
             } else {
                 String next = RedstoneControl.withRelativeMode(data, !RedstoneControl.relativeMode(data));
@@ -91,30 +125,46 @@ public final class GaugeConfigurator extends Item {
         if (player.isSpectator() || !player.abilities.mayBuild || !level.mayInteract(player, pos))
             return ActionResultType.FAIL;
         if (!level.isClientSide) {
+            String mode = action(stack);
             Pending pending = selections.remove(stack);
-            if (pending != null && (pending.owner.get() != player || pending.expires < level.getGameTime()))
+            if (mode.equals("link")) stack.getOrCreateTag().putString(PREVIEW, "");
+            if (pending != null && (pending.owner.get() != player || pending.expires <= level.getGameTime()))
                 pending = null;
             if (!(entity instanceof RedstoneControl.Target)) {
+                if (!mode.equals("link")) {
+                    player.displayClientMessage(new TranslationTextComponent("machinometry.selector.cycleLink"), true);
+                    return ActionResultType.SUCCESS;
+                }
                 Direction face = context.getClickedFace();
                 if (pending != null && pending.source.get() == entity && pending.face == face) {
                     player.displayClientMessage(new TranslationTextComponent("machinometry.mount.cancel"), true);
                 } else {
                     selections.put(stack, new Pending(player, entity, face, level.getGameTime()));
+                    stack.getOrCreateTag().putString(PREVIEW, level.getBlockState(pos).getBlock().getDescriptionId()
+                            + "|" + pos.getX() + ", " + pos.getY() + ", " + pos.getZ() + "|" + face);
+                    stack.getOrCreateTag().putLong(UNTIL, level.getGameTime() + 600);
                     player.displayClientMessage(new TranslationTextComponent("machinometry.mount.select",
                             level.getBlockState(pos).getBlock().getName(),
                             pos.getX() + ", " + pos.getY() + ", " + pos.getZ(), face.toString()), true);
                 }
                 return ActionResultType.SUCCESS;
             }
-            if (player.isShiftKeyDown() && entity instanceof ProbeBlockEntity && !((ProbeBlockEntity) entity).control().isFlow()
-                    && player.getOffhandItem().getItem() == net.minecraft.item.Items.PAPER) {
+            if (!mode.equals("copy") && (!(entity instanceof ProbeBlockEntity) || ((ProbeBlockEntity) entity).control().isFlow())) {
+                player.displayClientMessage(new TranslationTextComponent("machinometry.selector.inline"), true);
+                return ActionResultType.SUCCESS;
+            }
+            if (mode.equals("unlink")) {
                 ((ProbeBlockEntity) entity).mount().load("");
                 ((ProbeBlockEntity) entity).mountChanged();
                 entity.setChanged();
                 player.displayClientMessage(new TranslationTextComponent("machinometry.mount.direct"), true);
                 return ActionResultType.SUCCESS;
             }
-            if (pending != null && !player.isShiftKeyDown()) {
+            if (mode.equals("link")) {
+                if (pending == null) {
+                    player.displayClientMessage(new TranslationTextComponent("machinometry.selector.pick"), true);
+                    return ActionResultType.SUCCESS;
+                }
                 TileEntity source = pending.source.get();
                 boolean bound = entity instanceof ProbeBlockEntity && source != null && source.getLevel() == level
                         && level.hasChunkAt(source.getBlockPos())

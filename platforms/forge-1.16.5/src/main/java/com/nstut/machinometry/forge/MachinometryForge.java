@@ -91,6 +91,17 @@ public final class MachinometryForge {
     }
 
     private static class Meter extends ProbeBlock {
+        @Override public boolean acceptsTarget(ServerWorld level, BlockPos pos, Direction side) {
+            TileEntity target = level.getBlockEntity(pos);
+            if (target == null) return false;
+            switch (kind) {
+                case INVENTORY_GAUGE: return target.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, side).isPresent();
+                case TANK_GAUGE: return target.getCapability(CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, side).isPresent();
+                case ENERGY_GAUGE: return target.getCapability(CapabilityEnergy.ENERGY, side).isPresent();
+                default: return false;
+            }
+        }
+
         final InstrumentKind kind;
         Meter(InstrumentKind kind) {
             super(dial(kind), (level, target, side) -> gauge(kind, level, target, side), kind.isFlowMeter() ? 1 : 5);

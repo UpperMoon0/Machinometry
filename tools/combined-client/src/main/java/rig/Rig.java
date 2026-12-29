@@ -63,6 +63,11 @@ public final class Rig {
         if ("guest".equals(side)) { sync.guest(mc, center); return; }
         if (!started && mc.screen instanceof TitleScreen && mc.getOverlay() == null) {
             started = true;
+            String reload = System.getProperty("rig.reload", "");
+            if ("controls".equals(side) && reload.matches("Inspection-[0-9]+")) {
+                mc.createWorldOpenFlows().openWorld(reload, mc::stop);
+                return;
+            }
             var rules = new GameRules();
             var settings = new LevelSettings("Inspection", ("catalogue".equals(side) || "recipes".equals(side) || "controls".equals(side)) ? GameType.CREATIVE : GameType.SPECTATOR, false, Difficulty.PEACEFUL, true, rules, WorldDataConfiguration.DEFAULT);
             mc.createWorldOpenFlows().createFreshLevel("Inspection-" + System.currentTimeMillis(), settings,

@@ -19,6 +19,7 @@ import net.minecraftforge.client.event.GuiOpenEvent;
 
 final class RedstoneScreen extends ContainerScreen<ChestContainer> {
     private UiRuntime ui;
+    private LegacyPanelLayout layout;
 
     static void replace(GuiOpenEvent event, ChestScreen chest) {
         event.setGui(new RedstoneScreen(chest));
@@ -37,9 +38,11 @@ final class RedstoneScreen extends ContainerScreen<ChestContainer> {
             public void add(Widget widget) {}
             public void remove(Widget widget) {}
         });
-        new LegacyPanelLayout(this::label, this::press, i -> menu.getSlot(i).getItem(),
+        layout = new LegacyPanelLayout(this::label, this::press, i -> menu.getSlot(i).getItem(),
                 TranslationTextComponent::new, this::sideMask, index -> press(3, index + 2),
-                minecraft.gameDirectory.toPath().resolve("config")).mount(ui, leftPos, topPos,
+                id -> press(9, 10 + id), this::input,
+                minecraft.gameDirectory.toPath().resolve("config"));
+        layout.mount(ui, leftPos, topPos,
                 getTitle(), new TranslationTextComponent("gui.done"),
                 this::onClose);
     }
@@ -47,6 +50,11 @@ final class RedstoneScreen extends ContainerScreen<ChestContainer> {
     private ITextComponent label(int slot) {
         ItemStack icon = menu.getSlot(slot).getItem();
         return icon.isEmpty() ? new StringTextComponent("...") : icon.getHoverName();
+    }
+
+    private int input(int slot) {
+        net.minecraft.nbt.CompoundNBT tag = menu.getSlot(slot).getItem().getTag();
+        return tag == null || !tag.contains("GaugeInput") ? -10 : tag.getInt("GaugeInput");
     }
 
     private int sideMask() {
@@ -64,6 +72,7 @@ final class RedstoneScreen extends ContainerScreen<ChestContainer> {
     }
 
     @Override public void render(MatrixStack matrix, int x, int y, float partial) {
+        layout.tick();
         renderBackground(matrix);
         LegacyPanelLayout.draw(new LegacyGuiGraphics(matrix), ui, leftPos, topPos, x, y, partial);
     }
@@ -71,7 +80,11 @@ final class RedstoneScreen extends ContainerScreen<ChestContainer> {
     @Override protected void renderBg(MatrixStack matrix, float partial, int x, int y) {}
     @Override public boolean mouseClicked(double x, double y, int button) { return ui.mouseClicked(x, y, button); }
     @Override public boolean mouseReleased(double x, double y, int button) { return ui.mouseReleased(x, y, button); }
+    @Override public boolean charTyped(char ch, int mods) {
+        return ui.charTyped(ch, mods) || super.charTyped(ch, mods);
+    }
     @Override public boolean keyPressed(int key, int scan, int mods) {
+        if (key == 256 && layout.back()) return true;
         return ui.keyPressed(key, scan, mods) || super.keyPressed(key, scan, mods);
     }
     @Override public void removed() {

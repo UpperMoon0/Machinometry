@@ -27,12 +27,22 @@ final class LegacyPanelLayout {
     private final Function<String, ITextComponent> translate;
     private final IntSupplier sideMask;
     private final IntConsumer toggleSide;
+    private final IntConsumer sendInput;
+    private final java.util.function.IntUnaryOperator read;
+    private final java.util.List<com.nstut.openui.state.Signal<String>> offsets = new java.util.ArrayList<>();
+    private final int[] sent = new int[3];
+    private Runnable leave;
+    private boolean initialized;
+    private boolean ready, resetting, confirmDiscard, invalid;
+    private final com.nstut.openui.api.ButtonWidget[] ports = new com.nstut.openui.api.ButtonWidget[6];
     private final Path flag;
     private boolean light;
 
     LegacyPanelLayout(IntFunction<ITextComponent> label, IntConsumer press, IntFunction<ItemStack> icon,
-                      Function<String, ITextComponent> translate, IntSupplier sideMask, IntConsumer toggleSide, Path config) {
+                      Function<String, ITextComponent> translate, IntSupplier sideMask, IntConsumer toggleSide, IntConsumer sendInput, java.util.function.IntUnaryOperator read, Path config) {
         this.label = label;
+        this.sendInput = sendInput;
+        this.read = read;
         this.press = press;
         this.icon = icon;
         this.translate = translate;
@@ -43,18 +53,26 @@ final class LegacyPanelLayout {
     }
 
     void mount(UiRuntime ui, int x, int y, ITextComponent title, ITextComponent done, Runnable close) {
+        offsets.clear();
         ui.theme(light ? Theme.light() : Theme.dark());
         ui.setViewport(x + 8, y + 8, WIDTH - 16, HEIGHT - 16);
+        leave = () -> {
+            press.accept(14);
+            mount(ui, x, y, title, done, close);
+        };
+        if (!initialized && read.applyAsInt(9) >= 0) {
+            initialized = true;
+            ui.setRoot(targetPage());
+            return;
+        }
+        initialized = true;
         ui.setRoot(Ui.column(
                 Ui.row(item(9), Ui.text(title).flex(),
                         Ui.secondaryButton(() -> icon.apply(14).isEmpty() ? translate.apply("machinometry.panel.inline")
                                 : translate.apply("machinometry.panel.target"), () -> {
                             if (icon.apply(14).isEmpty()) return;
                             press.accept(14);
-                            ui.setRoot(targetPage(() -> {
-                                press.accept(14);
-                                mount(ui, x, y, title, done, close);
-                            }));
+                            ui.setRoot(targetPage());
                         }).height(18).width(60).tooltip(translate.apply("machinometry.panel.help.target")),
                         Ui.secondaryButton(translate.apply("machinometry.panel.theme"), () -> toggle(ui))
                                 .content(IconWidget.custom(12, g -> themeIcon(g, ui.theme().colors())))
@@ -68,22 +86,81 @@ final class LegacyPanelLayout {
         ).gap(4));
     }
 
-    private UIComponent offsetAxis(int slot) {
-        return Ui.row(Ui.button("-", () -> press.accept(slot - 1)).width(32).height(18),
-                Ui.text(() -> label.apply(slot)).flex(),
-                Ui.button("+", () -> press.accept(slot + 1)).width(32).height(18))
-                .gap(8).height(18).tooltip(translate.apply("machinometry.panel.help.axis" + slot));
+    void tick() {
+        if (offsets.size() != 3 || read.applyAsInt(9) < 0) return;
+        if (resetting && read.applyAsInt(15) < 2) return;
+        resetting = false;
+        for (int i = 0; i < ports.length; i++) ports[i].setActive(i == read.applyAsInt(9));
+        if (!ready) {
+            for (int i = 0; i < 3; i++) {
+                sent[i] = read.applyAsInt(i * 3 + 1);
+                offsets.get(i).set(Integer.toString(sent[i]));
+            }
+            ready = true;
+        }
+        invalid = !flush();
     }
 
-    private UIComponent targetPage(Runnable back) {
-        return Ui.column(Ui.text(() -> label.apply(16)), Ui.text(() -> label.apply(10)),
-                Ui.text(() -> label.apply(11)), offsetAxis(1), offsetAxis(4), offsetAxis(7),
-                Ui.secondaryButton(() -> label.apply(9), () -> press.accept(9)).height(18)
-                        .tooltip(translate.apply("machinometry.panel.help.cycle")),
-                Ui.text(() -> label.apply(15)), Ui.row(
-                        Ui.secondaryButton(translate.apply("machinometry.panel.back"), back).flex().height(18),
-                        Ui.secondaryButton(translate.apply("machinometry.panel.behind"), () -> press.accept(13)).flex().height(18),
-                        Ui.confirmButton(translate.apply("machinometry.panel.saveTarget"), () -> press.accept(12)).flex().height(18)
+    private boolean flush() {
+        if (!ready) return false;
+        for (int i = 0; i < 3; i++) {
+            String value = offsets.get(i).get();
+            if (!value.matches("-?[0-8]")) return false;
+            int n = Integer.parseInt(value);
+            if (sent[i] != n) {
+                confirmDiscard = false;
+                sendInput.accept(i * 17 + 8 + n);
+            }
+            sent[i] = n;
+        }
+        return true;
+    }
+
+    private UIComponent axis(int slot) {
+        com.nstut.openui.state.Signal<String> value = com.nstut.openui.state.Signals.of("");
+        offsets.add(value);
+        return Ui.row(Ui.text(translate.apply("machinometry.panel.axis" + slot)),
+                Ui.textField(value).maxLength(2).flex().height(18))
+                .gap(4).flex().tooltip(translate.apply("machinometry.panel.help.axis" + slot));
+    }
+
+    private UIComponent port(int index, String key) {
+        ports[index] = Ui.button(translate.apply("machinometry.panel." + key), () -> {
+            if (ready) {
+                confirmDiscard = false;
+                sendInput.accept(51 + index);
+            }
+        });
+        return ports[index].height(18).flex();
+    }
+
+    boolean back() {
+        if (offsets.isEmpty()) return false;
+        if (!confirmDiscard && (invalid || read.applyAsInt(15) > 0)) confirmDiscard = true;
+        else leave.run();
+        return true;
+    }
+
+    private UIComponent targetPage() {
+        ready = resetting = confirmDiscard = invalid = false;
+        return Ui.column(Ui.row(item(11), Ui.text(() -> label.apply(11)).flex()).gap(6).height(18),
+                Ui.text(() -> label.apply(10)), Ui.text(translate.apply("machinometry.panel.offset")),
+                Ui.row(axis(1), axis(4), axis(7)).gap(8).height(20),
+                Ui.text(() -> label.apply(9)),
+                Ui.row(port(2,"north"), port(4,"west"), port(1,"up")).gap(4),
+                Ui.row(port(3,"south"), port(5,"east"), port(0,"down")).gap(4),
+                Ui.text(() -> confirmDiscard ? translate.apply("machinometry.panel.discard")
+                        : invalid ? translate.apply("machinometry.panel.invalidAxis") : label.apply(15)), Ui.row(
+                        Ui.secondaryButton(translate.apply("machinometry.panel.back"), this::back).flex().height(18),
+                        Ui.secondaryButton(translate.apply("machinometry.panel.behind"), () -> {
+                            ready = confirmDiscard = false;
+                            resetting = true;
+                            press.accept(13);
+                        }).flex().height(18),
+                        Ui.confirmButton(translate.apply("machinometry.panel.saveTarget"), () -> {
+                            confirmDiscard = false;
+                            if (flush()) press.accept(12);
+                        }).flex().height(18)
                 ).gap(4)).gap(6);
     }
 

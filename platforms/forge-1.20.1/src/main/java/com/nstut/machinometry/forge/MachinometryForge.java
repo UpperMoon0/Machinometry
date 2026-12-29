@@ -585,6 +585,17 @@ public final class MachinometryForge {
 
         public String readout() { return MeasurementFormatter.gauge(kind(), reading); }
 
+        @Override protected boolean supportsPort(BlockPos target, Direction face) {
+            BlockEntity machine = level.getBlockEntity(target);
+            if (machine == null) return false;
+            return switch (kind()) {
+                case INVENTORY_GAUGE -> machine.getCapability(ForgeCapabilities.ITEM_HANDLER, face).isPresent();
+                case TANK_GAUGE -> machine.getCapability(ForgeCapabilities.FLUID_HANDLER, face).isPresent();
+                case ENERGY_GAUGE -> machine.getCapability(ForgeCapabilities.ENERGY, face).isPresent();
+                default -> false;
+            };
+        }
+
         private GaugeReading sample() {
             if (level == null) return GaugeReading.unavailable();
             BlockPos targetPos = samplePosition(worldPosition.relative(targetDirection()));

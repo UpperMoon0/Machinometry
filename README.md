@@ -123,27 +123,29 @@ The Gauge Configurator and Create Display Link keep their tool actions. Sneak-us
 
 ### Leave a machine port free
 
-Open **Target** on a passive gauge to inspect the machine, coordinates and face selected with the Configurator. Use the X, Y and Z buttons to move the sampling point one block at a time. Positive directions are east, up and south. **Change face** cycles the side of the machine to inspect. **Save target** commits the link independently of the alarm form. **Back** discards unsaved target edits. To clear a link, choose **Behind dial** and save.
+Open **Target** on a passive gauge to inspect the machine, coordinates and face selected with the Configurator. Enter X, Y and Z offsets in blocks, within an eight-block radius. Positive directions are east, up and south. Choose the machine face to inspect. With modern OpenUI, **Locate** briefly marks the machine and its selected face. **Save target** commits the link independently of the alarm form. **Back** discards unsaved target edits. To clear a link, choose **Behind dial** and save.
 
-Pasting a configuration keeps the destination’s current link or direct mount. Relative and absolute copy modes affect redstone output faces only. A pending machine selection on the tool takes priority over pasting until it is used, cancelled or expires.
+Pasting a configuration keeps the destination’s current link or direct mount. Relative and absolute copy modes affect redstone output faces only. The tool stays in **Link machine** mode after a selection expires. Switch back to **Copy settings** before pasting.
 
-A gauge normally reads the block directly behind it. To watch a specific face from elsewhere, place a passive gauge within eight blocks of the machine. Hold the **Gauge Configurator**, sneak-right-click the machine face, then right-click the gauge within 30 seconds. Check the machine name, coordinates and side in the selection message. Select the same face again to cancel. To restore direct mounting, hold paper in your offhand and sneak-right-click the gauge with the tool.
+A gauge normally reads the block directly behind it. To watch a specific face from elsewhere, place a passive gauge within eight blocks of the machine. Right-click air with the **Gauge Configurator** and choose **Link machine**. Sneak-right-click the machine face, then right-click the gauge within 30 seconds. Check the machine name, coordinates and side in the selection message. Select the same face again to cancel. To restore direct mounting, select **Unlink** and right-click the gauge.
 
 For example, select the top of a furnace before installing the hopper. Bind an Inventory Gauge on the wall, then install the hopper. The gauge reads the ingredient side and leaves the hopper in charge of moving items. The three inline flow meters still belong in the transfer path. Copying alarm settings never copies the target.
 
-The dial keeps its own redstone outputs. Disable outputs facing sensitive machinery or nearby dust before enabling an alarm. An unloaded target has no reading. Reselect a machine or part replaced while observed. After a chunk reload, the gauge checks the saved position, side and block type. A replacement of the same type while unloaded can be indistinguishable from the original.
+The dial keeps its own redstone outputs. Disable outputs facing sensitive machinery or nearby dust before enabling an alarm. An unloaded target has no reading. When you link a machine, Machinometry stores a small identity marker in its loader metadata. Gauges sharing that machine reuse the marker. After a reload, the gauge checks the marker before it resumes monitoring. If you replace the machine, select it again in **Target** and choose **Save target**.
+
+Links made before identity markers were introduced need that confirmation once. Removable parts such as AE2 tunnels have no persistent part ID. Confirm those links after either chunk reloads or the server restarts. A tool that copies the entire block, including its saved metadata, can duplicate the marker. Check your links after cloning a build.
 
 ### Copy settings with the Gauge Configurator
 
 Craft a **Gauge Configurator** with two iron ingots, one redstone dust and one paper. Put the ingots in a vertical pair, the dust beside the upper ingot and the paper above the dust.
 
 1. Configure the first instrument and apply the changes.
-2. Hold the Configurator and **sneak-right-click** the source. The tool keeps one saved configuration until you copy another.
+2. Select **Copy settings** on the Configurator and **sneak-right-click** the source. The tool keeps one saved configuration until you copy another.
 3. **Right-click** any number of other instruments of the same type to paste. A Tank Gauge accepts settings from another Tank Gauge. An Energy Gauge keeps its own settings if you try to paste that copy.
 
 The tool copies alarm settings, output faces, scale and flow interval. By default, **Relative** rotates the outputs with the dial. If a north-facing gauge powers its front and you paste onto an east-facing gauge, the east side receives power. **Absolute** keeps north pointing north.
 
-**Right-click air** to choose a mode, then apply it. On Forge 1.12.2 and 1.16.5 the same action switches modes immediately. Older copies lack a source direction and keep world directions until you copy again.
+**Right-click air** to choose a mode, then apply it. Without OpenUI, click the paper, hook or shears in the tool menu. On Forge 1.12.2 and 1.16.5, right-click air to cycle through Copy settings, Link machine and Unlink. Sneak-right-click air to toggle Relative and Absolute on those versions. Older copies lack a source direction and keep world directions until you copy again.
 
 Machine bindings, placement, readings, counters and active alarm state stay out of the copy. A changed trigger can reset the destination alarm. Check the connected machinery before applying it.
 

@@ -22,6 +22,6 @@ Right-click to set a fill alarm. If the needle is missing, check the storage sid
 
 ## Leave the port free
 
-Select the top of a furnace before installing the hopper. The top reads ingredients. The side reads fuel. Sneak-use the Gauge Configurator on the machine face, then use it on this gauge within 30 seconds and eight blocks. Open Target to edit the coordinates and machine face. Choose Behind dial and Save target to clear the link.
+Select the top of a furnace before installing the hopper. The top reads ingredients. The side reads fuel. Right-click air with the Gauge Configurator and choose Link machine. Sneak-use the machine face, then use the tool on this gauge within 30 seconds and eight blocks. Open Target to edit the coordinates and machine face. Choose Behind dial and Save target to clear the link.
 
 <Recipe id="machinometry:inventory_gauge" />

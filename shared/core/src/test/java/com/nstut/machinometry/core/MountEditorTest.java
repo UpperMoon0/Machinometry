@@ -49,4 +49,23 @@ class MountEditorTest implements MountSelection.Panel, MountEditor.Actions {
         assertEquals(0, writes);
         assertEquals(-29, mount.x());
     }
+
+    @Test void typedOffsetsAreBoundedAndDoNotWriteBeforeSave() {
+        assertFalse(editor.input(3));
+        editor.press(14);
+        assertFalse(editor.input(-1));
+        assertFalse(editor.input(57));
+        assertTrue(editor.input(0));
+        assertEquals("range", editor.key(15));
+        editor.press(12);
+        assertEquals(0, writes);
+        editor.input(42);
+        editor.input(56);
+        assertEquals("pending", editor.key(15));
+        assertEquals(0, writes);
+        editor.press(12);
+        assertEquals(-38, mount.x());
+        assertEquals(5, mount.face());
+        assertEquals(1, writes);
+    }
 }

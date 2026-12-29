@@ -7,6 +7,10 @@ plugins {
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 def side = providers.gradleProperty('rigSide').getOrElse('benchmark')
 if (!(side in ['host', 'guest', 'benchmark', 'catalogue', 'recipes', 'guides', 'controls', 'inline'])) throw new GradleException('Unknown inspection side')
+def reloadWorld = providers.gradleProperty('reloadInspection').getOrElse('')
+if (reloadWorld && (side != 'controls' || !(reloadWorld ==~ /Inspection-[0-9]+/))) {
+    throw new GradleException('Use a disposable Inspection-<timestamp> world from the controls run')
+}
 def gameFolder = project.file(side == 'benchmark' ? 'run' : "run-${side}")
 neoForge {
     version = '21.1.240'
@@ -16,6 +20,7 @@ neoForge {
             if (side != 'benchmark') {
                 gameDirectory = gameFolder
                 systemProperty 'rig.side', side
+                if (reloadWorld) systemProperty 'rig.reload', reloadWorld
                 programArguments.addAll('--username', side)
             }
             jvmArgument '-Xmx2500m'

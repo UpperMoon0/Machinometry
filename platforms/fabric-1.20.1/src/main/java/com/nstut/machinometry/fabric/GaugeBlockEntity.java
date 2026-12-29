@@ -74,6 +74,15 @@ final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge imp
         return MeasurementFormatter.gauge(kind(), reading, MeasurementFormatter.fabricUnit(kind()));
     }
 
+    @Override protected boolean supportsPort(BlockPos target, Direction face) {
+        return switch (kind()) {
+            case INVENTORY_GAUGE -> ItemStorage.SIDED.find(level, target, face) != null;
+            case TANK_GAUGE -> FluidStorage.SIDED.find(level, target, face) != null;
+            case ENERGY_GAUGE -> EnergyStorage.SIDED.find(level, target, face) != null;
+            default -> false;
+        };
+    }
+
     private GaugeReading sample() {
         if (level == null) return GaugeReading.unavailable();
         BlockPos targetPos = samplePosition(worldPosition.relative(targetDirection()));

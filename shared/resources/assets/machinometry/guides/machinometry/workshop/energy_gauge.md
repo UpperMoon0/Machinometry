@@ -22,6 +22,6 @@ Right-click to set a fill alarm. If the needle is missing, check the storage sid
 
 ## Leave the port free
 
-Select the battery socket before attaching the cable. The gauge reads stored energy. Sneak-use the Gauge Configurator on the machine face, then use it on this gauge within 30 seconds and eight blocks. Open Target to edit the coordinates and machine face. Choose Behind dial and Save target to clear the link.
+Select the battery socket before attaching the cable. The gauge reads stored energy. Right-click air with the Gauge Configurator and choose Link machine. Sneak-use the machine face, then use the tool on this gauge within 30 seconds and eight blocks. Open Target to edit the coordinates and machine face. Choose Behind dial and Save target to clear the link.
 
 <Recipe id="machinometry:energy_gauge" />

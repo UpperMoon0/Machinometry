@@ -13,6 +13,9 @@ public abstract class StorageGauge extends ProbeData implements OffsetPanel {
     private final MountSelection mount = new MountSelection();
     @Override public MountSelection mount() { return mount; }
 
+    /** Check only for the handler. Previewing a port must never enumerate its contents. */
+    protected abstract boolean supportsPort(BlockPos target, net.minecraft.core.Direction face);
+
     private int fill = -1;
     private float previous = -1;
     private long changedAt;

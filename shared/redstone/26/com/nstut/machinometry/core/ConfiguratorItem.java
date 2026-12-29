@@ -29,7 +29,11 @@ abstract class ConfiguratorItem extends Item {
 
     @Override public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
             java.util.function.Consumer<Component> lines, TooltipFlag flag) {
-        lines.accept(GaugeConfigurator.modeHint(stack));
-        lines.accept(net.minecraft.network.chat.Component.translatable("machinometry.mount.hint"));
+        GaugeConfigurator.hints(stack, lines);
+    }
+
+    @Override public void inventoryTick(ItemStack stack, net.minecraft.server.level.ServerLevel level,
+            net.minecraft.world.entity.Entity owner, net.minecraft.world.entity.EquipmentSlot slot) {
+        GaugeConfigurator.refresh(stack, level.getGameTime(), owner);
     }
 }

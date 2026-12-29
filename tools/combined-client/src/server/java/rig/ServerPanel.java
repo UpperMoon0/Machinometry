@@ -109,6 +109,18 @@ public final class ServerPanel {
         test.succeed();
     }
 
+    private static void chooseTool(GameTestHelper test, FakePlayer actor, ItemStack tool, int mode) {
+        var sky = test.absolutePos(new BlockPos(3, 20, 3));
+        actor.setPos(sky.getX() + .5, sky.getY(), sky.getZ() + .5);
+        actor.setXRot(-90);
+        actor.setItemInHand(InteractionHand.MAIN_HAND, tool);
+        actor.gameMode.useItem(actor, test.getLevel(), tool, InteractionHand.MAIN_HAND);
+        var menu = actor.containerMenu;
+        test.assertTrue(menu instanceof com.nstut.machinometry.core.ConfiguratorMenu
+                && menu.clickMenuButton(actor, mode), "Cannot select Configurator mode " + mode);
+        actor.containerMenu = actor.inventoryMenu;
+    }
+
     private static void clickTool(FakePlayer actor, ItemStack tool, BlockPos pos, boolean sneak) {
         actor.setPos(pos.getX() + .5, pos.getY() + 1, pos.getZ() + .5);
         actor.setItemInHand(InteractionHand.MAIN_HAND, tool);
@@ -116,6 +128,37 @@ public final class ServerPanel {
         var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
         actor.gameMode.useItemOn(actor, actor.level(), tool, InteractionHand.MAIN_HAND, hit);
         actor.setShiftKeyDown(false);
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 650)
+    public static void expiredSelectionCannotPaste(GameTestHelper test) {
+        var level = test.getLevel();
+        var actor = operator(test);
+        var machine = test.absolutePos(new BlockPos(2, 2, 2));
+        var source = machine.south(2);
+        var destination = machine.east(2);
+        var state = block("machinometry:inventory_gauge").defaultBlockState();
+        level.setBlockAndUpdate(machine, Blocks.BARREL.defaultBlockState());
+        level.setBlockAndUpdate(source, state);
+        level.setBlockAndUpdate(destination, state);
+        var from = ((RedstoneControl.Target) level.getBlockEntity(source)).control();
+        var to = ((RedstoneControl.Target) level.getBlockEntity(destination)).control();
+        var panel = (OffsetPanel) level.getBlockEntity(destination);
+        from.configure(">=50% south");
+        var original = to.save();
+        test.assertTrue(!original.equals(from.save()), "Wrong fixture for clipboard test");
+        var tool = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("machinometry:gauge_configurator")));
+        clickTool(actor, tool, source, true);
+        chooseTool(test, actor, tool, 4);
+        clickTool(actor, tool, machine, true);
+        test.runAfterDelay(601, () -> {
+            clickTool(actor, tool, destination, false);
+            test.assertTrue(!panel.isOffset() && original.equals(to.save()), "Expired link pasted alarm or bound machine");
+            chooseTool(test, actor, tool, 2);
+            clickTool(actor, tool, destination, false);
+            test.assertTrue(from.save().equals(to.save()), "Changing mode destroyed the copied rule");
+            test.succeed();
+        });
     }
 
     @GameTest(template = "empty", timeoutTicks = 100)
@@ -137,15 +180,23 @@ public final class ServerPanel {
         var tool = BuiltInRegistries.ITEM.get(ResourceLocation.parse("machinometry:gauge_configurator"));
         var clipboard = new ItemStack(tool);
         clickTool(actor, clipboard, source, true);
-        // Both tools carry identical data. Only the particular stack used to select
-        // the barrel should interpret the next click as a mounting instruction.
+        // Both tools carry the same copy. Only the tool in Link mode can bind a machine.
         var selector = clipboard.copy();
+        chooseTool(test, actor, selector, 4);
+        String initial = to.save();
+        clickTool(actor, selector, dest, false);
+        test.assertTrue(to.save().equals(initial), "An empty Link selection pasted a rule");
+        clickTool(actor, selector, barrel, true);
+        clickTool(actor, selector, barrel, true);
+        clickTool(actor, selector, dest, false);
+        test.assertTrue(!panel.isOffset() && to.save().equals(initial), "Cancelled selection pasted a rule");
         clickTool(actor, selector, barrel, true);
         clickTool(actor, clipboard, dest, false);
         test.assertTrue(!panel.isOffset() && to.save().equals(from.save()),
                 "A pending machine on one tool intercepted a rule paste on another");
         // Make a fresh selection, independent of whether swapping tools cancelled the first one.
         var fresh = new ItemStack(tool);
+        chooseTool(test, actor, fresh, 4);
         clickTool(actor, fresh, barrel, true);
         clickTool(actor, fresh, dest, false);
         test.assertTrue(panel.isOffset() && to.save().equals(from.save()), "Binding changed the alarm rule");
@@ -187,9 +238,68 @@ public final class ServerPanel {
             var reading = ComputerReadings.read(level.getBlockEntity(dest));
             test.assertTrue("unavailable".equals(reading.get("status")) && !reading.containsKey("valueExact"),
                     "Replacement mistaken for an unloaded machine or empty storage " + reading);
-            actor.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.PAPER));
-            clickTool(actor, fresh, dest, true);
+            chooseTool(test, actor, fresh, 6);
+            clickTool(actor, fresh, dest, false);
             test.assertTrue(!panel.isOffset(), "Failed to restore direct mount");
+            test.succeed();
+        });
+    }
+
+    // Recreate block entities from their real save data without a forced chunk unload in the test area.
+    @GameTest(template = "empty", timeoutTicks = 80)
+    public static void offsetIdentityAfterReload(GameTestHelper test) {
+        var level = test.getLevel();
+        var access = level.registryAccess();
+        var barrel = test.absolutePos(new BlockPos(2, 2, 2));
+        var first = barrel.south(2);
+        var second = barrel.east(2);
+        var gauge = block("machinometry:inventory_gauge").defaultBlockState();
+        level.setBlockAndUpdate(barrel, Blocks.BARREL.defaultBlockState());
+        level.setBlockAndUpdate(first, gauge);
+        level.setBlockAndUpdate(second, gauge);
+        var original = (BarrelBlockEntity) level.getBlockEntity(barrel);
+        original.setItem(0, new ItemStack(Items.IRON_INGOT, 13));
+        var a = (OffsetPanel) level.getBlockEntity(first);
+        var b = (OffsetPanel) level.getBlockEntity(second);
+        test.assertTrue(a.canBind(barrel, Direction.SOUTH)
+                && !original.getPersistentData().contains("machinometry:host_id"), "Preview wrote an identity");
+        test.assertTrue(a.bind(barrel, Direction.SOUTH), "First observer failed");
+        var machine = original.saveWithoutMetadata(access);
+        test.assertTrue(b.bind(barrel, Direction.EAST), "Second observer failed");
+        var dial = level.getBlockEntity(first).saveWithoutMetadata(access);
+        level.removeBlock(first, false);
+        b.mount().unloaded();
+        level.removeBlock(barrel, false);
+        level.setBlockAndUpdate(barrel, Blocks.BARREL.defaultBlockState());
+        level.getBlockEntity(barrel).loadWithComponents(machine, access);
+        level.setBlockAndUpdate(first, gauge);
+        level.getBlockEntity(first).loadWithComponents(dial, access);
+        test.runAfterDelay(12, () -> {
+            for (var pos : java.util.List.of(first, second)) {
+                var reading = ComputerReadings.read(level.getBlockEntity(pos));
+                test.assertTrue("13".equals(reading.get("valueExact")), "Lost unchanged host " + reading);
+            }
+            level.removeBlock(first, false);
+            b.mount().unloaded();
+            level.removeBlock(barrel, false);
+            level.setBlockAndUpdate(barrel, Blocks.BARREL.defaultBlockState());
+            ((BarrelBlockEntity) level.getBlockEntity(barrel)).setItem(0, new ItemStack(Items.COAL, 19));
+            level.setBlockAndUpdate(first, gauge);
+            level.getBlockEntity(first).loadWithComponents(dial, access);
+        });
+        test.runAfterDelay(24, () -> {
+            for (var pos : java.util.List.of(first, second)) {
+                var reading = ComputerReadings.read(level.getBlockEntity(pos));
+                test.assertTrue("unavailable".equals(reading.get("status")) && !reading.containsKey("valueExact"),
+                        "Replacement inherited an existing observer " + reading);
+            }
+            test.assertTrue(b.bind(barrel, Direction.EAST), "Explicit rebind failed");
+        });
+        test.runAfterDelay(36, () -> {
+            test.assertTrue("19".equals(ComputerReadings.read(level.getBlockEntity(second)).get("valueExact")),
+                    "Rebound observer did not resume");
+            test.assertTrue("unavailable".equals(ComputerReadings.read(level.getBlockEntity(first)).get("status")),
+                    "Rebinding one observer revived another");
             test.succeed();
         });
     }

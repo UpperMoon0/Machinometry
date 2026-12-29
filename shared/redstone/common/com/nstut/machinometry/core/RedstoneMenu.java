@@ -20,6 +20,10 @@ public final class RedstoneMenu extends PanelMenuBase {
         Items.REDSTONE, Items.CLOCK, Items.EMERALD
     };
     private final BlockEntity target;
+    private final Player owner;
+    private long refreshAt;
+    private int revision;
+    private boolean rejected;
     private final RedstonePanel panel;
     private final MountEditor editor;
     private final RedstoneControl control;
@@ -55,6 +59,7 @@ public final class RedstoneMenu extends PanelMenuBase {
     private RedstoneMenu(int id, Inventory inventory, BlockEntity target, RedstoneControl control) {
         super(id, inventory);
         this.target = target;
+        owner = inventory.player;
         this.control = control;
         panel = new RedstonePanel(control);
         editor = control.isFlow() ? null : editor(target, inventory.player);
@@ -74,10 +79,18 @@ public final class RedstoneMenu extends PanelMenuBase {
         if (id >= 110 && id <= 126) {
             if (editor == null || (!editor.open() && id != 124)) return false;
             editor.press(id - 110);
+            if (id == 122) {
+                revision++;
+                rejected = !"direct".equals(editor.key(15)) && !"linked".equals(editor.key(15));
+            }
             paint();
             return true;
         }
-        if (editor != null && editor.open()) return false;
+        if (editor != null && editor.open()) {
+            if (!editor.input(id)) return false;
+            paint();
+            return true;
+        }
         if (!edit.receive(id, control)) return false;
         target.setChanged();
         paint();
@@ -90,11 +103,70 @@ public final class RedstoneMenu extends PanelMenuBase {
         paint();
     }
 
+    @Override public void broadcastChanges() {
+        if (editor != null && editor.open() && owner.level().getGameTime() >= refreshAt && stillValid(owner)) {
+            preview();
+        }
+        super.broadcastChanges();
+    }
+
+    private void preview() {
+        var level = owner.level();
+        refreshAt = level.getGameTime() + 10;
+        var pos = new net.minecraft.core.BlockPos(editor.x(), editor.y(), editor.z());
+        var origin = target.getBlockPos();
+        String status = editor.key(15);
+        ItemStack icon = new ItemStack(Items.BARRIER);
+        Component name = Component.translatable("machinometry.mount.ui.unknown");
+        String problem = null;
+        String measurement = "";
+        if (pos.equals(origin)) problem = "self";
+        else if (!MountSelection.within(origin.getX(), origin.getY(), origin.getZ(),
+                pos.getX(), pos.getY(), pos.getZ())) problem = "range";
+        else if (!level.hasChunkAt(pos)) problem = "unloaded";
+        else if (!level.mayInteract(owner, pos)) problem = "protected";
+        else {
+            var state = level.getBlockState(pos);
+            if (state.isAir()) problem = "empty";
+            else {
+                name = state.getBlock().getName();
+                var item = new ItemStack(state.getBlock());
+                if (!item.isEmpty()) icon = item;
+                if (level.getBlockEntity(pos) == null) problem = "incompatible";
+                else if (("pending".equals(status) || "failed".equals(status))
+                        && !((com.nstut.machinometry.api.OffsetPanel)target).canBind(pos,
+                        net.minecraft.core.Direction.values()[editor.side()])) problem = "incompatible";
+            }
+        }
+        if (!"changed".equals(status) && !"invalid".equals(status) && !"pendingDirect".equals(status)) {
+            if (problem != null) status = problem;
+            else if ("linked".equals(status) || "direct".equals(status)) {
+                var data = com.nstut.machinometry.api.ComputerReadings.read(target);
+                if (data != null && Boolean.TRUE.equals(data.get("available"))) {
+                    status = "direct".equals(status) ? "directLive" : "live";
+                    measurement = String.valueOf(data.get("displayValueExact"));
+                    // An empty item slot can advertise 99 while most stacks cap at 64 or less.
+                    // Do not present a sum of slot limits as usable inventory space.
+                    if (!"machinometry:inventory_gauge".equals(data.get("id")) && data.containsKey("capacityExact"))
+                        measurement += " / " + data.get("capacityExact");
+                    measurement += " " + data.get("displayUnit");
+                } else {
+                    status = data != null && "warming_up".equals(data.get("status")) ? "warming" : "waiting";
+                }
+            }
+        }
+        label(icon, Component.translatable("machinometry.mount.ui.block", name));
+        getContainer().setItem(11, icon);
+        var badge = new ItemStack(Items.PAPER);
+        label(badge, Component.translatable("machinometry.mount.ui." + status, (rejected ? "error" : "ok") + revision, measurement));
+        getContainer().setItem(15, badge);
+    }
+
     private void paint() {
         for (int i = 0; i < ICONS.length; i++) {
             if (editor != null) getContainer().setItem(i, ItemStack.EMPTY);
             if (editor != null && (editor.open() || i == 14)) {
-                if (editor.key(i) != null) {
+                if (i != 11 && i != 15 && editor.key(i) != null) {
                     String key = "machinometry.mount.ui." + editor.key(i);
                     ItemStack icon = new ItemStack(i == 12 ? Items.EMERALD : i == 14 ? Items.COMPASS : Items.PAPER);
                     label(icon, Component.translatable(key, editor.value(i)));
@@ -107,6 +179,7 @@ public final class RedstoneMenu extends PanelMenuBase {
             label(item, Component.translatable("machinometry.redstone." + i, panel.label(i)));
             getContainer().setItem(i, item);
         }
+        if (editor != null && editor.open()) preview();
     }
 
     private static MountEditor editor(BlockEntity target, Player owner) {

@@ -77,9 +77,21 @@ public final class MountEditor {
         status = direct ? "pendingDirect" : valid() ? "pending" : "range";
     }
 
-    private int x() { return origin[0] + delta[0]; }
-    private int y() { return origin[1] + delta[1]; }
-    private int z() { return origin[2] + delta[2]; }
+    // While editing, IDs 0..50 encode an absolute signed offset per axis.
+    // This fits the signed-byte menu protocol and avoids replaying incremental clicks.
+    public boolean input(int id) {
+        if (!open || id < 0 || id > 56) return false;
+        if (id < 51) delta[id / 17] = id % 17 - 8;
+        else face = id - 51;
+        direct = false;
+        status = valid() ? "pending" : "range";
+        return true;
+    }
+
+    int side() { return face; }
+    int x() { return origin[0] + delta[0]; }
+    int y() { return origin[1] + delta[1]; }
+    int z() { return origin[2] + delta[2]; }
 
     public String key(int slot) {
         if (!open) return slot == 14 ? "target" : null;
@@ -90,7 +102,7 @@ public final class MountEditor {
             case 12: return "save";
             case 13: return "behind";
             case 14: return "back";
-            case 15: return status;
+            case 15: return saved.equals(panel.mount().save()) ? status : "changed";
             case 16: return "origin";
             default: return slot < 9 ? "axis" + slot : null;
         }

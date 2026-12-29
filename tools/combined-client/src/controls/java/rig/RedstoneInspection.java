@@ -44,6 +44,10 @@ public final class RedstoneInspection {
         var mc = Minecraft.getInstance();
         var server = mc.getSingleplayerServer();
         if (mc.player == null || mc.level == null || server == null) return;
+        if (System.getProperty("rig.reload", "").matches("Inspection-[0-9]+")) {
+            checkReload(mc, server);
+            return;
+        }
         // A slow software renderer may run several client ticks between layout passes.
         if (!rendered) return;
         rendered = false;
@@ -217,6 +221,7 @@ public final class RedstoneInspection {
                 level.setBlockAndUpdate(target, BuiltInRegistries.BLOCK.get(
                         ResourceLocation.parse("machinometry:inventory_gauge")).defaultBlockState());
                 level.setBlockAndUpdate(target.east(2), net.minecraft.world.level.block.Blocks.BARREL.defaultBlockState());
+                level.setBlockAndUpdate(target.west(2), net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
                 var panel = (com.nstut.machinometry.api.OffsetPanel) level.getBlockEntity(target);
                 if (!panel.bind(target.east(2), Direction.NORTH)) throw new AssertionError("Missing target");
                 var held = new ItemStack(net.minecraft.world.item.Items.IRON_INGOT);
@@ -225,7 +230,7 @@ public final class RedstoneInspection {
                         new BlockHitResult(target.getCenter(), Direction.NORTH, target, false));
             }).join();
         }
-        if (tick == 345 || tick == 358 || tick == 365 || tick == 375 || tick == 385 || tick == 395) {
+        if (tick == 345 || tick == 358 || tick == 360 || tick == 365 || tick == 370 || tick == 375 || tick == 385 || tick == 395) {
             if (!(mc.screen instanceof UiScreen ui)) throw new AssertionError("Missing mount editor");
             var all = new ArrayList<UIComponent>();
             collect(ui.uiRuntime().root(), all);
@@ -233,7 +238,19 @@ public final class RedstoneInspection {
                 case 345 -> click(ui, all, "Target");
                 case 358 -> Screenshot.grab(mc.gameDirectory, "target.png", mc.getMainRenderTarget(),
                         message -> System.out.println("RIG " + message));
-                case 365 -> click(ui, all, "Change face");
+                case 360 -> {
+                    var axes = all.stream().filter(TextField.class::isInstance).map(TextField.class::cast).toList();
+                    if (axes.size() != 3 || !"2".equals(axes.getFirst().getValue()))
+                        throw new AssertionError("Target offset did not load");
+                    axes.getFirst().setValue("-2");
+                }
+                case 370 -> {
+                    if (!mc.player.containerMenu.getSlot(11).getItem().is(net.minecraft.world.item.Items.CHEST))
+                        throw new AssertionError("Target icon did not change");
+                    Screenshot.grab(mc.gameDirectory, "target-draft.png", mc.getMainRenderTarget(),
+                            message -> System.out.println("RIG " + message));
+                }
+                case 365 -> click(ui, all, "East");
                 case 375 -> click(ui, all, "Save target");
                 case 385 -> click(ui, all, "Back");
                 case 395 -> click(ui, all, "Cancel");
@@ -242,7 +259,7 @@ public final class RedstoneInspection {
         if (tick == 405) {
             server.submit(() -> {
                 var panel = (com.nstut.machinometry.api.OffsetPanel) server.overworld().getBlockEntity(target);
-                if (!panel.isOffset() || panel.mount().face() != Direction.EAST.ordinal())
+                if (!panel.isOffset() || panel.mount().x() != target.getX() - 2 || panel.mount().face() != Direction.EAST.ordinal())
                     throw new AssertionError("Target edit was lost");
             }).join();
             mc.stop();
@@ -261,5 +278,36 @@ public final class RedstoneInspection {
             throw new AssertionError("Clipped button " + label);
         ui.mouseClicked(x, y, 0);
         ui.mouseReleased(x, y, 0);
+    }
+
+    private static void checkReload(Minecraft mc, net.minecraft.server.MinecraftServer server) {
+        int tick = ++ticks;
+        if (tick == 40) server.submit(() -> {
+            var world = server.overworld();
+            var pos = server.getPlayerList().getPlayers().getFirst().blockPosition().north(3).above();
+            var panel = (com.nstut.machinometry.api.OffsetPanel) world.getBlockEntity(pos);
+            if (panel == null || !panel.isOffset() || panel.mount().x() != pos.getX()-2 ||
+                    panel.mount().face() != Direction.EAST.ordinal() || !panel.canSample(pos.west(2)))
+                throw new AssertionError("Link failed after restart " + pos);
+            System.out.println("RIG RESTART OK " + pos);
+            target = new BlockPos(1039, 71, 1024);
+            world.setBlockAndUpdate(target,world.getBlockState(pos));
+            world.setBlockAndUpdate(target.east(),net.minecraft.world.level.block.Blocks.BARREL.defaultBlockState());
+            var remote = (com.nstut.machinometry.api.OffsetPanel)world.getBlockEntity(target);
+            if (!remote.bind(target.east(),Direction.NORTH)) throw new AssertionError("Could not bind");
+        }).join();
+        if (tick > 40 && tick % 20 == 0 && server.submit(() -> {
+            var world = server.overworld();
+            if (world.hasChunkAt(target) || world.hasChunkAt(target.east())) return false;
+            System.out.println("RIG BOTH CHUNKS UNLOADED");
+            world.setBlockAndUpdate(target.east(),net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            world.setBlockAndUpdate(target.east(),net.minecraft.world.level.block.Blocks.BARREL.defaultBlockState());
+            var restored = (com.nstut.machinometry.api.OffsetPanel)world.getBlockEntity(target);
+            if (restored == null || !restored.isOffset() || restored.canSample(target.east()))
+                throw new AssertionError("Replacement inherited old link");
+            System.out.println("RIG REPLACEMENT REJECTED");
+            return true;
+        }).join()) mc.stop();
+        if (tick > 900) throw new AssertionError("Timed out waiting for natural unload");
     }
 }

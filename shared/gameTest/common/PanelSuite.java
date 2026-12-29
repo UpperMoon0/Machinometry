@@ -54,7 +54,14 @@ final class PanelSuite {
         var panel = (com.nstut.machinometry.api.OffsetPanel) world.getBlockEntity(display);
         test.assertTrue(!panel.bind(display, Direction.NORTH) && !panel.bind(display.east(9), Direction.WEST),
                 "accepted a self or distant target");
+        test.assertTrue(panel.canBind(pos, Direction.UP) && !panel.isOffset(), "preview changed the saved target");
         test.assertTrue(panel.bind(pos, Direction.UP), "occupied port was inaccessible");
+        var incompatible = display.above();
+        world.setBlockAndUpdate(incompatible, Blocks.ENCHANTING_TABLE.defaultBlockState());
+        String saved = panel.mount().save();
+        test.assertTrue(world.getBlockEntity(incompatible) != null && !panel.canBind(incompatible, Direction.DOWN)
+                && !panel.bind(incompatible, Direction.DOWN) && saved.equals(panel.mount().save()),
+                "a non-inventory block entity replaced the saved target");
         ((BarrelBlockEntity) world.getBlockEntity(pos)).setItem(0, new ItemStack(Items.COAL, 23));
         test.runAfterDelay(12, () -> {
             var reading = ComputerReadings.read(world.getBlockEntity(display));

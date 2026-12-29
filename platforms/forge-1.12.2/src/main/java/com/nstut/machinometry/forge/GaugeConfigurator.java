@@ -30,6 +30,13 @@ public final class GaugeConfigurator extends Item {
         }
     }
 
+    private static final String ACTION = "MachinometryAction", PREVIEW = "MachinometrySelection", UNTIL = "MachinometryUntil";
+
+    private static String action(ItemStack stack) {
+        String value = stack.hasTagCompound() ? stack.getTagCompound().getString(ACTION) : "";
+        return value.equals("link") || value.equals("unlink") ? value : "copy";
+    }
+
     private static final String KEY = "MachinometryRule";
 
     GaugeConfigurator() {
@@ -53,6 +60,9 @@ public final class GaugeConfigurator extends Item {
     }
 
     @Override public String getItemStackDisplayName(ItemStack stack) {
+        if (!action(stack).equals("copy"))
+            return new TextComponentTranslation("machinometry.configurator.mode.label", super.getItemStackDisplayName(stack),
+                    new TextComponentTranslation("machinometry.selector." + action(stack))).getUnformattedText();
         String data = read(stack);
         String key = RedstoneControl.copiedType(data);
         String name = key.isEmpty() ? super.getItemStackDisplayName(stack) :
@@ -63,9 +73,26 @@ public final class GaugeConfigurator extends Item {
 
     @Override public void addInformation(ItemStack stack, World world, java.util.List<String> lines,
             net.minecraft.client.util.ITooltipFlag flag) {
-        lines.add(new TextComponentTranslation("machinometry.mount.hint").getUnformattedText());
-        lines.add(new TextComponentTranslation(RedstoneControl.legacyCopy(read(stack))
-                ? "machinometry.configurator.mode.recopy" : "machinometry.configurator.mode.cycle").getUnformattedText());
+        String mode = action(stack);
+        lines.add(new TextComponentTranslation("machinometry.selector." + mode + ".help").getUnformattedText());
+        if (mode.equals("link") && world != null) {
+            String[] parts = stack.getTagCompound().getString(PREVIEW).split("[|]");
+            long remaining = stack.getTagCompound().getLong(UNTIL) - world.getTotalWorldTime();
+            if (parts.length == 3 && remaining > 0 && remaining <= 600) {
+                lines.add(new TextComponentTranslation("machinometry.selector.selection",
+                        new TextComponentTranslation(parts[0]), parts[1], parts[2]).getUnformattedText());
+                lines.add(new TextComponentTranslation("machinometry.selector.remaining", (remaining + 19) / 20).getUnformattedText());
+            }
+        }
+        if (!mode.equals("copy")) {
+            String key = RedstoneControl.copiedType(read(stack));
+            if (!key.isEmpty()) {
+                lines.add(new TextComponentTranslation("machinometry.selector.source",
+                        new TextComponentTranslation("tile." + key + ".name")).getUnformattedText());
+                lines.add(mode(read(stack)).getUnformattedText());
+            }
+        }
+        lines.add(new TextComponentTranslation("machinometry.selector.cycle").getUnformattedText());
     }
 
     @Override public ActionResult<ItemStack> onItemRightClick(World level, EntityPlayer player, EnumHand hand) {
@@ -75,7 +102,15 @@ public final class GaugeConfigurator extends Item {
             return new ActionResult<>(EnumActionResult.PASS, stack);
         if (!level.isRemote) {
             String data = read(stack);
-            if (RedstoneControl.legacyCopy(data)) {
+            if (!player.isSneaking()) {
+                String current = action(stack);
+                String next = current.equals("copy") ? "link" : current.equals("link") ? "unlink" : "copy";
+                selections.remove(stack);
+                if (!stack.hasTagCompound()) stack.setTagCompound(new net.minecraft.nbt.NBTTagCompound());
+                stack.getTagCompound().setString(ACTION, next);
+                stack.getTagCompound().setString(PREVIEW, "");
+                player.sendStatusMessage(new TextComponentTranslation("machinometry.selector." + next + ".help"), true);
+            } else if (RedstoneControl.legacyCopy(data)) {
                 player.sendStatusMessage(new TextComponentTranslation("machinometry.configurator.mode.recopy"), true);
             } else {
                 String next = RedstoneControl.withRelativeMode(data, !RedstoneControl.relativeMode(data));
@@ -94,30 +129,46 @@ public final class GaugeConfigurator extends Item {
         if (player.isSpectator() || !player.capabilities.allowEdit || !level.isBlockModifiable(player, pos))
             return EnumActionResult.FAIL;
         if (!level.isRemote) {
+            String mode = action(stack);
             Pending pending = selections.remove(stack);
-            if (pending != null && (pending.owner.get() != player || pending.expires < level.getTotalWorldTime()))
+            if (mode.equals("link")) stack.getTagCompound().setString(PREVIEW, "");
+            if (pending != null && (pending.owner.get() != player || pending.expires <= level.getTotalWorldTime()))
                 pending = null;
             if (!(entity instanceof RedstoneControl.Target)) {
+                if (!mode.equals("link")) {
+                    player.sendStatusMessage(new TextComponentTranslation("machinometry.selector.cycleLink"), true);
+                    return EnumActionResult.SUCCESS;
+                }
 
                 if (pending != null && pending.source.get() == entity && pending.face == face) {
                     player.sendStatusMessage(new TextComponentTranslation("machinometry.mount.cancel"), true);
                 } else {
                     selections.put(stack, new Pending(player, entity, face, level.getTotalWorldTime()));
+                    stack.getTagCompound().setString(PREVIEW, level.getBlockState(pos).getBlock().getTranslationKey() + ".name"
+                            + "|" + pos.getX() + ", " + pos.getY() + ", " + pos.getZ() + "|" + face);
+                    stack.getTagCompound().setLong(UNTIL, level.getTotalWorldTime() + 600);
                     player.sendStatusMessage(new TextComponentTranslation("machinometry.mount.select",
                             level.getBlockState(pos).getBlock().getLocalizedName(),
                             pos.getX() + ", " + pos.getY() + ", " + pos.getZ(), face.toString()), true);
                 }
                 return EnumActionResult.SUCCESS;
             }
-            if (player.isSneaking() && entity instanceof ProbeBlockEntity && !((ProbeBlockEntity) entity).control().isFlow()
-                    && player.getHeldItemOffhand().getItem() == net.minecraft.init.Items.PAPER) {
+            if (!mode.equals("copy") && (!(entity instanceof ProbeBlockEntity) || ((ProbeBlockEntity) entity).control().isFlow())) {
+                player.sendStatusMessage(new TextComponentTranslation("machinometry.selector.inline"), true);
+                return EnumActionResult.SUCCESS;
+            }
+            if (mode.equals("unlink")) {
                 ((ProbeBlockEntity) entity).mount().load("");
                 ((ProbeBlockEntity) entity).mountChanged();
                 entity.markDirty();
                 player.sendStatusMessage(new TextComponentTranslation("machinometry.mount.direct"), true);
                 return EnumActionResult.SUCCESS;
             }
-            if (pending != null && !player.isSneaking()) {
+            if (mode.equals("link")) {
+                if (pending == null) {
+                    player.sendStatusMessage(new TextComponentTranslation("machinometry.selector.pick"), true);
+                    return EnumActionResult.SUCCESS;
+                }
                 TileEntity source = pending.source.get();
                 boolean bound = entity instanceof ProbeBlockEntity && source != null && source.getWorld() == level
                         && level.isBlockLoaded(source.getPos())
