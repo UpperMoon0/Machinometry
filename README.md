@@ -30,20 +30,20 @@ Look closely at an idle dial to see the instrument name. When a reading becomes 
 
 ## Installation
 
-Development builds are available for testing. Choose the same Minecraft
+Choose one [release JAR](https://github.com/UpperMoon0/Machinometry/releases) for your loader. Use the same Minecraft
 version and loader for the server and all clients. Fabric requires Fabric
 API and Team Reborn Energy. No public CurseForge release is available yet.
 
 | Minecraft | Fabric | Forge | NeoForge | Java |
 | --- | --- | --- | --- | --- |
-| 1.12.2 | — | Candidate | — | 8 |
-| 1.16.5 | — | Candidate | — | 8 |
-| 1.20.1 | Candidate | Candidate | — | 17 |
-| 1.21.1 | Candidate | — | Candidate | 21 |
-| 26.1.2 | Candidate | — | Candidate | 25 |
-| 26.2 | Candidate | — | Candidate | 25 |
+| 1.12.2 | — | 0.1.0 | — | 8 |
+| 1.16.5 | — | 0.1.0 | — | 8 |
+| 1.20.1 | 0.1.0 | 0.1.0 | — | 17 |
+| 1.21.1 | 0.1.0 | — | 0.1.0 | 21 |
+| 26.1.2 | 0.1.0 | — | 0.1.0 | 25 |
+| 26.2 | 0.1.0 | — | 0.1.0 | 25 |
 
-A candidate is a build for testing. Check the add-on's own table before
+Check the add-on's own table before
 installing it. Upstream loader support and available measurements vary.
 Fabric fluid readings use droplets (81,000 per bucket) and Fabric energy
 readings use Team Reborn units. Legacy Forge displays differ from modern
