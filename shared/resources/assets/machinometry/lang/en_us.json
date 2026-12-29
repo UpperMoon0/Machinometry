@@ -218,7 +218,7 @@
   "machinometry.panel.done": "Done",
   "machinometry.panel.connect": "%s is off. Click to send the alarm to this side.",
   "machinometry.panel.disconnect": "%s is on. Click to disconnect this side.",
-  "machinometry.panel.help.alarm": "Enable the redstone alarm. Turning it off leaves the comparator active.",
+  "machinometry.panel.help.alarm": "Toggle the redstone alarm on the selected sides. The comparator stays active when the alarm is off.",
   "machinometry.panel.help.condition": "Choose how to compare the reading with the threshold.",
   "machinometry.panel.help.threshold": "The value that triggers the alarm. Use 0 to 100 for percent or a signed number in native units.",
   "machinometry.panel.help.units": "Compare a percentage of full scale or the actual reading in its own units.",

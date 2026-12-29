@@ -1,6 +1,7 @@
 package com.nstut.machinometry.core;
 
 import com.nstut.machinometry.api.MeasurementProfile;
+import com.nstut.openui.api.ButtonWidget;
 import com.nstut.openui.api.UIComponent;
 import com.nstut.openui.controls.IconWidget;
 import com.nstut.openui.controls.TextField;
@@ -183,6 +184,20 @@ public final class RedstoneScreen extends InstrumentScreen {
         button.content(Ui.row(Ui.spacer().width(1), check, Ui.text(label).nowrap().ellipsis().flex())
                 .gap(5).align(Alignment.CENTER));
         return button.height(20).flex();
+    }
+
+    private UIComponent alarmButton() {
+        var label = msg("alarm");
+        var button = new ButtonWidget(label) {
+            // Label, padding and switch share one hover and keyboard target.
+            @Override public UIComponent hitTest(int x, int y) {
+                return super.hitTest(x, y) == null ? null : this;
+            }
+        };
+        button.content(Ui.row(Ui.text(label).nowrap(), Ui.toggle(enabled).focusable(false).width(22).height(10))
+                .gap(5).align(Alignment.CENTER));
+        button.setActive(enabled.get());
+        return button.onPress(() -> enabled.set(!enabled.get())).outline().height(18).tooltip(tip("alarm"));
     }
 
     private UIComponent outputs() {
@@ -511,7 +526,7 @@ public final class RedstoneScreen extends InstrumentScreen {
         }
         var header = Ui.row(Ui.icon(gauge), Ui.heading(instrument).nowrap().ellipsis().flex(),
                 hasTarget ? Ui.button(msg("target"), this::enterTarget).outline().height(18).tooltip(tip("target")) : Ui.spacer().width(0),
-                Ui.text(msg("alarm")).tooltip(tip("alarm")), Ui.toggle(enabled).tooltip(tip("alarm")), themeButton()).gap(7).align(Alignment.CENTER);
+                alarmButton(), themeButton()).gap(7).align(Alignment.CENTER);
         var body = Ui.column(header, Ui.divider()).gap(gap);
         if (renderedEnabled) {
             body.addChild(binary() ? stateCondition() : Ui.row(field("condition", comparison),

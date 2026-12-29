@@ -83,8 +83,14 @@ public final class RedstoneInspection {
                         message -> System.out.println("RIG " + message));
                 var toggle = all.stream().filter(com.nstut.openui.controls.SwitchControl.class::isInstance)
                         .findFirst().orElseThrow();
-                ui.mouseClicked(toggle.getX()+4, toggle.getY()+4, 0);
-                ui.mouseReleased(toggle.getX()+4, toggle.getY()+4, 0);
+                var alarm = all.stream().filter(ButtonWidget.class::isInstance).map(ButtonWidget.class::cast)
+                        .filter(b -> b.getLabel().getString().equals("Alarm")).findFirst().orElseThrow();
+                int x = tick == 102 ? alarm.getX() + 6 : toggle.getX() + 4;
+                int y = alarm.getY() + alarm.getHeight() / 2;
+                if (ui.uiRuntime().root().hitTest(x, y) != alarm || alarm.tooltip() == null)
+                    throw new AssertionError("Alarm label and switch must share one button");
+                ui.mouseClicked(x, y, 0);
+                ui.mouseReleased(x, y, 0);
             } else {
                 if (tick == 96) numbers.get(2).setValue("12");
                 if (tick == 100 && !numbers.get(2).getValue().equals("12"))
