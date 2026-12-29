@@ -13,6 +13,9 @@ import com.simibubi.create.content.trains.display.FlapDisplayBlockEntity;
 import com.nstut.machinometry.api.ProbeBlock;
 import com.nstut.machinometry.api.ProbeBlockEntity;
 import com.nstut.machinometry.api.ComputerReadings;
+import com.nstut.machinometry.api.MeasurementProfile;
+import com.nstut.machinometry.api.OffsetPanel;
+import com.nstut.machinometry.core.RedstoneControl;
 import com.nstut.machinometry.core.RedstoneMenu;
 import com.nstut.machinometry.neoforge.MachinometryNeoForge.FlowMeterBlockEntity;
 import mekanism.common.lib.transmitter.TransmissionType;
@@ -106,6 +109,63 @@ public final class ServerPanel {
         test.succeed();
     }
 
+    private static void clickTool(FakePlayer actor, ItemStack tool, BlockPos pos, boolean sneak) {
+        actor.setPos(pos.getX() + .5, pos.getY() + 1, pos.getZ() + .5);
+        actor.setItemInHand(InteractionHand.MAIN_HAND, tool);
+        actor.setShiftKeyDown(sneak);
+        var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        actor.gameMode.useItemOn(actor, actor.level(), tool, InteractionHand.MAIN_HAND, hit);
+        actor.setShiftKeyDown(false);
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void separateConfiguratorTools(GameTestHelper test) {
+        var level = test.getLevel();
+        var actor = operator(test);
+        var barrel = test.absolutePos(new BlockPos(2, 2, 2));
+        var source = barrel.south(2);
+        var dest = barrel.east(2);
+        level.setBlockAndUpdate(barrel, Blocks.BARREL.defaultBlockState());
+        ((BarrelBlockEntity) level.getBlockEntity(barrel)).setItem(0, new ItemStack(Items.COAL, 23));
+        var state = block("machinometry:inventory_gauge").defaultBlockState();
+        level.setBlockAndUpdate(source, state);
+        level.setBlockAndUpdate(dest, state);
+        var from = ((RedstoneControl.Target) level.getBlockEntity(source)).control();
+        var to = ((RedstoneControl.Target) level.getBlockEntity(dest)).control();
+        var panel = (OffsetPanel) level.getBlockEntity(dest);
+        from.configure(">=5 east");
+        var tool = BuiltInRegistries.ITEM.get(ResourceLocation.parse("machinometry:gauge_configurator"));
+        var clipboard = new ItemStack(tool);
+        clickTool(actor, clipboard, source, true);
+        // Both tools carry identical data. Only the particular stack used to select
+        // the barrel should interpret the next click as a mounting instruction.
+        var selector = clipboard.copy();
+        clickTool(actor, selector, barrel, true);
+        clickTool(actor, clipboard, dest, false);
+        test.assertTrue(!panel.isOffset() && to.save().equals(from.save()),
+                "A pending machine on one tool intercepted a rule paste on another");
+        // Make a fresh selection, independent of whether swapping tools cancelled the first one.
+        var fresh = new ItemStack(tool);
+        clickTool(actor, fresh, barrel, true);
+        clickTool(actor, fresh, dest, false);
+        test.assertTrue(panel.isOffset() && to.save().equals(from.save()), "Binding changed the alarm rule");
+        test.runAfterDelay(12, () -> {
+            var reading = ComputerReadings.read(level.getBlockEntity(dest));
+            test.assertTrue("23".equals(reading.get("valueExact")), "Failed remote barrel read " + reading);
+            level.removeBlock(barrel, false);
+            level.setBlockAndUpdate(barrel, Blocks.BARREL.defaultBlockState());
+        });
+        test.runAfterDelay(24, () -> {
+            var reading = ComputerReadings.read(level.getBlockEntity(dest));
+            test.assertTrue("unavailable".equals(reading.get("status")) && !reading.containsKey("valueExact"),
+                    "Replacement mistaken for an unloaded machine or empty storage " + reading);
+            actor.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.PAPER));
+            clickTool(actor, fresh, dest, true);
+            test.assertTrue(!panel.isOffset(), "Failed to restore direct mount");
+            test.succeed();
+        });
+    }
+
     @GameTest(template = "empty", timeoutTicks = 600)
     public static void receiverMasks(GameTestHelper test) {
         var level = test.getLevel();
@@ -182,7 +242,9 @@ public final class ServerPanel {
             var state = BuiltInRegistries.BLOCK.get(id).defaultBlockState();
             level.setBlockAndUpdate(pos, state);
             var source = ((com.nstut.machinometry.core.RedstoneControl.Target) level.getBlockEntity(pos)).control();
+            test.assertTrue(MeasurementProfile.registered(id.toString()), "Undeclared measurement profile " + id);
             var snapshot = ComputerReadings.read(level.getBlockEntity(pos));
+            test.assertTrue(id.toString().equals(snapshot.get("id")), "Mismatched instrument " + id);
             for (var key : java.util.List.of("mount", "scope", "direction", "measurement", "estimated", "displayUnit"))
                 test.assertTrue(snapshot.containsKey(key), "Missing " + key + " on " + id);
             boolean inline = "flow".equals(snapshot.get("kind"));
@@ -549,31 +611,12 @@ public final class ServerPanel {
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void chemicalDisplayBoard(GameTestHelper test) {
         var board = new BlockPos(2, 2, 2);
-        var motor = board.west().south();
         var tank = new BlockPos(3, 2, 5);
         var dial = tank.north();
-        var link = dial.above();
-        for (int x = 0; x < 4; x++) {
-            test.setBlock(board.east(x), block("create:display_board").defaultBlockState()
-                    .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH));
-        }
-        test.setBlock(board.west(), block("create:cogwheel").defaultBlockState()
-                .setValue(BlockStateProperties.AXIS, Direction.Axis.Z));
-        test.setBlock(motor, block("create:creative_motor").defaultBlockState()
-                .setValue(BlockStateProperties.FACING, Direction.NORTH));
         test.setBlock(tank, block("mekanism:basic_chemical_tank"));
         test.setBlock(dial, block("machinometry_mekanism:chemical_tank").defaultBlockState()
                 .setValue(ProbeBlock.FACING, Direction.NORTH));
-        test.setBlock(link, block("create:display_link").defaultBlockState()
-                .setValue(BlockStateProperties.FACING, Direction.UP));
-        test.runAfterDelay(5, () -> {
-            CreativeMotorBlockEntity drive = test.getBlockEntity(motor);
-            drive.generatedSpeed.setValue(64);
-            DisplayLinkBlockEntity transmitter = test.getBlockEntity(link);
-            transmitter.target(test.absolutePos(board));
-            transmitter.activeSource = instrumentSource(test);
-            test.assertTrue(transmitter.getSourcePosition().equals(test.absolutePos(dial)), "Display Link faces away");
-        });
+        installDisplay(test, board, dial);
         // Only the upstream Display Link's passive refresh may update the board.
         test.runAfterDelay(65, () -> {
             boardText(test, board, "0 mB");
@@ -586,6 +629,70 @@ public final class ServerPanel {
         test.runAfterDelay(155, () -> {
             boardText(test, board, "--");
             test.succeed();
+        });
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 400)
+    public static void rollingFlowBoard(GameTestHelper test) {
+        var board = new BlockPos(2, 2, 2);
+        var dial = new BlockPos(3, 2, 4);
+        var pos = test.absolutePos(dial);
+        var level = test.getLevel();
+        test.setBlock(dial.south(), block("mekanism:basic_fluid_tank"));
+        test.setBlock(dial, block("machinometry:fluid_flow_meter").defaultBlockState()
+                .setValue(ProbeBlock.FACING, Direction.SOUTH));
+        installDisplay(test, board, dial);
+        paper(test, operator(test), pos, "window=10s >=50% scale=0.6 west");
+        test.runAfterDelay(100, () -> {
+            boardText(test, board, "--");
+            checkRate(test, pos, "...");
+            verifyOutput(test, pos, 0, null);
+            var input = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, Direction.NORTH);
+            test.assertTrue(input != null && input.fill(new FluidStack(Fluids.WATER, 3), FluidAction.EXECUTE) == 3,
+                    "Tank did not accept test burst");
+        });
+        // The Display Link refreshes asynchronously. Sample in the middle of each plateau.
+        test.runAfterDelay(260, () -> {
+            var meter = (FlowMeterBlockEntity) level.getBlockEntity(pos);
+            var sample = ComputerReadings.read(meter);
+            test.assertTrue("0".equals(sample.get("valueExact")) && "0.3".equals(sample.get("displayValueExact"))
+                    && "0.6".equals(sample.get("outputScaleExact")) && "mB/s".equals(sample.get("displayUnit"))
+                    && Long.valueOf(level.getGameTime() - 1).equals(sample.get("sampleTick"))
+                    && Long.valueOf(level.getGameTime() - 200).equals(sample.get("windowStartTick")),
+                    "Unexpected rolling snapshot " + sample);
+            test.assertTrue(meter.readout().contains("0.30 mB/s (10s)"), "Incorrect inspection " + meter.readout());
+            checkRate(test, pos, "0.30 mB/s");
+            boardText(test, board, "0.3 mB/s");
+            verifyOutput(test, pos, 7, Direction.WEST);
+        });
+        test.runAfterDelay(370, () -> {
+            checkRate(test, pos, "0 mB/s");
+            boardText(test, board, "0.0 mB/s");
+            verifyOutput(test, pos, 0, null);
+            test.succeed();
+        });
+    }
+
+    private static void installDisplay(GameTestHelper test, BlockPos board, BlockPos dial) {
+        var motor = board.west().south();
+        var link = dial.above();
+        for (int x = 0; x < 4; x++) {
+            test.setBlock(board.east(x), block("create:display_board").defaultBlockState()
+                    .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH));
+        }
+        test.setBlock(board.west(), block("create:cogwheel").defaultBlockState()
+                .setValue(BlockStateProperties.AXIS, Direction.Axis.Z));
+        test.setBlock(motor, block("create:creative_motor").defaultBlockState()
+                .setValue(BlockStateProperties.FACING, Direction.NORTH));
+        test.setBlock(link, block("create:display_link").defaultBlockState()
+                .setValue(BlockStateProperties.FACING, Direction.UP));
+        test.runAfterDelay(5, () -> {
+            CreativeMotorBlockEntity drive = test.getBlockEntity(motor);
+            drive.generatedSpeed.setValue(64);
+            DisplayLinkBlockEntity transmitter = test.getBlockEntity(link);
+            transmitter.target(test.absolutePos(board));
+            transmitter.activeSource = instrumentSource(test);
+            test.assertTrue(transmitter.getSourcePosition().equals(test.absolutePos(dial)), "Display Link faces away");
         });
     }
 

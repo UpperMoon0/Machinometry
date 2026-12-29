@@ -16,6 +16,12 @@ import net.minecraft.world.*;
 import net.minecraft.world.server.ServerWorld;
 
 public class ProbeBlock extends Block {
+    /** Override for multipart hosts. Return the stable part instance on this face, or null when absent. */
+    public Object sampleIdentity(net.minecraft.world.server.ServerWorld level, net.minecraft.util.math.BlockPos target, net.minecraft.util.Direction face) {
+        return level.getBlockEntity(target);
+    }
+
+
     public static final java.util.List<Block> BLOCKS = new java.util.ArrayList<>();
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;

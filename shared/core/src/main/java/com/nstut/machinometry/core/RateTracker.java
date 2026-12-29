@@ -117,6 +117,9 @@ public final class RateTracker {
         return ticks == 20 ? second.completedRate() : tenSeconds.completedRate();
     }
 
+    /** Number of consecutive completed buckets retained for the longest window. */
+    public int retainedTicks() { return tenSeconds.samples; }
+
     public long lastTick() { return lastTick; }
     public long total() { return total; }
     public long peakTick() { return peakTick; }

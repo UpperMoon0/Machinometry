@@ -1,6 +1,7 @@
 package com.nstut.machinometry.api;
 
 import com.nstut.machinometry.core.GaugeReading;
+import com.nstut.machinometry.core.MountSelection;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -8,7 +9,10 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** Visual state for the original three gauges. The server keeps native amounts. */
-public abstract class StorageGauge extends ProbeData {
+public abstract class StorageGauge extends ProbeData implements OffsetPanel {
+    private final MountSelection mount = new MountSelection();
+    @Override public MountSelection mount() { return mount; }
+
     private int fill = -1;
     private float previous = -1;
     private long changedAt;
@@ -35,9 +39,12 @@ public abstract class StorageGauge extends ProbeData {
         return tag;
     }
 
-    @Override void saveConfig(CompoundTag tag) {}
+    @Override void saveConfig(CompoundTag tag) {
+        if (isOffset()) tag.putString("OffsetMount", mount.save());
+    }
 
     @Override void read(CompoundTag tag) {
+        mount.load(tag.getString("OffsetMount"));
         if (level != null && level.isClientSide && tag.contains("Fill")) {
             previous = needle(0);
             changedAt = level.getGameTime();

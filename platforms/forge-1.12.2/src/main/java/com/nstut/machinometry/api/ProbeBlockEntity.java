@@ -1,6 +1,7 @@
 package com.nstut.machinometry.api;
 
 import com.nstut.machinometry.core.RedstoneControl;
+import com.nstut.machinometry.core.MountSelection;
 import java.lang.ref.WeakReference;
 import java.math.BigDecimal;
 import net.minecraft.tileentity.TileEntity;
@@ -15,7 +16,31 @@ import net.minecraft.network.play.server.SPacketUpdateTileEntity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.text.*;
 
-public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerReadings.Source, com.nstut.machinometry.core.RedstoneControl.Target {
+public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel, ITickable, ComputerReadings.Source, com.nstut.machinometry.core.RedstoneControl.Target {
+    private final MountSelection mount = new MountSelection();
+    private boolean offsetVisual;
+    @Override public boolean isOffset() {
+        return world != null && world.isRemote ? offsetVisual : MountSelection.Panel.super.isOffset();
+    }
+    @Override public MountSelection mount() { return mount; }
+    @Override public void mountChanged() { initialized = false; lastFace = null; }
+
+    public boolean bind(BlockPos target, EnumFacing face) {
+        if (control.isFlow() || face == null || world == null || world.isRemote
+                || !MountSelection.within(pos.getX(), pos.getY(), pos.getZ(), target.getX(), target.getY(), target.getZ())
+                || !world.isBlockLoaded(target)) return false;
+        TileEntity machine = world.getTileEntity(target);
+        if (machine == null || machine instanceof RedstoneControl.Target) return false;
+        ProbeBlock block = (ProbeBlock) world.getBlockState(pos).getBlock();
+        Object identity = block.sampleIdentity((net.minecraft.world.WorldServer) world, target, face);
+        if (identity == null) return false;
+        mount.select(target.getX(), target.getY(), target.getZ(), face.ordinal(),
+                world.getBlockState(target).getBlock().getRegistryName().toString(), identity);
+        mountChanged();
+        markDirty();
+        return true;
+    }
+
     @Override public com.nstut.machinometry.core.RedstoneControl control() { return control; }
 
     private long sampleTick = Long.MIN_VALUE;
@@ -91,8 +116,24 @@ public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerR
         if (due) {
             EnumFacing face = state.getValue(ProbeBlock.FACING);
             BlockPos target = pos.offset(face.getOpposite());
-            boolean loaded = !control.isFlow() && server.isBlockLoaded(target);
+            boolean offset = !control.isFlow() && isOffset();
+            if (offset) {
+                target = new BlockPos(mount.x(), mount.y(), mount.z());
+                face = EnumFacing.values()[mount.face()];
+            }
+            boolean loaded = !control.isFlow() && (!offset || mount.reachable(pos.getX(), pos.getY(), pos.getZ()))
+                    && server.isBlockLoaded(target);
             TileEntity machine = loaded ? server.getTileEntity(target) : null;
+            if (offset) {
+                if (!loaded) mount.unloaded();
+                else if (!mount.matches(machine == null || machine instanceof RedstoneControl.Target ? null
+                        : block.sampleIdentity(server, target, face),
+                        server.getBlockState(target).getBlock().getRegistryName().toString())) {
+                    loaded = false;
+                    machine = null;
+                    markDirty();
+                }
+            }
             if (lastFace != face || lastTarget.get() != machine) {
                 history.add(Reading.unavailable());
                 lastFace = face;
@@ -102,7 +143,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerR
                     ? sample(block, server, target, face) : Reading.unavailable();
             sampleTick = now;
             sampleInterval = block.interval;
-            targetLoaded = loaded;
+            targetLoaded = loaded || (isOffset() && server.isBlockLoaded(target));
             history.add(next);
             changed = !current.equals(next) || displayedWindow != control.window();
             displayedWindow = control.window();
@@ -171,6 +212,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerR
 
     NBTTagCompound sync() {
         NBTTagCompound tag = new NBTTagCompound();
+        tag.setBoolean("OffsetVisual", isOffset());
         tag.setInteger("PowerMask", powerMask);
         tag.setInteger("Signal", signal);
         tag.setBoolean("Available", current.available());
@@ -195,13 +237,19 @@ public class ProbeBlockEntity extends TileEntity implements ITickable, ComputerR
     }
 
     void saveConfig(NBTTagCompound tag) {
+        if (isOffset()) tag.setString("OffsetMount", mount.save());
         tag.setInteger("Threshold", control.percent());
         tag.setString("RedstoneControl", control.save());
     }
     void read(NBTTagCompound tag) {
+        if (!control.isFlow()) mount.load(tag.getString("OffsetMount"));
         if (tag.hasKey("RedstoneControl") || tag.hasKey("Threshold"))
             control.load(tag.getString("RedstoneControl"), tag.hasKey("Threshold") ? tag.getInteger("Threshold") : 100);
         if (world != null && world.isRemote && tag.hasKey("Available")) {
+            if (offsetVisual != tag.getBoolean("OffsetVisual")) {
+                offsetVisual = !offsetVisual;
+                world.markBlockRangeForRenderUpdate(pos, pos);
+            }
             powered = tag.getBoolean("Powered");
             powerMask = tag.getInteger("PowerMask");
             signal = tag.getInteger("Signal");

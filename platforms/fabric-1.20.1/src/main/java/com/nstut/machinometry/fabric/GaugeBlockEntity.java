@@ -37,7 +37,7 @@ final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge imp
 
     private InstrumentKind kind() { return FabricContent.kindOf(getBlockState().getBlock()); }
     private Direction targetDirection() { return getBlockState().getValue(com.nstut.machinometry.api.ProbeBlock.FACING).getOpposite(); }
-    private Direction targetSide() { return targetDirection().getOpposite(); }
+    private Direction targetSide() { return sampleSide(targetDirection().getOpposite()); }
 
     static void serverTick(Level level, BlockPos pos, BlockState state, GaugeBlockEntity blockEntity) {
         if (blockEntity.sampleDelay++ % 5 == 0) {
@@ -76,9 +76,9 @@ final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge imp
 
     private GaugeReading sample() {
         if (level == null) return GaugeReading.unavailable();
-        BlockPos targetPos = worldPosition.relative(targetDirection());
+        BlockPos targetPos = samplePosition(worldPosition.relative(targetDirection()));
         targetLoaded = level.hasChunkAt(targetPos);
-        if (!targetLoaded) return GaugeReading.unavailable();
+        if (!canSample(targetPos)) return GaugeReading.unavailable();
         return switch (kind()) {
             case INVENTORY_GAUGE -> reading(ItemStorage.SIDED.find(level, targetPos, targetSide()));
             case TANK_GAUGE -> reading(FluidStorage.SIDED.find(level, targetPos, targetSide()));

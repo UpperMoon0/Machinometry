@@ -74,8 +74,9 @@ public final class RedstoneControl {
             window = old.window;
         }
 
-        boolean sameRule(Settings other) {
-            return enabled == other.enabled && relative == other.relative && duration == other.duration && window == other.window
+        boolean sameActiveRule(Settings other) {
+            return enabled == other.enabled && relative == other.relative && window == other.window
+                    && (!mode.equals("pulse") || duration == other.duration)
                     && op.equals(other.op) && mode.equals(other.mode) && missing.equals(other.missing)
                     && threshold.compareTo(other.threshold) == 0 && band.compareTo(other.band) == 0
                     && (scale == null ? other.scale == null : other.scale != null && scale.compareTo(other.scale) == 0);
@@ -190,8 +191,12 @@ public final class RedstoneControl {
     }
 
     void apply(Settings next) {
-        // Moving a live output must not clear a latch or create a new rising edge.
-        if (!settings.side.equals(next.side) && settings.sameRule(next)) {
+        // Moving an output or editing a dormant pulse duration preserves the live edge.
+        if (settings.sameActiveRule(next)) {
+            if (settings.side.equals(next.side)) {
+                settings = next;
+                return;
+            }
             outputMask = sideMask(next.side);
             settings = next;
             dirty = true;
@@ -343,6 +348,12 @@ public final class RedstoneControl {
         out.put("signal", signal);
         out.put("alarm", powered);
         out.put("redstone", settings.description());
+        // A user-defined comparator range can differ from a gauge's physical capacity.
+        if (previousScale != null && previousScale.signum() > 0 && previousAvailable && !dirty) {
+            out.put("outputScaleExact", previousScale.toPlainString());
+            double range = previousScale.doubleValue();
+            if (Double.isFinite(range)) out.put("outputScale", range);
+        }
         out.put("latched", latched);
         return out;
     }

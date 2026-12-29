@@ -13,4 +13,8 @@ public final class PanelTest implements FabricGameTest {
     public void idle(GameTestHelper test) {
         PanelSuite.idle(test);
     }
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
+    public void offset(GameTestHelper test) {
+        PanelSuite.offset(test);
+    }
 }

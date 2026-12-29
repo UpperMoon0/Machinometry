@@ -39,6 +39,12 @@ public final class ComputerReadings {
         if (Double.isFinite(number)) out.put(name, number);
     }
 
+    private static void gaugeValue(Map<String, Object> out, BigDecimal value) {
+        decimal(out, "value", value);
+        out.put("displayValueExact", out.get("valueExact"));
+        if (out.containsKey("value")) out.put("displayValue", out.get("value"));
+    }
+
     static Map<String, Object> probe(Instrument instrument, Reading reading, History history, int threshold) {
         return probe(instrument, reading, history, threshold, Long.MIN_VALUE, 0, true);
     }
@@ -56,7 +62,7 @@ public final class ComputerReadings {
         out.put("historyCapacity", history.capacity());
         out.put("threshold", threshold);
         if (reading.available()) {
-            decimal(out, "value", reading.value());
+            gaugeValue(out, reading.value());
             decimal(out, "scale", reading.scale(instrument));
             if (reading.capacity().signum() > 0) decimal(out, "capacity", reading.capacity());
             if (history.size() > 0) {
@@ -88,7 +94,7 @@ public final class ComputerReadings {
         out.put("sampleIntervalTicks", 5);
         if (sampleTick != Long.MIN_VALUE) out.put("sampleTick", sampleTick);
         if (available) {
-            decimal(out, "value", BigDecimal.valueOf(amount));
+            gaugeValue(out, BigDecimal.valueOf(amount));
             if (capacity > 0) decimal(out, "capacity", BigDecimal.valueOf(capacity));
             out.put("signal", signal);
         }
@@ -109,10 +115,18 @@ public final class ComputerReadings {
         out.put("windowTicks", ticks);
         out.put("status", tracker.ready(ticks) ? "available" : "warming_up");
         out.put("displayUnit", unit + (ticks == 1 ? "/t" : "/s"));
+        int completed = Math.min(ticks, tracker.retainedTicks());
+        out.put("windowSamples", completed);
+        if (completed > 0 && tracker.sampleTick() != Long.MIN_VALUE)
+            out.put("windowStartTick", tracker.sampleTick() - (completed - 1));
         if (tracker.ready(ticks)) decimal(out, "displayValue", tracker.reading(ticks));
         decimal(out, "value", BigDecimal.valueOf(tracker.lastTick()));
         decimal(out, "total", BigDecimal.valueOf(tracker.total()));
         decimal(out, "peak", BigDecimal.valueOf(tracker.peakTick()));
+        // Preserve historical partial-window numeric fields for old scripts. Only
+        // publish exact amounts once the corresponding interval is complete.
+        if (tracker.ready(20)) out.put("rate1sExact", tracker.reading(20).toPlainString());
+        if (tracker.ready(200)) out.put("rate10sExact", tracker.reading(200).toPlainString());
         out.put("rate1s", tracker.oneSecondRate());
         out.put("rate10s", tracker.tenSecondRate());
         return out;

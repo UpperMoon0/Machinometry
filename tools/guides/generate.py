@@ -35,6 +35,10 @@ def chapter(ns, title, language, folder, entries, position):
             action = 'The meter never starts a transfer or stores resources. The source must push or the receiver must pull. Right-click with an empty hand to open settings. The default interval is one tick. Choose 1s under Units and select Apply. After 20 ticks, compare the rate with the amount accepted in that second. Stop the input and watch the rate fall while the total stays recorded.'
         else:
             action = 'Right-click with an empty hand to set a fill alarm. If the needle is missing, check the storage side configuration and keep the target loaded.'
+            port = {'inventory_gauge': 'Select the top of a furnace before installing the hopper. The top reads ingredients. The side reads fuel.',
+                    'tank_gauge': 'Select the fluid valve before attaching the pipe. Keep the same fluid compartment exposed.',
+                    'energy_gauge': 'Select the battery socket before attaching the cable. The gauge reads stored energy.'}[name]
+            action += '\n\n## Leave the port free\n\n' + port + ' Sneak-use the Gauge Configurator on the machine face, then use it on this gauge within 30 seconds and eight blocks. To return to direct mounting, sneak-use the tool on this gauge with paper in your offhand.'
         links.append(f'- [{label}]({name}.md)')
         (folder/(name+'.md')).write_text(f"""---
 navigation:

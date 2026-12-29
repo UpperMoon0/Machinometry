@@ -22,6 +22,8 @@ class ComputerReadingsTest {
         var zero = ComputerReadings.probe(dial, Reading.of(0), history, 80);
         assertEquals(true, zero.get("available"));
         assertEquals("0", zero.get("valueExact"));
+        assertEquals("0", zero.get("displayValueExact"));
+        assertEquals("items", zero.get("displayUnit"));
         assertFalse(zero.containsKey("capacity"));
         assertEquals("10", zero.get("scaleExact"));
     }
@@ -95,6 +97,8 @@ class ComputerReadingsTest {
             assertEquals(kind.isFlowMeter() ? "boundary" : "machine", out.get("scope"));
             assertEquals(22L, out.get("sampleTick"));
             assertEquals("9", out.get("valueExact"));
+            assertEquals("9", out.get("displayValueExact"));
+            assertTrue(MeasurementProfile.registered((String) out.get("id")));
         }
     }
 

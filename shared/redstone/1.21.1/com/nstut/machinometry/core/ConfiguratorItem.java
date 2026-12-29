@@ -28,5 +28,6 @@ abstract class ConfiguratorItem extends Item {
 
     @Override public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> lines, TooltipFlag flag) {
         lines.add(GaugeConfigurator.modeHint(stack));
+        lines.add(net.minecraft.network.chat.Component.translatable("machinometry.mount.hint"));
     }
 }

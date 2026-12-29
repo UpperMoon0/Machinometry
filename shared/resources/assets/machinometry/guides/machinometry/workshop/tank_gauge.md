@@ -20,4 +20,8 @@ Compares stored fluid with tank capacity. Fill the tank to raise the needle.
 
 Right-click with an empty hand to set a fill alarm. If the needle is missing, check the storage side configuration and keep the target loaded.
 
+## Leave the port free
+
+Select the fluid valve before attaching the pipe. Keep the same fluid compartment exposed. Sneak-use the Gauge Configurator on the machine face, then use it on this gauge within 30 seconds and eight blocks. To return to direct mounting, sneak-use the tool on this gauge with paper in your offhand.
+
 <Recipe id="machinometry:tank_gauge" />

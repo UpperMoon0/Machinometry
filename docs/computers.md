@@ -48,10 +48,11 @@ Use `isAvailable()` for a quick check, or read `getReading()` once and use its `
 |---|---|
 | `id`, `kind`, `unit` | Instrument identifier, reading type and native unit |
 | `available` | False if the instrument has no valid reading. A disconnected peripheral can return only this field |
-| `displayValueExact`, `displayValue`, `displayUnit` | Selected inline rate and unit when the window is complete |
+| `displayValueExact`, `displayValue`, `displayUnit` | Primary reading and unit when available. For inline meters these follow the selected window. For other gauges these match the native reading. |
 | `status` | `available`, `warming_up` for incomplete observation windows, `unloaded` for an unloaded probe or storage target, or `unavailable` |
 | `sampleTick`, `sampleIntervalTicks` | Game tick of the latest sample and polling interval when known. Inline meters publish the previous completed tick. |
 | `windowTicks` | Observation window when specified. Inline rates use 1, 20 or 200 ticks. |
+| `windowSamples`, `windowStartTick` | Completed ticks in the selected inline window and game tick of its first sample. Reloading or skipping world ticks starts a fresh window and keeps the lifetime total. |
 | `measurement`, `estimated` | Quantity type and whether the provider reports an estimate |
 | `direction`, `inputFace`, `outputFace` | Measurement direction. The two world faces on inline meters describe transport independently of redstone. |
 | `minimumExact`, `maximumExact` | Smallest and largest readings in the current probe history, up to 60 valid samples. A lost or replaced target starts a new series. |
@@ -61,6 +62,7 @@ Use `isAvailable()` for a quick check, or read `getReading()` once and use its `
 | `value`, `valueExact` | Numeric reading and lossless decimal text. For inline flow meters this is the last completed tick |
 | `capacity`, `capacityExact` | Reported capacity when known and positive |
 | `scale`, `scaleExact` | Dial range for a sampled probe. A nominal scale need not be a storage capacity |
+| `outputScale`, `outputScaleExact` | Positive full scale used by the comparator and percentage alarm on the latest valid sample, in display units. Includes manual overrides. |
 | `signal` | Comparator strength for a gauge or flow meter |
 | `threshold` | Legacy whole percentage on integration probes. Read `redstone` for the exact comparison and units. |
 | `redstone`, `alarm`, `latched` | Redstone settings, current alarm output and stored latch state on every instrument |
@@ -68,6 +70,7 @@ Use `isAvailable()` for a quick check, or read `getReading()` once and use its `
 | `total`, `totalExact` | Committed lifetime amount on an inline meter |
 | `peak`, `peakExact` | Largest tick amount since the inline meter loaded |
 | `rate1s`, `rate10s` | Inline transfer amounts per second over the last 20 and 200 ticks, using the available samples during startup |
+| `rate1sExact`, `rate10sExact` | Exact decimal text for each inline rate once its entire window has been observed |
 
 The three inline meters use `kind = "flow"`. Other gauges, including network throughput probes, use `kind = "gauge"` and expose their own native reading. Fields that do not apply can be absent. Use the text fields for counters above Lua's exact integer range. Fabric inline fluid meters count droplets, with 81 droplets per mB. Forge and NeoForge inline fluid meters count mB.
 

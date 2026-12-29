@@ -1,6 +1,7 @@
 package com.nstut.machinometry.api;
 
 import com.nstut.machinometry.core.RedstoneControl;
+import com.nstut.machinometry.core.MountSelection;
 import java.lang.ref.WeakReference;
 import java.math.BigDecimal;
 import net.minecraft.tileentity.TileEntity;
@@ -17,7 +18,27 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.text.*;
 import com.nstut.machinometry.forge.MachinometryForge;
 
-public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity, ComputerReadings.Source, com.nstut.machinometry.core.RedstoneControl.Target {
+public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel, ITickableTileEntity, ComputerReadings.Source, com.nstut.machinometry.core.RedstoneControl.Target {
+    private final MountSelection mount = new MountSelection();
+    @Override public MountSelection mount() { return mount; }
+    @Override public void mountChanged() { initialized = false; lastFace = null; }
+
+    public boolean bind(BlockPos target, Direction face) {
+        if (control.isFlow() || face == null || level == null || level.isClientSide
+                || !MountSelection.within(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(), target.getX(), target.getY(), target.getZ())
+                || !level.hasChunkAt(target)) return false;
+        TileEntity machine = level.getBlockEntity(target);
+        if (machine == null || machine instanceof RedstoneControl.Target) return false;
+        ProbeBlock block = (ProbeBlock) getBlockState().getBlock();
+        Object identity = block.sampleIdentity((net.minecraft.world.server.ServerWorld) level, target, face);
+        if (identity == null) return false;
+        mount.select(target.getX(), target.getY(), target.getZ(), face.ordinal(),
+                level.getBlockState(target).getBlock().getRegistryName().toString(), identity);
+        mountChanged();
+        setChanged();
+        return true;
+    }
+
     @Override public com.nstut.machinometry.core.RedstoneControl control() { return control; }
 
     private long sampleTick = Long.MIN_VALUE;
@@ -94,8 +115,24 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
         if (due) {
             Direction face = state.getValue(block.facing());
             BlockPos target = worldPosition.relative(face.getOpposite());
-            boolean loaded = !control.isFlow() && server.hasChunkAt(target);
+            boolean offset = !control.isFlow() && isOffset();
+            if (offset) {
+                target = new BlockPos(mount.x(), mount.y(), mount.z());
+                face = Direction.values()[mount.face()];
+            }
+            boolean loaded = !control.isFlow() && (!offset || mount.reachable(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ()))
+                    && server.hasChunkAt(target);
             TileEntity machine = loaded ? server.getBlockEntity(target) : null;
+            if (offset) {
+                if (!loaded) mount.unloaded();
+                else if (!mount.matches(machine == null || machine instanceof RedstoneControl.Target ? null
+                        : block.sampleIdentity(server, target, face),
+                        server.getBlockState(target).getBlock().getRegistryName().toString())) {
+                    loaded = false;
+                    machine = null;
+                    setChanged();
+                }
+            }
             if (lastFace != face || lastTarget.get() != machine) {
                 history.add(Reading.unavailable());
                 lastFace = face;
@@ -105,7 +142,7 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
                     ? sample(block, server, target, face) : Reading.unavailable();
             sampleTick = now;
             sampleInterval = block.interval;
-            targetLoaded = loaded;
+            targetLoaded = loaded || (isOffset() && server.hasChunkAt(target));
             history.add(next);
             changed = !current.equals(next) || displayedWindow != control.window();
             displayedWindow = control.window();
@@ -222,10 +259,12 @@ public class ProbeBlockEntity extends TileEntity implements ITickableTileEntity,
     }
 
     void saveConfig(CompoundNBT tag) {
+        if (isOffset()) tag.putString("OffsetMount", mount.save());
         tag.putInt("Threshold", control.percent());
         tag.putString("RedstoneControl", control.save());
     }
     void read(CompoundNBT tag) {
+        if (!control.isFlow()) mount.load(tag.getString("OffsetMount"));
         if (tag.contains("RedstoneControl") || tag.contains("Threshold"))
             control.load(tag.getString("RedstoneControl"), tag.contains("Threshold") ? tag.getInt("Threshold") : 100);
         if (level != null && level.isClientSide && tag.contains("Available")) {

@@ -45,6 +45,9 @@ public final class MeasurementProfile {
         TYPES.put(instrument.id(), this);
     }
 
+    /** Catalogue checks use this to distinguish a declared profile from the compatibility fallback. */
+    public static boolean registered(String id) { return TYPES.containsKey(id); }
+
     public static MeasurementProfile forId(String id) { return TYPES.getOrDefault(id, DEFAULT); }
     public String type() { return type; }
     public String scope() { return scope; }

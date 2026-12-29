@@ -43,7 +43,7 @@ if (providers.gradleProperty('gameTests').isPresent()) {
         doLast {
             def report = new File(workingDir, 'logs/latest.log')
             if (!report.isFile() || report.lastModified() < started ||
-                    !report.getText('UTF-8').contains('All 2 required tests passed')) {
+                    !report.getText('UTF-8').contains('All 3 required tests passed')) {
                 throw new GradleException("Missing successful foundation GameTest report in ${report}")
             }
         }

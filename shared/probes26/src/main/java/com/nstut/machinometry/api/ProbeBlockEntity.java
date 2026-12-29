@@ -4,6 +4,7 @@ import com.nstut.machinometry.core.RedstoneControl;
 import java.lang.ref.WeakReference;
 import java.math.BigDecimal;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import com.nstut.machinometry.core.MountSelection;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -13,7 +14,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 
-public final class ProbeBlockEntity extends ProbeData implements ComputerReadings.Source, com.nstut.machinometry.core.RedstoneControl.Target {
+public final class ProbeBlockEntity extends ProbeData implements OffsetPanel, ComputerReadings.Source, com.nstut.machinometry.core.RedstoneControl.Target {
+    private final MountSelection mount = new MountSelection();
+    @Override public MountSelection mount() { return mount; }
+    @Override public void mountChanged() { initialized = false; lastFace = null; }
+
     @Override public com.nstut.machinometry.core.RedstoneControl control() { return control; }
 
     private long sampleTick = Long.MIN_VALUE;
@@ -66,8 +71,9 @@ public final class ProbeBlockEntity extends ProbeData implements ComputerReading
         boolean changed = false;
         if (due) {
             Direction face = state.getValue(ProbeBlock.FACING);
-            BlockPos target = worldPosition.relative(face.getOpposite());
-            boolean loaded = server.hasChunkAt(target);
+            BlockPos target = samplePosition(worldPosition.relative(face.getOpposite()));
+            face = sampleSide(face);
+            boolean loaded = canSample(target);
             BlockEntity machine = loaded ? server.getBlockEntity(target) : null;
             if (lastFace != face || lastTarget.get() != machine) {
                 history.add(Reading.unavailable());
@@ -78,7 +84,7 @@ public final class ProbeBlockEntity extends ProbeData implements ComputerReading
                     ? block.provider.sample(server, target, face) : Reading.unavailable();
             sampleTick = now;
             sampleInterval = block.interval;
-            targetLoaded = loaded;
+            targetLoaded = loaded || (isOffset() && server.hasChunkAt(target));
             history.add(next);
             changed = !current.equals(next);
             current = next;
@@ -157,10 +163,12 @@ public final class ProbeBlockEntity extends ProbeData implements ComputerReading
     }
 
     void saveConfig(net.minecraft.world.level.storage.ValueOutput tag) {
+        if (isOffset()) tag.putString("OffsetMount", mount.save());
         tag.putInt("Threshold", control.percent());
         tag.putString("RedstoneControl", control.save());
     }
     void read(net.minecraft.world.level.storage.ValueInput tag) {
+        mount.load(tag.getStringOr("OffsetMount", ""));
         control.load(tag.getStringOr("RedstoneControl", ""), tag.getIntOr("Threshold", 100));
         if (level != null && level.isClientSide()) {
             powerMask = tag.getIntOr("PowerMask", 0);

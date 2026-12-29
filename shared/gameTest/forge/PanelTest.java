@@ -16,4 +16,8 @@ public final class PanelTest {
     public static void idle(GameTestHelper test) {
         PanelSuite.idle(test);
     }
+    @GameTest(template = "empty")
+    public static void offset(GameTestHelper test) {
+        PanelSuite.offset(test);
+    }
 }

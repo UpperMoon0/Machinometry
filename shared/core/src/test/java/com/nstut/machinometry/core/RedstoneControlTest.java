@@ -290,4 +290,25 @@ class RedstoneControlTest {
         assertEquals(100, c.percent());
         assertFalse(panel.click(-1));
     }
+
+    @Test void fallbackEditsPreserveAlarmSwitchModeAndLiveLatch() {
+        var c = RedstoneControl.gauge();
+        var panel = new RedstonePanel(c);
+        for (int slot : new int[]{9, 1, 2, 11, 26}) {
+            assertTrue(panel.click(slot));
+            assertEquals("OFF", panel.label(0));
+            assertEquals("level", panel.label(4));
+        }
+        assertEquals("5 t", panel.label(25));
+        assertEquals("100", panel.label(10));
+        assertEquals(">", panel.label(1));
+        c.configure(">0 latch");
+        c.sample(5, 10, true, 1);
+        c.sample(0, 10, true, 2);
+        assertTrue(panel.click(24));
+        assertEquals("latch", panel.label(4));
+        assertEquals("4 t", panel.label(25));
+        c.sample(0, 10, true, 3);
+        assertTrue(c.powered());
+    }
 }

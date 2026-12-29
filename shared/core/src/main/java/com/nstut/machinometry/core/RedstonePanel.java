@@ -92,10 +92,13 @@ public final class RedstonePanel {
                 break;
             case 24: case 26:
                 int ticks = Math.max(1, delta.intValue());
-                edit = "pulse=" + Math.max(1, Math.min(1200, s.duration + (slot == 24 ? -ticks : ticks)));
+                edit = "pulse=" + Math.max(1, Math.min(1200, s.duration + (slot == 24 ? -ticks : ticks)))
+                        + " " + s.mode;
                 break;
             default: return false;
         }
+        // Presets enable the alarm when given a condition. The panel has its own switch.
+        if (!s.enabled && (slot == 1 || slot == 2 || slot == 9 || slot == 11)) edit += " off";
         control.configure(edit);
         return true;
     }

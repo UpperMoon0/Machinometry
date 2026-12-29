@@ -119,6 +119,14 @@ a proportional output. For a reusable preset, rename paper in an anvil to
 `>=80% h=5 north level` and use it on a gauge.
 See the [panel map and automation examples](docs/redstone.md).
 
+### Leave a machine port free
+
+A gauge normally reads the block directly behind it. To watch a specific face from elsewhere, place a passive gauge within eight blocks of the machine. Hold the **Gauge Configurator**, sneak-right-click the machine face, then right-click the gauge within 30 seconds. Check the machine name, coordinates and side in the selection message. Select the same face again to cancel. To restore direct mounting, hold paper in your offhand and sneak-right-click the gauge with the tool.
+
+For example, select the top of a furnace before installing the hopper. Bind an Inventory Gauge on the wall, then install the hopper. The gauge reads the ingredient side and leaves the hopper in charge of moving items. The three inline flow meters still belong in the transfer path. Copying alarm settings never copies the target.
+
+The dial keeps its own redstone outputs. Disable outputs facing sensitive machinery or nearby dust before enabling an alarm. An unloaded target has no reading. Reselect a machine or part replaced while observed. After a chunk reload, the gauge checks the saved position, side and block type. A replacement of the same type while unloaded can be indistinguishable from the original.
+
 ### Copy settings with the Gauge Configurator
 
 Craft a **Gauge Configurator** with two iron ingots, one redstone dust and one paper. Put the ingots in a vertical pair, the dust beside the upper ingot and the paper above the dust.

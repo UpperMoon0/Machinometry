@@ -57,6 +57,10 @@ final class Assembly {
             } else {
                 a.put(0, 0, 0, target, "facing=north");
             }
+            if (id.equals("inventory_gauge")) {
+                a.put(0, 1, 0, "minecraft:hopper", "facing=down");
+                a.put(0, 2, 0, "minecraft:barrel", "facing=up");
+            }
             if (a.inline) a.put(0, 0, -2, target, "facing=south");
         }
         int radius = 2, depth = 0, top = 0;

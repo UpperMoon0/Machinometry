@@ -64,6 +64,8 @@ The server starts the six-machine panel, inserts 4,000 iron ingots and fills hal
 
 The network fixtures exercise committed transfers, isolation and job state on live machines.
 
+- `separateConfiguratorTools` gives one player two configurators with identical rules. It checks independent paste and binding through actual item use, then replaces the selected barrel and restores direct mounting with paper.
+- `rollingFlowBoard` pushes a single 3 mB burst through a fluid meter into a Mekanism tank. A powered Create Display Board, the synchronized label, inspection text, computer snapshot, comparator and west-only alarm must agree through warm-up, the 0.3 mB/s reading and expiry to zero.
 - `GridBoundary` fills a powered ME fluid cell past capacity, tries another insertion, drains it and inserts both water and iron. It checks the simulation results, separate item and fluid rates, identical readings on two exposed faces, rejection on the drive bay, channel count and expiry to zero.
 - `TubeBoundary` gives a three-branch pressurized tube network 20 mB of hydrogen with only 3 mB of receiver space. Each observer must count 3 mB, then the remaining 17 mB when one tank has room. Adding observers must never multiply the accepted quantity.
 - `NetworkIsolation` powers two ME grids through quartz fiber, replaces it with a glass cable and restores the fiber. Each drive's insertion rate and occupied cell count must follow its current grid. A second test installs a Refined Storage Security Manager during disk activity, checks that public readings and history disappear, then removes it and checks that a fresh observation window starts.

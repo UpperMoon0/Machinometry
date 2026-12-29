@@ -106,3 +106,9 @@ machinometry.help.unit=Unit · %s
 machinometry.help.configure=Use %s with an empty hand for settings.
 
 machinometry.warming=Collecting samples…
+machinometry.mount.select=%s at %s (%s). Use on a nearby gauge within 30 seconds.
+machinometry.mount.cancel=Selection cleared.
+machinometry.mount.bound=Monitoring the selected face.
+machinometry.mount.direct=Monitoring the block behind the gauge.
+machinometry.mount.failed=Cannot bind. Reselect a loaded machine within 8 blocks and use a passive gauge.
+machinometry.mount.hint=Sneak-use a machine face, then use a gauge within 8 blocks.

@@ -426,7 +426,7 @@ public final class MachinometryNeoForge {
 
         private InstrumentKind kind() { return kindOf(getBlockState().getBlock()); }
         private Direction targetDirection() { return getBlockState().getValue(com.nstut.machinometry.api.ProbeBlock.FACING).getOpposite(); }
-        private Direction targetSide() { return targetDirection().getOpposite(); }
+        private Direction targetSide() { return sampleSide(targetDirection().getOpposite()); }
 
         public static void serverTick(Level level, BlockPos pos, BlockState state, GaugeBlockEntity blockEntity) {
             long time = level.getGameTime();
@@ -447,9 +447,9 @@ public final class MachinometryNeoForge {
 
         private GaugeReading sample() {
             if (level == null) return GaugeReading.unavailable();
-            BlockPos target = worldPosition.relative(targetDirection());
+            BlockPos target = samplePosition(worldPosition.relative(targetDirection()));
             targetLoaded = level.hasChunkAt(target);
-            if (!targetLoaded) return GaugeReading.unavailable();
+            if (!canSample(target)) return GaugeReading.unavailable();
             return switch (kind()) {
                 case INVENTORY_GAUGE -> contents(level.getCapability(Capabilities.Item.BLOCK, target, targetSide()));
                 case TANK_GAUGE -> contents(level.getCapability(Capabilities.Fluid.BLOCK, target, targetSide()));

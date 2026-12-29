@@ -13,6 +13,12 @@ import net.minecraft.util.math.*;
 import net.minecraft.world.*;
 
 public class ProbeBlock extends Block {
+    /** Override for multipart hosts. Return the stable part instance on this face, or null when absent. */
+    public Object sampleIdentity(net.minecraft.world.WorldServer level, net.minecraft.util.math.BlockPos target, net.minecraft.util.EnumFacing face) {
+        return level.getTileEntity(target);
+    }
+
+
     public static final PropertyDirection FACING = PropertyDirection.create("facing");
     final Instrument instrument;
     final Provider provider;
