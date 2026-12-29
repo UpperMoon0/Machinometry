@@ -47,6 +47,15 @@ final class LegacyPanelLayout {
         ui.setViewport(x + 8, y + 8, WIDTH - 16, HEIGHT - 16);
         ui.setRoot(Ui.column(
                 Ui.row(item(9), Ui.text(title).flex(),
+                        Ui.secondaryButton(() -> icon.apply(14).isEmpty() ? translate.apply("machinometry.panel.inline")
+                                : translate.apply("machinometry.panel.target"), () -> {
+                            if (icon.apply(14).isEmpty()) return;
+                            press.accept(14);
+                            ui.setRoot(targetPage(() -> {
+                                press.accept(14);
+                                mount(ui, x, y, title, done, close);
+                            }));
+                        }).height(18).width(60).tooltip(translate.apply("machinometry.panel.help.target")),
                         Ui.secondaryButton(translate.apply("machinometry.panel.theme"), () -> toggle(ui))
                                 .content(IconWidget.custom(12, g -> themeIcon(g, ui.theme().colors())))
                                 .height(18).width(24).tooltip(help("theme")),
@@ -57,6 +66,25 @@ final class LegacyPanelLayout {
                 Ui.row(Ui.text(() -> label.apply(6)).flex().tooltip(help("6")),
                         Ui.destructiveButton(() -> label.apply(8), () -> press.accept(8)).height(18).width(106).tooltip(help("8"))).gap(3).height(18)
         ).gap(4));
+    }
+
+    private UIComponent offsetAxis(int slot) {
+        return Ui.row(Ui.button("-", () -> press.accept(slot - 1)).width(32).height(18),
+                Ui.text(() -> label.apply(slot)).flex(),
+                Ui.button("+", () -> press.accept(slot + 1)).width(32).height(18))
+                .gap(8).height(18).tooltip(translate.apply("machinometry.panel.help.axis" + slot));
+    }
+
+    private UIComponent targetPage(Runnable back) {
+        return Ui.column(Ui.text(() -> label.apply(16)), Ui.text(() -> label.apply(10)),
+                Ui.text(() -> label.apply(11)), offsetAxis(1), offsetAxis(4), offsetAxis(7),
+                Ui.secondaryButton(() -> label.apply(9), () -> press.accept(9)).height(18)
+                        .tooltip(translate.apply("machinometry.panel.help.cycle")),
+                Ui.text(() -> label.apply(15)), Ui.row(
+                        Ui.secondaryButton(translate.apply("machinometry.panel.back"), back).flex().height(18),
+                        Ui.secondaryButton(translate.apply("machinometry.panel.behind"), () -> press.accept(13)).flex().height(18),
+                        Ui.confirmButton(translate.apply("machinometry.panel.saveTarget"), () -> press.accept(12)).flex().height(18)
+                ).gap(4)).gap(6);
     }
 
     private UIComponent item(int slot) {

@@ -189,11 +189,12 @@ public final class MachinometryNeoForge {
         @Override
         public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
             ItemStack stack = player.getMainHandItem();
-            if (!stack.isEmpty() && stack.getItem() != net.minecraft.world.item.Items.PAPER) return InteractionResult.PASS;
+            if (com.nstut.machinometry.core.RedstoneMenu.reservedItem(stack)) return InteractionResult.PASS;
             if (!level.isClientSide() && level.getBlockEntity(pos) instanceof ControlledInstrument meter) {
                 BlockEntity entity = (BlockEntity) meter;
                 RedstoneControl control = meter.control();
-                var custom = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
+                var custom = stack.getItem() == net.minecraft.world.item.Items.PAPER
+                        ? stack.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME) : null;
                 String name = custom == null ? "" : custom.getString();
                 String message = com.nstut.machinometry.core.RedstoneMenu.interact(player, entity, control, name);
                 if (message != null) {

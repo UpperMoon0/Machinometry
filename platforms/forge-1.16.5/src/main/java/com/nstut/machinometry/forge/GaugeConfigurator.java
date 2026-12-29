@@ -19,7 +19,7 @@ import net.minecraft.util.text.ITextComponent;
 import net.minecraft.world.World;
 import net.minecraft.util.text.TranslationTextComponent;
 
-final class GaugeConfigurator extends Item {
+public final class GaugeConfigurator extends Item {
     private static final java.util.WeakHashMap<ItemStack, Pending> selections = new java.util.WeakHashMap<>();
     private static final class Pending {
         final java.lang.ref.WeakReference<Object> owner;

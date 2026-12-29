@@ -30,15 +30,15 @@ def chapter(ns, title, language, folder, entries, position):
         mount, reading = [language[key+'.text_'+n] for n in '12']
         reading = reading.replace("100 percent", "100%")
         if ns != base:
-            action = 'Right-click the dial with an empty hand to open settings. Set the alarm threshold and choose which faces send power. Turn the alarm off to keep only the comparator output.'
+            action = 'Right-click the dial to open settings. Set the alarm threshold and choose which faces send power. Turn the alarm off to keep only the comparator output.'
         elif name.endswith('_flow_meter'):
-            action = 'The meter never starts a transfer or stores resources. The source must push or the receiver must pull. Right-click with an empty hand to open settings. The default interval is one tick. Choose 1s under Units and select Apply. After 20 ticks, compare the rate with the amount accepted in that second. Stop the input and watch the rate fall while the total stays recorded.'
+            action = 'The meter never starts a transfer or stores resources. The source must push or the receiver must pull. Right-click to open settings. The default interval is one tick. Choose 1s under Units and select Apply. After 20 ticks, compare the rate with the amount accepted in that second. Stop the input and watch the rate fall while the total stays recorded.'
         else:
-            action = 'Right-click with an empty hand to set a fill alarm. If the needle is missing, check the storage side configuration and keep the target loaded.'
+            action = 'Right-click to set a fill alarm. If the needle is missing, check the storage side configuration and keep the target loaded.'
             port = {'inventory_gauge': 'Select the top of a furnace before installing the hopper. The top reads ingredients. The side reads fuel.',
                     'tank_gauge': 'Select the fluid valve before attaching the pipe. Keep the same fluid compartment exposed.',
                     'energy_gauge': 'Select the battery socket before attaching the cable. The gauge reads stored energy.'}[name]
-            action += '\n\n## Leave the port free\n\n' + port + ' Sneak-use the Gauge Configurator on the machine face, then use it on this gauge within 30 seconds and eight blocks. To return to direct mounting, sneak-use the tool on this gauge with paper in your offhand.'
+            action += '\n\n## Leave the port free\n\n' + port + ' Sneak-use the Gauge Configurator on the machine face, then use it on this gauge within 30 seconds and eight blocks. Open Target to edit the coordinates and machine face. Choose Behind dial and Save target to clear the link.'
         links.append(f'- [{label}]({name}.md)')
         (folder/(name+'.md')).write_text(f"""---
 navigation:

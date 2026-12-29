@@ -23,7 +23,7 @@ public final class RedstoneMenu extends ContainerChest {
 
     public static void open(EntityPlayer player, TileEntity target, RedstoneControl control) {
         if (player.isSpectator() || !player.capabilities.allowEdit) return;
-        player.displayGUIChest(new Buttons(target, control));
+        player.displayGUIChest(new Buttons(target, control, player));
     }
 
     private RedstoneMenu(InventoryPlayer inventory, Buttons buttons, EntityPlayer player) {
@@ -47,7 +47,8 @@ public final class RedstoneMenu extends ContainerChest {
         // Buttons 2 through 7 toggle one face. Vanilla left clicks still cycle presets.
         boolean toggle = slot == 3 && button >= 2 && button <= 7;
         if (type == ClickType.PICKUP && (button == 0 || toggle) && slot >= 0 && slot < 27 && canInteractWith(player)) {
-            if (toggle ? buttons.panel.toggleSide(button - 2) : buttons.panel.click(slot)) buttons.target.markDirty();
+            if (buttons.editor != null && (buttons.editor.open() || slot == 14)) buttons.editor.press(slot);
+            else if (toggle ? buttons.panel.toggleSide(button - 2) : buttons.panel.click(slot)) buttons.target.markDirty();
             buttons.paint();
         }
         if (player instanceof EntityPlayerMP) ((EntityPlayerMP) player).sendContainerToPlayer(this);
@@ -59,11 +60,13 @@ public final class RedstoneMenu extends ContainerChest {
     private static final class Buttons extends InventoryBasic implements IInteractionObject {
         private final TileEntity target;
         private final RedstonePanel panel;
+        private final MountEditor editor;
 
-        Buttons(TileEntity target, RedstoneControl control) {
+        Buttons(TileEntity target, RedstoneControl control, EntityPlayer owner) {
             super("machinometry.redstone", false, 27);
             this.target = target;
             panel = new RedstonePanel(control);
+            editor = control.isFlow() ? null : editor(target, owner);
         }
 
         // 1.12 flattens the incoming title. A trailing formatting reset keeps
@@ -89,6 +92,16 @@ public final class RedstoneMenu extends ContainerChest {
                 minus(), new ItemStack(Items.CLOCK), plus()
             };
             for (int i = 0; i < icons.length; i++) {
+                if (editor != null) setInventorySlotContents(i, ItemStack.EMPTY);
+                if (editor != null && (editor.open() || i == 14)) {
+                    if (editor.key(i) != null) {
+                        String key = "machinometry.mount.ui." + editor.key(i);
+                        ItemStack icon = new ItemStack(i == 12 ? Items.EMERALD : i == 14 ? Items.COMPASS : Items.PAPER);
+                        icon.setStackDisplayName(new TextComponentTranslation(key, editor.value(i)).getUnformattedText());
+                        setInventorySlotContents(i, icon);
+                    }
+                    continue;
+                }
                 if (icons[i] == null) continue;
                 // Legacy stacks store a plain display name, so resolve the component here.
                 String label = new TextComponentTranslation("machinometry.redstone." + i, panel.label(i)).getUnformattedText();
@@ -100,5 +113,32 @@ public final class RedstoneMenu extends ContainerChest {
 
         private static ItemStack minus() { return new ItemStack(Items.REDSTONE); }
         private static ItemStack plus() { return new ItemStack(Items.EMERALD); }
+    }
+
+    private static MountEditor editor(TileEntity target, EntityPlayer owner) {
+        if (!(target instanceof com.nstut.machinometry.api.ProbeBlockEntity)) return null;
+        final com.nstut.machinometry.api.ProbeBlockEntity panel = (com.nstut.machinometry.api.ProbeBlockEntity) target;
+        final World level = target.getWorld();
+        final net.minecraft.util.math.BlockPos origin = target.getPos();
+        int face = level.getBlockState(origin).getValue(com.nstut.machinometry.api.ProbeBlock.FACING).ordinal();
+        return new MountEditor(panel, origin.getX(), origin.getY(), origin.getZ(), face, new MountEditor.Actions() {
+            @Override public boolean bind(int x, int y, int z, int side) {
+                net.minecraft.util.math.BlockPos pos = new net.minecraft.util.math.BlockPos(x, y, z);
+                return level.isBlockLoaded(pos) && level.isBlockModifiable(owner, pos)
+                        && panel.bind(pos, net.minecraft.util.EnumFacing.values()[side]);
+            }
+
+            @Override public String preview(int x, int y, int z) {
+                net.minecraft.util.math.BlockPos pos = new net.minecraft.util.math.BlockPos(x, y, z);
+                return level.isBlockLoaded(pos) && level.isBlockModifiable(owner, pos)
+                        ? level.getBlockState(pos).getBlock().getRegistryName().toString() : "—";
+            }
+
+            @Override public void direct() {
+                panel.mount().load("");
+                panel.mountChanged();
+                target.markDirty();
+            }
+        });
     }
 }

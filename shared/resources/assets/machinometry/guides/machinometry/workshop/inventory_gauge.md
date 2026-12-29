@@ -18,10 +18,10 @@ Compares stored items with the capacity of the exposed slots. A comparator follo
 
 ## Try it
 
-Right-click with an empty hand to set a fill alarm. If the needle is missing, check the storage side configuration and keep the target loaded.
+Right-click to set a fill alarm. If the needle is missing, check the storage side configuration and keep the target loaded.
 
 ## Leave the port free
 
-Select the top of a furnace before installing the hopper. The top reads ingredients. The side reads fuel. Sneak-use the Gauge Configurator on the machine face, then use it on this gauge within 30 seconds and eight blocks. To return to direct mounting, sneak-use the tool on this gauge with paper in your offhand.
+Select the top of a furnace before installing the hopper. The top reads ingredients. The side reads fuel. Sneak-use the Gauge Configurator on the machine face, then use it on this gauge within 30 seconds and eight blocks. Open Target to edit the coordinates and machine face. Choose Behind dial and Save target to clear the link.
 
 <Recipe id="machinometry:inventory_gauge" />

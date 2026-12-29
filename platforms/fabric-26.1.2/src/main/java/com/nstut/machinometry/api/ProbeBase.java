@@ -30,7 +30,7 @@ abstract class ProbeBase extends Block {
 
     @Override public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
             Player player, BlockHitResult hit) {
-        if (!player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
+        if (com.nstut.machinometry.core.RedstoneMenu.reservedItem(player.getMainHandItem())) return InteractionResult.PASS;
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof ProbeBlockEntity probe) {
             probe.configure(player, "");
         }

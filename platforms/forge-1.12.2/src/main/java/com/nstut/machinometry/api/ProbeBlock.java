@@ -113,12 +113,12 @@ public class ProbeBlock extends Block {
     @Override public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
             EnumHand hand, EnumFacing side, float x, float y, float z) {
         net.minecraft.item.ItemStack stack = player.getHeldItem(hand);
-        if (hand != EnumHand.MAIN_HAND || (!stack.isEmpty() && stack.getItem() != net.minecraft.init.Items.PAPER))
+        if (hand != EnumHand.MAIN_HAND || reservedItem(stack))
             return false;
         TileEntity meter = world.getTileEntity(pos);
         if (!world.isRemote && meter instanceof ProbeBlockEntity) {
             ProbeBlockEntity probe = (ProbeBlockEntity) meter;
-            probe.configure(player, stack.hasDisplayName() ? stack.getDisplayName() : "");
+            probe.configure(player, stack.getItem() == net.minecraft.init.Items.PAPER && stack.hasDisplayName() ? stack.getDisplayName() : "");
         }
         return true;
     }
@@ -126,5 +126,9 @@ public class ProbeBlock extends Block {
         super.breakBlock(world, pos, state);
         world.notifyNeighborsOfStateChange(pos, this, false);
         world.updateComparatorOutputLevel(pos, this);
+    }
+    private static boolean reservedItem(net.minecraft.item.ItemStack stack) {
+        return stack.getItem() instanceof com.nstut.machinometry.forge.GaugeConfigurator
+                || "create:display_link".equals(String.valueOf(stack.getItem().getRegistryName()));
     }
 }

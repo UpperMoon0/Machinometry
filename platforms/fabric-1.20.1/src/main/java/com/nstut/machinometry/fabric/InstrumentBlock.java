@@ -73,11 +73,11 @@ final class InstrumentBlock extends BaseEntityBlock {
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
                                  InteractionHand hand, BlockHitResult hit) {
         ItemStack stack = player.getItemInHand(hand);
-        if (hand != InteractionHand.MAIN_HAND || (!stack.isEmpty() && stack.getItem() != Items.PAPER)) {
+        if (hand != InteractionHand.MAIN_HAND || com.nstut.machinometry.core.RedstoneMenu.reservedItem(stack)) {
             return InteractionResult.PASS;
         }
         if (!level.isClientSide) {
-            String paper = stack.isEmpty() ? null : stack.hasCustomHoverName() ? stack.getHoverName().getString() : "";
+            String paper = stack.isEmpty() ? null : stack.getItem() == net.minecraft.world.item.Items.PAPER && stack.hasCustomHoverName() ? stack.getHoverName().getString() : "";
             inspect(level, pos, player, paper);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);

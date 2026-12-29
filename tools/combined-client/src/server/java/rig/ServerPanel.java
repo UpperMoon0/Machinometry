@@ -149,6 +149,34 @@ public final class ServerPanel {
         clickTool(actor, fresh, barrel, true);
         clickTool(actor, fresh, dest, false);
         test.assertTrue(panel.isOffset() && to.save().equals(from.save()), "Binding changed the alarm rule");
+        String link = panel.mount().save();
+        clickTool(actor, clipboard, dest, false);
+        test.assertTrue(link.equals(panel.mount().save()), "Pasting a rule changed the target");
+        clickTool(actor, new ItemStack(Items.IRON_INGOT), dest, false);
+        var menu = actor.containerMenu;
+        test.assertTrue(menu instanceof RedstoneMenu && menu.clickMenuButton(actor, 124), "No target menu");
+        test.assertTrue(menu.getSlot(1).getItem().getHoverName().getString().contains("-2"),
+                "Target editor did not load the Configurator offset");
+        menu.clickMenuButton(actor, 112);
+        menu.clickMenuButton(actor, 122);
+        test.assertTrue(link.equals(panel.mount().save()), "Missing target replaced the link");
+        menu.clickMenuButton(actor, 110);
+        menu.clickMenuButton(actor, 119);
+        menu.clickMenuButton(actor, 122);
+        test.assertTrue(panel.mount().face() != Direction.UP.ordinal() && panel.mount().x() == barrel.getX(),
+                "Editor failed to change selected machine face");
+        menu.clickMenuButton(actor, 113);
+        menu.clickMenuButton(actor, 124);
+        menu.clickMenuButton(actor, 124);
+        menu.clickMenuButton(actor, 123);
+        menu.clickMenuButton(actor, 122);
+        test.assertTrue(!panel.isOffset(), "Direct mode did not remove link");
+        menu.clickMenuButton(actor, 124);
+        actor.containerMenu = actor.inventoryMenu;
+        clickTool(actor, fresh, barrel, true);
+        clickTool(actor, fresh, dest, false);
+        test.assertTrue(panel.mount().save().equals(link) && to.save().equals(from.save()),
+                "Configurator failed after UI edit or changed alarm");
         test.runAfterDelay(12, () -> {
             var reading = ComputerReadings.read(level.getBlockEntity(dest));
             test.assertTrue("23".equals(reading.get("valueExact")), "Failed remote barrel read " + reading);
@@ -292,6 +320,7 @@ public final class ServerPanel {
             var entity = level.getBlockEntity(pos);
             var before = entity.saveWithoutMetadata(level.registryAccess());
             for (boolean shift : new boolean[]{false, true}) {
+                player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
                 player.containerMenu = player.inventoryMenu;
                 player.setShiftKeyDown(shift);
                 messages.clear();
@@ -303,6 +332,15 @@ public final class ServerPanel {
                 test.assertTrue(before.equals(entity.saveWithoutMetadata(level.registryAccess())),
                         action + " changed the saved settings");
             }
+            var held = new ItemStack(Items.COBBLESTONE);
+            held.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, Component.literal(">=22 west"));
+            player.containerMenu = player.inventoryMenu;
+            clickTool(player, held, pos, false);
+            test.assertTrue(player.containerMenu instanceof RedstoneMenu
+                    && before.equals(entity.saveWithoutMetadata(level.registryAccess())),
+                    "Named building block was consumed as a preset or did not open " + id);
+            test.assertTrue(player.containerMenu.clickMenuButton(player, 124) == (entity instanceof OffsetPanel),
+                    "Unexpected target editor availability " + id);
         }
         test.succeed();
     }

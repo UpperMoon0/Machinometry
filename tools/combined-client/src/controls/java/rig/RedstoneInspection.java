@@ -211,6 +211,40 @@ public final class RedstoneInspection {
         }
         if (tick == 330) {
             if (mc.screen != null) throw new AssertionError("Binary menu did not close");
+            server.submit(() -> {
+                var player = server.getPlayerList().getPlayers().getFirst();
+                var level = player.serverLevel();
+                level.setBlockAndUpdate(target, BuiltInRegistries.BLOCK.get(
+                        ResourceLocation.parse("machinometry:inventory_gauge")).defaultBlockState());
+                level.setBlockAndUpdate(target.east(2), net.minecraft.world.level.block.Blocks.BARREL.defaultBlockState());
+                var panel = (com.nstut.machinometry.api.OffsetPanel) level.getBlockEntity(target);
+                if (!panel.bind(target.east(2), Direction.NORTH)) throw new AssertionError("Missing target");
+                var held = new ItemStack(net.minecraft.world.item.Items.IRON_INGOT);
+                player.setItemInHand(InteractionHand.MAIN_HAND, held);
+                player.gameMode.useItemOn(player, level, held, InteractionHand.MAIN_HAND,
+                        new BlockHitResult(target.getCenter(), Direction.NORTH, target, false));
+            }).join();
+        }
+        if (tick == 345 || tick == 358 || tick == 365 || tick == 375 || tick == 385 || tick == 395) {
+            if (!(mc.screen instanceof UiScreen ui)) throw new AssertionError("Missing mount editor");
+            var all = new ArrayList<UIComponent>();
+            collect(ui.uiRuntime().root(), all);
+            switch (tick) {
+                case 345 -> click(ui, all, "Target");
+                case 358 -> Screenshot.grab(mc.gameDirectory, "target.png", mc.getMainRenderTarget(),
+                        message -> System.out.println("RIG " + message));
+                case 365 -> click(ui, all, "Change face");
+                case 375 -> click(ui, all, "Save target");
+                case 385 -> click(ui, all, "Back");
+                case 395 -> click(ui, all, "Cancel");
+            }
+        }
+        if (tick == 405) {
+            server.submit(() -> {
+                var panel = (com.nstut.machinometry.api.OffsetPanel) server.overworld().getBlockEntity(target);
+                if (!panel.isOffset() || panel.mount().face() != Direction.EAST.ordinal())
+                    throw new AssertionError("Target edit was lost");
+            }).join();
             mc.stop();
         }
     }

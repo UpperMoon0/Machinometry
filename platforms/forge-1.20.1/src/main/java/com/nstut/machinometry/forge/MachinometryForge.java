@@ -175,11 +175,11 @@ public final class MachinometryForge {
         public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
             if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
             ItemStack stack = player.getMainHandItem();
-            if (!stack.isEmpty() && stack.getItem() != net.minecraft.world.item.Items.PAPER) return InteractionResult.PASS;
+            if (com.nstut.machinometry.core.RedstoneMenu.reservedItem(stack)) return InteractionResult.PASS;
             if (!level.isClientSide && level.getBlockEntity(pos) instanceof ControlledInstrument meter) {
                 BlockEntity entity = (BlockEntity) meter;
                 RedstoneControl control = meter.control();
-                String name = stack.hasCustomHoverName() ? stack.getHoverName().getString() : "";
+                String name = stack.getItem() == net.minecraft.world.item.Items.PAPER && stack.hasCustomHoverName() ? stack.getHoverName().getString() : "";
                 String message = com.nstut.machinometry.core.RedstoneMenu.interact(player, entity, control, name);
                 if (message != null) {
                     if (meter.sampleOutput(level.getGameTime())) publishOutput(level, pos, state, entity);

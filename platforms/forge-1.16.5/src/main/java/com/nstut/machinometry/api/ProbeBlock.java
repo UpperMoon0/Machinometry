@@ -106,11 +106,11 @@ public class ProbeBlock extends Block {
     @Override public ActionResultType use(BlockState state, World level, BlockPos pos, PlayerEntity player,
             Hand hand, BlockRayTraceResult hit) {
         net.minecraft.item.ItemStack stack = player.getItemInHand(hand);
-        if (hand != Hand.MAIN_HAND || (!stack.isEmpty() && stack.getItem() != net.minecraft.item.Items.PAPER))
+        if (hand != Hand.MAIN_HAND || reservedItem(stack))
             return ActionResultType.PASS;
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof ProbeBlockEntity) {
             ProbeBlockEntity probe = (ProbeBlockEntity) level.getBlockEntity(pos);
-            probe.configure(player, stack.hasCustomHoverName() ? stack.getHoverName().getString() : "");
+            probe.configure(player, stack.getItem() == net.minecraft.item.Items.PAPER && stack.hasCustomHoverName() ? stack.getHoverName().getString() : "");
         }
         return ActionResultType.SUCCESS;
     }
@@ -127,5 +127,9 @@ public class ProbeBlock extends Block {
     @Override public boolean hasAnalogOutputSignal(BlockState state) { return true; }
     @Override public int getAnalogOutputSignal(BlockState state, World level, BlockPos pos) {
         return level.getBlockEntity(pos) instanceof ProbeBlockEntity ? ((ProbeBlockEntity) level.getBlockEntity(pos)).signal : 0;
+    }
+    private static boolean reservedItem(net.minecraft.item.ItemStack stack) {
+        return stack.getItem() instanceof com.nstut.machinometry.forge.GaugeConfigurator
+                || "create:display_link".equals(String.valueOf(stack.getItem().getRegistryName()));
     }
 }

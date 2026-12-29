@@ -20,6 +20,9 @@ import net.minecraft.world.inventory.ChestMenu;
 /** Edits remain local until Apply. The menu owns the server-side validation. */
 public final class RedstoneScreen extends InstrumentScreen {
     private final ItemStack gauge;
+    private final ChestMenu slots;
+    private final boolean hasTarget;
+    private boolean editingTarget;
     private final Consumer<EditBox> configureField;
     private final Component instrument;
     private final String unit;
@@ -40,6 +43,8 @@ public final class RedstoneScreen extends InstrumentScreen {
         super(menu, title);
         this.configureField = configureField;
         Object[] args = ((TranslatableContents) title.getContents()).getArgs();
+        slots = menu;
+        hasTarget = args.length > 3 && "target".equals(args[3].toString());
         RedstoneControl control = RedstoneControl.probe();
         if (args.length > 0) control.load(args[0].toString(), 100);
         instrument = args.length > 1 && args[1] instanceof Component name ? name : title;
@@ -231,7 +236,48 @@ public final class RedstoneScreen extends InstrumentScreen {
         if (!pulse) field.getEditBox().setFocused(false);
     }
 
+    private Component targetLabel(int slot) {
+        var item = slots.getSlot(slot).getItem();
+        return item.isEmpty() ? Component.literal("…") : item.getHoverName();
+    }
+
+    private void targetButton(int slot) {
+        if (!active()) return;
+        send(110 + slot);
+        if (slot == 14) {
+            editingTarget = !editingTarget;
+            rebuildUI();
+        }
+    }
+
+    private UIComponent offsetAxis(int center) {
+        return Ui.row(Ui.button("-", () -> targetButton(center - 1)).outline().width(23).height(20),
+                Ui.text(() -> targetLabel(center)).nowrap().ellipsis().flex(),
+                Ui.button("+", () -> targetButton(center + 1)).outline().width(23).height(20))
+                .align(Alignment.CENTER).gap(4).flex().tooltip(tip("axis" + center));
+    }
+
+    private UIComponent targetPage() {
+        var title = Ui.row(Ui.icon(gauge), Ui.heading(msg("target")).flex(), themeButton())
+                .align(Alignment.CENTER).gap(6);
+        var position = Ui.row(Ui.icon(new ItemStack(Items.COMPASS)),
+                Ui.text(() -> targetLabel(10)).nowrap().ellipsis().flex()).align(Alignment.CENTER).gap(5);
+        var face = Ui.row(Ui.text(() -> targetLabel(9)).flex(),
+                Ui.button(msg("cycle"), () -> targetButton(9)).outline().height(18).tooltip(tip("cycle")))
+                .align(Alignment.CENTER).gap(5);
+        var footer = Ui.row(Ui.button(msg("back"), () -> targetButton(14)).outline().height(18).tooltip(tip("back")),
+                Ui.spacer().flex(),
+                Ui.button(msg("behind"), () -> targetButton(13)).outline().height(18).tooltip(tip("behind")),
+                Ui.confirmButton(msg("saveTarget"), () -> targetButton(12)).height(18).tooltip(tip("saveTarget"))).gap(4);
+        return Ui.card(Ui.column(title, Ui.divider(), Ui.text(() -> targetLabel(16)).nowrap().ellipsis(),
+                Ui.row(offsetAxis(1), offsetAxis(4), offsetAxis(7)).gap(6), position,
+                Ui.text(() -> targetLabel(11)).nowrap().ellipsis(), face, Ui.divider(),
+                Ui.text(() -> targetLabel(15)).nowrap().ellipsis(), Ui.spacer().flex(), footer)
+                .gap(uiHeight() < 220 ? 3 : 6)).padding(8).outlined(true);
+    }
+
     @Override protected UIComponent buildUI() {
+        if (editingTarget) return targetPage();
         int gap = uiHeight() < 230 ? 2 : 3;
         var comparison = new HelpSelect(op);
         for (int i = 0; i < PanelEdit.OPS.length; i++) comparison.choice(PanelEdit.OPS[i], msg("op" + i), tip("op" + i), null);
@@ -251,6 +297,7 @@ public final class RedstoneScreen extends InstrumentScreen {
             measure.choice("native", label, msg("help." + choice, unit), null);
         }
         var header = Ui.row(Ui.icon(gauge), Ui.heading(instrument).nowrap().ellipsis().flex(),
+                hasTarget ? Ui.button(msg("target"), () -> targetButton(14)).outline().height(18).tooltip(tip("target")) : Ui.spacer().width(0),
                 Ui.text(msg("alarm")).tooltip(tip("alarm")), Ui.toggle(enabled).tooltip(tip("alarm")), themeButton()).gap(7).align(Alignment.CENTER);
         var condition = binary() ? stateCondition() : Ui.row(field("condition", comparison), field("threshold", number(threshold, 32)),
                 field("units", measure), field("hysteresis", number(band, 32))).gap(uiWidth() < 372 ? 4 : 6);

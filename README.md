@@ -113,13 +113,19 @@ chest do not count as transfers through the meter.
 ## Redstone controls
 
 Install the matching [OpenUI MC](https://github.com/UpperMoon0/OpenUI-MC) client mod for a dedicated settings screen where available.
-Right-click any gauge or flow meter with an empty hand to set the trigger, output sides,
+Right-click any gauge or flow meter, even while holding an item, to set the trigger, output sides,
 hysteresis, pulse length and missing-reading behavior. Use a comparator for
 a proportional output. For a reusable preset, rename paper in an anvil to
 `>=80% h=5 north level` and use it on a gauge.
 See the [panel map and automation examples](docs/redstone.md).
 
+The Gauge Configurator and Create Display Link keep their tool actions. Sneak-use a building block to place it against the instrument. Only named paper applies a preset.
+
 ### Leave a machine port free
+
+Open **Target** on a passive gauge to inspect the machine, coordinates and face selected with the Configurator. Use the X, Y and Z buttons to move the sampling point one block at a time. Positive directions are east, up and south. **Change face** cycles the side of the machine to inspect. **Save target** commits the link independently of the alarm form. **Back** discards unsaved target edits. To clear a link, choose **Behind dial** and save.
+
+Pasting a configuration keeps the destination’s current link or direct mount. Relative and absolute copy modes affect redstone output faces only. A pending machine selection on the tool takes priority over pasting until it is used, cancelled or expires.
 
 A gauge normally reads the block directly behind it. To watch a specific face from elsewhere, place a passive gauge within eight blocks of the machine. Hold the **Gauge Configurator**, sneak-right-click the machine face, then right-click the gauge within 30 seconds. Check the machine name, coordinates and side in the selection message. Select the same face again to cancel. To restore direct mounting, hold paper in your offhand and sneak-right-click the gauge with the tool.
 

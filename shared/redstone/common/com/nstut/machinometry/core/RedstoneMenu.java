@@ -21,10 +21,16 @@ public final class RedstoneMenu extends PanelMenuBase {
     };
     private final BlockEntity target;
     private final RedstonePanel panel;
+    private final MountEditor editor;
     private final RedstoneControl control;
     private final PanelEdit edit = new PanelEdit();
 
-    /** Empty hand and plain paper open settings. Only a named preset needs feedback and output refresh. */
+    /** Leave item-driven actions to their own handlers. Sneak-use retains vanilla placement. */
+    public static boolean reservedItem(ItemStack stack) {
+        return stack.getItem() instanceof GaugeConfigurator || (!stack.isEmpty()
+                && "create:display_link".equals(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()));
+    }
+
     public static String interact(Player player, BlockEntity entity, RedstoneControl control, String preset) {
         var level = entity.getLevel();
         if (level == null || player.isSpectator() || !player.mayBuild()
@@ -42,7 +48,8 @@ public final class RedstoneMenu extends PanelMenuBase {
         player.openMenu(new SimpleMenuProvider((id, inventory, user) ->
                 new RedstoneMenu(id, inventory, entity, control),
                 Component.translatable("machinometry.redstone", control.save(),
-                        entity.getBlockState().getBlock().getName(), unit)));
+                        entity.getBlockState().getBlock().getName(), unit,
+                        entity instanceof com.nstut.machinometry.api.OffsetPanel ? "target" : "")));
     }
 
     private RedstoneMenu(int id, Inventory inventory, BlockEntity target, RedstoneControl control) {
@@ -50,6 +57,7 @@ public final class RedstoneMenu extends PanelMenuBase {
         this.target = target;
         this.control = control;
         panel = new RedstonePanel(control);
+        editor = control.isFlow() ? null : editor(target, inventory.player);
         paint();
     }
 
@@ -63,6 +71,13 @@ public final class RedstoneMenu extends PanelMenuBase {
 
     @Override public boolean clickMenuButton(Player player, int id) {
         if (player.containerMenu != this || !stillValid(player)) return false;
+        if (id >= 110 && id <= 126) {
+            if (editor == null || (!editor.open() && id != 124)) return false;
+            editor.press(id - 110);
+            paint();
+            return true;
+        }
+        if (editor != null && editor.open()) return false;
         if (!edit.receive(id, control)) return false;
         target.setChanged();
         paint();
@@ -70,16 +85,54 @@ public final class RedstoneMenu extends PanelMenuBase {
     }
 
     @Override void press(int index) {
-        if (panel.click(index)) target.setChanged();
+        if (editor != null && (editor.open() || index == 14)) editor.press(index);
+        else if (panel.click(index)) target.setChanged();
         paint();
     }
 
     private void paint() {
         for (int i = 0; i < ICONS.length; i++) {
+            if (editor != null) getContainer().setItem(i, ItemStack.EMPTY);
+            if (editor != null && (editor.open() || i == 14)) {
+                if (editor.key(i) != null) {
+                    String key = "machinometry.mount.ui." + editor.key(i);
+                    ItemStack icon = new ItemStack(i == 12 ? Items.EMERALD : i == 14 ? Items.COMPASS : Items.PAPER);
+                    label(icon, Component.translatable(key, editor.value(i)));
+                    getContainer().setItem(i, icon);
+                }
+                continue;
+            }
             if (ICONS[i] == null || (i == 12 && !control.isFlow())) continue;
             var item = new ItemStack(ICONS[i]);
             label(item, Component.translatable("machinometry.redstone." + i, panel.label(i)));
             getContainer().setItem(i, item);
         }
+    }
+
+    private static MountEditor editor(BlockEntity target, Player owner) {
+        if (!(target instanceof com.nstut.machinometry.api.OffsetPanel)) return null;
+        final com.nstut.machinometry.api.OffsetPanel panel = (com.nstut.machinometry.api.OffsetPanel) target;
+        final net.minecraft.world.level.Level level = target.getLevel();
+        final net.minecraft.core.BlockPos origin = target.getBlockPos();
+        int face = level.getBlockState(origin).getValue(com.nstut.machinometry.api.ProbeBlock.FACING).ordinal();
+        return new MountEditor(panel, origin.getX(), origin.getY(), origin.getZ(), face, new MountEditor.Actions() {
+            @Override public boolean bind(int x, int y, int z, int side) {
+                net.minecraft.core.BlockPos pos = new net.minecraft.core.BlockPos(x, y, z);
+                return level.hasChunkAt(pos) && level.mayInteract(owner, pos)
+                        && panel.bind(pos, net.minecraft.core.Direction.values()[side]);
+            }
+
+            @Override public String preview(int x, int y, int z) {
+                net.minecraft.core.BlockPos pos = new net.minecraft.core.BlockPos(x, y, z);
+                return level.hasChunkAt(pos) && level.mayInteract(owner, pos)
+                        ? net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString() : "—";
+            }
+
+            @Override public void direct() {
+                panel.mount().load("");
+                panel.mountChanged();
+                target.setChanged();
+            }
+        });
     }
 }

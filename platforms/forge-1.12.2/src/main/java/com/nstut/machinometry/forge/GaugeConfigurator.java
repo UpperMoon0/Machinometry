@@ -14,7 +14,7 @@ import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.World;
 
-final class GaugeConfigurator extends Item {
+public final class GaugeConfigurator extends Item {
     private static final java.util.WeakHashMap<ItemStack, Pending> selections = new java.util.WeakHashMap<>();
     private static final class Pending {
         final java.lang.ref.WeakReference<Object> owner;

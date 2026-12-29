@@ -85,7 +85,7 @@ final class InstrumentBlock extends net.minecraft.world.level.block.Block implem
 
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
+        if (com.nstut.machinometry.core.RedstoneMenu.reservedItem(player.getMainHandItem())) return InteractionResult.PASS;
         if (!level.isClientSide()) inspect(level, pos, player, null);
         return InteractionResult.SUCCESS;
     }

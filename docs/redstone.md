@@ -1,6 +1,14 @@
 # Redstone controls
 
-**Right-click with an empty hand** on any gauge or flow meter to open its controls. Plain paper also works. Install the matching [OpenUI MC](https://github.com/UpperMoon0/OpenUI-MC) client mod for the dedicated settings screen. The server manages the settings and does not need OpenUI.
+**Right-click** on any gauge or flow meter to open its controls. Ordinary items can stay in your hand. Named paper applies presets. The Gauge Configurator and Create Display Link retain their tool actions. Install the matching [OpenUI MC](https://github.com/UpperMoon0/OpenUI-MC) client mod for the dedicated settings screen. The server manages the settings and does not need OpenUI.
+
+### Target and output sides
+
+**Target** selects the block and machine face the gauge reads. **Output sides** selects the faces of the gauge that can power adjacent blocks. These controls are independent.
+
+Open **Target** to inspect the saved position, machine face and offsets. Adjust X east or west, Y up or down and Z south or north, up to eight blocks in total distance. Choose **Change face** to cycle ports. **Save target** applies just this choice. **Back** drops any unsaved target changes. Choose **Behind dial** and save to restore direct mounting.
+
+The Gauge Configurator uses the same target. Pasting settings preserves the destination link. Inline flow meters always read their own transfer path and have no editable target.
 
 Use the **sun or moon** in the header to switch between light and dark mode. Machinometry remembers your choice on this client across instruments and worlds. Changing the theme leaves edits in place.
 

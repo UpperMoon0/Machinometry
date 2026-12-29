@@ -45,7 +45,7 @@ dependencies { minecraft 'net.minecraftforge:forge:1.12.2-14.23.5.2864' }
 sourceSets.main.java.srcDir '../../shared/core/src/main/java'
 sourceSets.main.java.exclude { file ->
     file.file.toPath().startsWith(project.file('../../shared/core/src/main/java').toPath()) &&
-        !(file.name in ['MountSelection.java', 'ComputerReadings.java', 'MeasurementProfile.java', 'Housing.java', 'HousingModels.java', 'DialDetail.java', 'History.java', 'InstrumentKind.java', 'RateTracker.java', 'RedstoneControl.java', 'RedstonePanel.java']) && !file.directory
+        !(file.name in ['MountEditor.java', 'MountSelection.java', 'ComputerReadings.java', 'MeasurementProfile.java', 'Housing.java', 'HousingModels.java', 'DialDetail.java', 'History.java', 'InstrumentKind.java', 'RateTracker.java', 'RedstoneControl.java', 'RedstonePanel.java']) && !file.directory
 }
 jar.finalizedBy 'reobfJar'
 publishing {

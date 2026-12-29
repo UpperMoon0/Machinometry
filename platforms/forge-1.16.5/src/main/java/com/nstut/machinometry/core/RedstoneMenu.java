@@ -29,6 +29,7 @@ public final class RedstoneMenu extends ChestContainer {
     };
     private final TileEntity target;
     private final RedstonePanel panel;
+    private final MountEditor editor;
 
     public static void open(PlayerEntity player, TileEntity entity, RedstoneControl control) {
         if (player.isSpectator() || !player.mayBuild()) return;
@@ -41,6 +42,7 @@ public final class RedstoneMenu extends ChestContainer {
         super(ContainerType.GENERIC_9x3, id, inventory, new Inventory(27), 3);
         this.target = target;
         panel = new RedstonePanel(control);
+        editor = control.isFlow() ? null : editor(target, inventory.player);
         paint();
     }
 
@@ -58,7 +60,8 @@ public final class RedstoneMenu extends ChestContainer {
         // Buttons 2 through 7 toggle one face. Vanilla left clicks still cycle presets.
         boolean toggle = slot == 3 && button >= 2 && button <= 7;
         if (type == ClickType.PICKUP && (button == 0 || toggle) && slot >= 0 && slot < 27 && stillValid(player)) {
-            if (toggle ? panel.toggleSide(button - 2) : panel.click(slot)) target.setChanged();
+            if (editor != null && (editor.open() || slot == 14)) editor.press(slot);
+            else if (toggle ? panel.toggleSide(button - 2) : panel.click(slot)) target.setChanged();
             paint();
         }
         if (player instanceof ServerPlayerEntity) ((ServerPlayerEntity) player).refreshContainer(this);
@@ -67,11 +70,48 @@ public final class RedstoneMenu extends ChestContainer {
 
     private void paint() {
         for (int i = 0; i < ICONS.length; i++) {
+            if (editor != null) getContainer().setItem(i, ItemStack.EMPTY);
+            if (editor != null && (editor.open() || i == 14)) {
+                if (editor.key(i) != null) {
+                    String key = "machinometry.mount.ui." + editor.key(i);
+                    ItemStack icon = new ItemStack(i == 12 ? Items.EMERALD : i == 14 ? Items.COMPASS : Items.PAPER);
+                    icon.setHoverName(new TranslationTextComponent(key, editor.value(i)));
+                    getContainer().setItem(i, icon);
+                }
+                continue;
+            }
             if (ICONS[i] == null) continue;
             ItemStack item = new ItemStack(ICONS[i]);
             item.setHoverName(new TranslationTextComponent("machinometry.redstone." + i, panel.label(i)));
             if (i == 3) item.getOrCreateTag().putInt(SIDES, RedstoneControl.sideMask(panel.label(i)));
             getContainer().setItem(i, item);
         }
+    }
+
+    private static MountEditor editor(TileEntity target, PlayerEntity owner) {
+        if (!(target instanceof com.nstut.machinometry.api.ProbeBlockEntity)) return null;
+        final com.nstut.machinometry.api.ProbeBlockEntity panel = (com.nstut.machinometry.api.ProbeBlockEntity) target;
+        final World level = target.getLevel();
+        final net.minecraft.util.math.BlockPos origin = target.getBlockPos();
+        int face = level.getBlockState(origin).getValue(com.nstut.machinometry.api.ProbeBlock.FACING).ordinal();
+        return new MountEditor(panel, origin.getX(), origin.getY(), origin.getZ(), face, new MountEditor.Actions() {
+            @Override public boolean bind(int x, int y, int z, int side) {
+                net.minecraft.util.math.BlockPos pos = new net.minecraft.util.math.BlockPos(x, y, z);
+                return level.hasChunkAt(pos) && level.mayInteract(owner, pos)
+                        && panel.bind(pos, net.minecraft.util.Direction.values()[side]);
+            }
+
+            @Override public String preview(int x, int y, int z) {
+                net.minecraft.util.math.BlockPos pos = new net.minecraft.util.math.BlockPos(x, y, z);
+                return level.hasChunkAt(pos) && level.mayInteract(owner, pos)
+                        ? level.getBlockState(pos).getBlock().getRegistryName().toString() : "—";
+            }
+
+            @Override public void direct() {
+                panel.mount().load("");
+                panel.mountChanged();
+                target.setChanged();
+            }
+        });
     }
 }

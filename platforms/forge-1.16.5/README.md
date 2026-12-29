@@ -10,7 +10,7 @@ Insert Item, Fluid and Energy Flow Meters in line. The front is the output. Push
 
 Inventory, Tank and Energy Gauges read the capability facing the back of the gauge. Their scale uses the capacity reported by the attached handler. Item capacity sums slot limits. Filtered or nonstackable items may fill an inventory before the reported capacity is reached.
 
-Right-click with an empty hand to open alarm settings. Comparators track the reading across the dial scale. A missing source hides the needle. The recipes substitute gold for the copper ingredient absent from vanilla 1.16.5.
+Right-click to open alarm settings. Comparators track the reading across the dial scale. A missing source hides the needle. The recipes substitute gold for the copper ingredient absent from vanilla 1.16.5.
 
 ## Integration API
 
