@@ -30,7 +30,8 @@ public abstract class StorageGauge extends GaugeData {
     }
 
     private GaugeDisplay display = GaugeDisplay.EMPTY;
-    protected abstract String gaugeUnit();
+    // Subclasses built against 0.1.0 supplied only the fill fraction.
+    protected String gaugeUnit() { return ""; }
     final String legend() { return display.legend(); }
 
     private float previous = -1;

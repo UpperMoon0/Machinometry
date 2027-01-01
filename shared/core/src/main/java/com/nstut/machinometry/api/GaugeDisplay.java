@@ -10,6 +10,6 @@ record GaugeDisplay(int fill, String legend) {
     static GaugeDisplay of(GaugeReading reading, String unit) {
         if (!reading.available() || reading.capacity() <= 0) return EMPTY;
         int fill = (int) Math.round(4096 * reading.fillFraction());
-        return new GaugeDisplay(fill, DialDetail.storageLegend(BigDecimal.valueOf(reading.amount()), unit));
+        return new GaugeDisplay(fill, unit.isEmpty() ? "" : DialDetail.storageLegend(BigDecimal.valueOf(reading.amount()), unit));
     }
 }

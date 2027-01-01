@@ -7,6 +7,10 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GaugeDisplayTest {
+    @Test void legacySubclassesWithoutAUnitKeepTheirNeedle() {
+        assertEquals(new GaugeDisplay(2048, ""), GaugeDisplay.of(new GaugeReading(10, 20, true), ""));
+    }
+
     @Test void updateWhenOnlyTheNumberChanges() {
         GaugeDisplay first = GaugeDisplay.of(new GaugeReading(100, 1_000_000, true), "FE");
         GaugeDisplay second = GaugeDisplay.of(new GaugeReading(101, 1_000_000, true), "FE");
