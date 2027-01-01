@@ -6,7 +6,7 @@ apply plugin:'net.minecraftforge.gradle'
 apply plugin:'java-library'
 apply plugin:'maven-publish'
 group = 'com.nstut'
-version = '0.1.0'
+version = '0.1.1'
 archivesBaseName = 'machinometry-forge-1.12.2'
 sourceCompatibility = targetCompatibility = '1.8'
 compileJava.options.incremental = false
@@ -129,3 +129,5 @@ tasks.withType(JavaExec).matching { it.name in ["runClient", "runServer"] }.conf
 dependencies { testImplementation 'junit:junit:4.13.2' }
 
 jar { exclude '**/*Smoke*' }
+
+apply from: '../../shared/distribution.gradle'

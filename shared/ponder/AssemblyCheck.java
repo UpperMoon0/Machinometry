@@ -22,6 +22,10 @@ public final class AssemblyCheck {
         if (!WorkshopReading.base("fluid_flow_meter", true).label.equals("40500 droplets/s") ||
                 !WorkshopReading.base("fluid_flow_meter", false).label.equals("500 mB/s"))
             throw new AssertionError("Incorrect flow units");
+        if (!WorkshopReading.base("tank_gauge", true).dialLabel.equals("648000 droplets") ||
+                !WorkshopReading.base("energy_gauge", false).dialLabel.equals("500000 FE") ||
+                !WorkshopReading.base("inventory_gauge", false).dialLabel.equals("864 items"))
+            throw new AssertionError("Incorrect gauge legend");
         for (String key : ids) {
             String[] item = key.split(":");
             if (item[0].equals("machinometry")) {

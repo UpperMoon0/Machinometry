@@ -1,5 +1,11 @@
 # Machinometry changelog
 
+## 0.1.1 — Unreleased
+
+- Show the stored amount and unit below the needle on inventory, tank and energy gauges on Minecraft 1.20.1 and newer.
+- Shorten large storage readings on all versions, for example 24M FE.
+- Distribute this version under GPL-3.0-only.
+
 ## 0.1.0
 
 - Measure item, fluid and energy transfers with inline meters. Existing machines drive the transfers.

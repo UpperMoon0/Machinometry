@@ -1,5 +1,5 @@
 plugins { id 'maven-publish'; id 'java'; id 'net.minecraftforge.gradle' version '6.0.43' }
-group = 'com.nstut'; version = '0.1.0'
+group = 'com.nstut'; version = '0.1.1'
 base { archivesName = 'machinometry-forge-1.16.5' }
 java { toolchain.languageVersion = JavaLanguageVersion.of(17); withSourcesJar() }
 sourceSets {
@@ -10,6 +10,8 @@ sourceSets {
     }
     main.resources.srcDirs += ['../../shared/resources']
     test.java.srcDirs += ['../../shared/core/src/test/java']
+    // Legacy storage dials use ProbeBlockEntity, without the modern GaugeDisplay packet.
+    test.java.exclude '**/GaugeDisplayTest.java'
 }
 minecraft {
     mappings channel: 'official', version: '1.16.5'
@@ -104,3 +106,5 @@ repositories {
 dependencies {
     compileOnly fg.deobf('curse.maven:create-328085:3536025')
 }
+
+apply from: '../../shared/distribution.gradle'

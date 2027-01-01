@@ -1,5 +1,5 @@
 plugins { id 'maven-publish'; id 'java'; id 'net.minecraftforge.gradle' version '6.0.43' }
-group = 'com.nstut'; version = '0.1.0'
+group = 'com.nstut'; version = '0.1.1'
 base { archivesName = 'machinometry-forge-1.20.1' }
 java { toolchain.languageVersion = JavaLanguageVersion.of(17); withSourcesJar() }
 sourceSets {
@@ -60,3 +60,5 @@ sourceSets.main.java.srcDirs += ['../../shared/redstone/common', '../../shared/r
 apply from: '../../shared/redstone/openui-forge.gradle'
 
 apply from: '../../shared/gameTest/tests.gradle'
+
+apply from: '../../shared/distribution.gradle'

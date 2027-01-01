@@ -91,15 +91,15 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T>
             poses.popPose();
             return;
         }
-        if (entity instanceof ProbeBlockEntity probe && !probe.legend().isEmpty()
-                && distanceSq < DialDetail.LEGEND * DialDetail.LEGEND) {
+        String label = entity instanceof ProbeBlockEntity probe ? probe.legend() : ((StorageGauge) entity).legend();
+        if (!label.isEmpty() && distanceSq < DialDetail.LEGEND * DialDetail.LEGEND) {
             poses.pushPose();
             poses.translate(0, -0.169, 0.005);
             poses.mulPose(Axis.YP.rotationDegrees(180));
-            int width = font.width(probe.legend());
+            int width = font.width(label);
             float size = DialDetail.legendScale(width);
             poses.scale(size, -size, size);
-            font.drawInBatch(probe.legend(), -width * 0.5f, -4, DialDetail.ink(false), false,
+            font.drawInBatch(label, -width * 0.5f, -4, DialDetail.ink(entity instanceof StorageGauge), false,
                     poses.last().pose(), buffers, net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, light);
             poses.popPose();
         }

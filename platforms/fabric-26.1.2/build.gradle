@@ -1,5 +1,5 @@
 plugins { id 'maven-publish'; id 'net.fabricmc.fabric-loom' version '1.16.3'; id 'java' }
-group = 'com.nstut'; version = '0.1.0'
+group = 'com.nstut'; version = '0.1.1'
 base { archivesName = 'machinometry-fabric-26.1.2' }
 java { toolchain.languageVersion = JavaLanguageVersion.of(25); withSourcesJar() }
 sourceSets {
@@ -70,3 +70,5 @@ ext.ccVersion = '1.120.0'
 apply from: '../../shared/fabric/cc.gradle'
 
 sourceSets.main.java.srcDirs += ['../../shared/redstone/common', '../../shared/redstone/26']
+
+apply from: '../../shared/distribution.gradle'

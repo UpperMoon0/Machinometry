@@ -512,8 +512,10 @@ public final class MachinometryNeoForge {
     }
 
     public static final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge implements ControlledInstrument {
+        @Override protected String gaugeUnit() { return MeasurementFormatter.unit(kind().unit()); }
+
         @Override public java.util.Map<String, Object> computerReading() {
-            return control.annotate(com.nstut.machinometry.api.ComputerReadings.storage(kind(), MeasurementFormatter.unit(kind().unit()),
+            return control.annotate(com.nstut.machinometry.api.ComputerReadings.storage(kind(), gaugeUnit(),
                 reading.available(), reading.amount(), reading.capacity(), control.signal(), sampleTick, targetLoaded));
         }
 
