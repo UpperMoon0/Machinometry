@@ -26,6 +26,11 @@ public class ProbeBlock extends Block {
 
 
     public static final PropertyDirection FACING = PropertyDirection.create("facing");
+    static final ProbeModes<ProbeBlock> MODES = new ProbeModes<>();
+
+    /** Secondary IDs remain available for saved worlds and as measurement providers. */
+    public boolean primaryMode() { return !ProbeModes.secondary(instrument.id()); }
+
     final Instrument instrument;
     final Provider provider;
     final int interval;
@@ -38,6 +43,7 @@ public class ProbeBlock extends Block {
         this.instrument = instrument;
         this.provider = provider;
         this.interval = interval;
+        MODES.register(instrument.id(), this);
         setDefaultState(blockState.getBaseState().withProperty(FACING, EnumFacing.NORTH));
         setHardness(2);
         setSoundType(SoundType.METAL);

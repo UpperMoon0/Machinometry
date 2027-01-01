@@ -2,7 +2,7 @@
 
 ## 0.1.2 — Unreleased
 
-Added clock inspection and computer readings for recent changes on add-on probes.
+Added compass selection on compatible probes, separate alarm settings per reading, clock inspection, optional diagnostic labels and controller-aware tank adapters.
 
 ## 0.1.1
 

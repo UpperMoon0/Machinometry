@@ -22,9 +22,21 @@ Right-click the **Tank Gauge** to open its settings. The screen shown here uses 
 
 ## Inspecting recent changes
 
-Right-click an add-on probe with a clock in your main hand. For signed RPM, the readout counts observed reversals and stops. For other probes, Δ is the net change, flat is the time since the last observed change, 0→ counts departures from zero and →0 counts returns to zero.
+Right-click a storage gauge or add-on probe with a **clock** to inspect up to 60 consecutive samples. A gap, changed capacity or unavailable source starts a new window. The window bounds all durations. Base flow meters still open settings. Events between samples can be missed. Estimates use net change over at least three samples and 20 ticks per game second. A dash means the reading lacks a usable trend or capacity.
 
-The window covers up to 60 consecutive samples. A missed interval, capacity change or disconnect starts a new window. Events between samples can be missed. The alarm and comparator still use the live reading.
+On supported add-on probes, use paper named `diagnostic` to pin a summary below the needle. Use paper named `live` to restore the number. The needle, comparator and redstone alarm always follow the live measurement.
+
+Use a **compass** on a multi-mode probe to advance to its next reading. Select the reading before linking an offset panel. Each reading remembers its own alarm. A new alternate mode starts with the alarm off. Switching readings clears sample history and closes any open alarm editor.
+
+Computer integrations expose `diagnostic`, `diagnosticUnit` and, when defined, `diagnosticValueExact`. Add-on probes also expose `observedTicks`, `unchangedTicks`, `windowDeltaExact`, `zeroEntries`, `zeroExits` and `signReversals` after two consecutive samples.
+
+| Recent measurement | Instrument |
+| --- | --- |
+| Smallest nominal spare slot capacity. Stack limits and filters may prevent insertion | Inventory Gauge |
+| Estimated seconds to full at net gain | Tank Gauge |
+| Estimated seconds to zero at net drain | Energy Gauge |
+
+Only supported instruments appear on each version. Durations cover the current sample window. Forecasts assume the observed net rate continues.
 
 ## Using the instruments
 

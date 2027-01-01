@@ -16,12 +16,34 @@ public abstract class StorageGauge extends GaugeData {
     /** Check only for the handler. Previewing a port must never enumerate its contents. */
     protected abstract boolean supportsPort(BlockPos target, net.minecraft.core.Direction face);
 
+    private final History history = new History(60);
+    private String measurement = "";
+    private java.lang.ref.WeakReference<Object> previousHost = new java.lang.ref.WeakReference<>(null);
+
+    protected final void observe(com.nstut.machinometry.core.InstrumentKind kind, GaugeReading next) {
+        if (measurement.isEmpty()) measurement = "machinometry:" + kind.id();
+        BlockPos target = samplePosition(getBlockPos().relative(getBlockState().getValue(ProbeBlock.FACING).getOpposite()));
+        Object host = next.available() && level.hasChunkAt(target) ? level.getBlockEntity(target) : null;
+        if (host != previousHost.get()) {
+            history.add(Reading.unavailable());
+            previousHost = new java.lang.ref.WeakReference<>(host);
+        }
+        history.add(next.available() ? Reading.of(next.amount(), next.capacity()) : Reading.unavailable(), sampleTick, 5);
+    }
+
+    public final String inspection() { return history.inspection(measurement, gaugeUnit()); }
+
+    protected final java.util.Map<String, Object> diagnostics(java.util.Map<String, Object> out) {
+        return ComputerReadings.diagnostic(out, history);
+    }
+
     protected GaugeReading reading = GaugeReading.unavailable();
     protected int sampleDelay;
     protected boolean targetLoaded;
     protected long sampleTick = Long.MIN_VALUE;
 
     @Override public void mountChanged() {
+        history.add(Reading.unavailable());
         reading = GaugeReading.unavailable();
         sampleDelay = 0;
         targetLoaded = false;

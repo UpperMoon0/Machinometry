@@ -1,0 +1,106 @@
+package com.nstut.machinometry.api;
+
+import com.nstut.machinometry.core.RedstoneControl;
+import com.nstut.machinometry.core.RedstonePanel;
+import java.math.BigDecimal;
+import java.util.HashMap;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class ProbeModesTest {
+    @Test void sameHousingPreservesRulesAndRejectsForeignReaders() {
+        ProbeModes.define("test_modes", "stock", "absent", "traffic");
+        ProbeModes<String> catalog = new ProbeModes<>();
+        catalog.register("test_modes:stock", "items");
+        catalog.register("test_modes:traffic", "items/s");
+        catalog.register("other:traffic", "unrelated");
+        assertFalse(ProbeModes.secondary("test_modes:stock"));
+        assertTrue(ProbeModes.secondary("test_modes:traffic"));
+        assertEquals("items", catalog.resolve("test_modes:stock", "other:traffic", "items"));
+
+        RedstoneControl control = RedstoneControl.probe();
+        control.configure(">=80% h=5 north,east");
+        String stock = control.save();
+        String clipboard = control.copyRule("test_modes:stock", "north", false);
+        RedstonePanel openMenu = new RedstonePanel(control);
+        ProbeModes.Selection selection = new ProbeModes.Selection();
+        assertTrue(selection.advance(catalog, "test_modes:stock", control));
+        assertFalse(openMenu.current());
+        assertEquals("wrong", control.pasteRule(selection.id(), clipboard, "north"));
+        assertEquals("items/s", catalog.resolve("test_modes:stock", selection.id(), "items"));
+        assertEquals(0, new RedstonePanel(control).alarmState());
+        control.configure("<128 pulse=4");
+        String traffic = control.save();
+        assertNotEquals(stock, traffic);
+        HashMap<String, String> tag = new HashMap<>();
+        selection.save(tag::put);
+        ProbeModes.Selection reload = new ProbeModes.Selection();
+        reload.load(key -> tag.getOrDefault(key, ""));
+        assertEquals(selection.id(), reload.id());
+        assertTrue(reload.advance(catalog, reload.id(), control));
+        assertEquals(stock, control.save());
+        assertTrue(reload.advance(catalog, reload.id(), control));
+        assertEquals(traffic, control.save());
+
+        // Missing readers may never silently reuse a rate threshold on a stock reading.
+        assertTrue(reload.recover(new ProbeModes<>(), "test_modes:stock", control));
+        assertEquals(stock, control.save());
+        assertEquals("", reload.id());
+        reload.load(key -> key.equals("ProbeMode") ? "other:traffic" : "");
+        assertTrue(reload.recover(catalog, "test_modes:stock", control));
+        assertEquals(0, new RedstonePanel(control).alarmState());
+    }
+
+    @Test void forecastUsesMeasuredTicksAndRejectsFlatOrMissingCapacity() {
+        History h = new History(4);
+        h.add(Reading.of(40, 100), 0, 10);
+        h.add(Reading.of(30, 100), 10, 10);
+        assertNull(h.diagnostic("machinometry:energy_gauge", "FE").value);
+        h.add(Reading.of(20, 100), 20, 10);
+        assertEquals(1, h.diagnostic("machinometry:energy_gauge", "FE").value.intValueExact());
+        assertEquals(60, h.diagnostic("machinometry:inventory_gauge", "items").value.intValueExact());
+        assertNull(h.diagnostic("machinometry:tank_gauge", "mB").value);
+        h.add(Reading.of(40, 100), 30, 10);
+        assertNull(h.diagnostic("machinometry:energy_gauge", "FE").value);
+        h.add(Reading.of(60, 100), 40, 10);
+        assertEquals(2, h.diagnostic("machinometry:tank_gauge", "mB").value.intValueExact());
+        h.add(Reading.of(80), 50, 10);
+        assertNull(h.diagnostic("machinometry:tank_gauge", "mB"));
+        h.add(Reading.of(100), 60, 10);
+        assertNull(h.diagnostic("machinometry:inventory_gauge", "items").value);
+    }
+
+    @Test void zeroDurationsAndPinnedTextResetAfterAnUnavailableSample() {
+        History.Metric.IDLE.register("test_modes", "flow");
+        Instrument dial = new Instrument("test_modes:flow", "mB/t", BigDecimal.TEN);
+        History h = new History(5);
+        History.Face face = new History.Face();
+        assertNull(face.configure(">=10", dial));
+        face.configure("diagnostic", dial);
+        h.add(Reading.of(10), 0, 5);
+        h.add(Reading.of(0), 5, 5);
+        h.add(Reading.of(0), 10, 5);
+        assertTrue(face.refresh(h, dial, 10));
+        assertEquals("idle 5", face.text);
+        assertEquals("5", ComputerReadings.probe(dial, Reading.of(0), h, 50).get("diagnosticValueExact"));
+        h.add(Reading.unavailable(), 15, 5);
+        assertTrue(face.refresh(h, dial, 15));
+        assertEquals("", face.text);
+        face.configure("live", dial);
+        assertFalse(face.pinned);
+    }
+
+    @Test void invalidAdapterResultsCannotOverflowOrFallThroughToOrdinaryStorage() {
+        class Part { Reading value; }
+        TankAdapters.register(String.class, Part.class, (world, part) -> part.value);
+        Part part = new Part();
+        assertNull(TankAdapters.read("world", new Object()));
+        part.value = Reading.of(2, 4);
+        assertSame(part.value, TankAdapters.read("world", part));
+        for (Reading invalid : new Reading[] { Reading.of(1.5, 2), Reading.of(10, 2),
+                Reading.of(1, new BigDecimal("1E30")), Reading.unavailable() }) {
+            part.value = invalid;
+            assertFalse(TankAdapters.read("world", part).available());
+        }
+    }
+}

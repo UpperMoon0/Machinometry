@@ -96,7 +96,8 @@ public final class MachinometryForge {
             if (target == null) return false;
             switch (kind) {
                 case INVENTORY_GAUGE: return target.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, side).isPresent();
-                case TANK_GAUGE: return target.getCapability(CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, side).isPresent();
+                case TANK_GAUGE: return com.nstut.machinometry.api.TankAdapters.supports(target)
+                        ? com.nstut.machinometry.api.TankAdapters.read(level, target).available() : target.getCapability(CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, side).isPresent();
                 case ENERGY_GAUGE: return target.getCapability(CapabilityEnergy.ENERGY, side).isPresent();
                 default: return false;
             }
@@ -130,6 +131,8 @@ public final class MachinometryForge {
                     return Reading.of(amount, capacity);
                 }).orElse(Reading.unavailable());
             case TANK_GAUGE:
+                Reading adapted = com.nstut.machinometry.api.TankAdapters.read(level, target);
+                if (adapted != null) return adapted;
                 return target.getCapability(CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, side).map(handler -> {
                     long amount = 0, capacity = 0;
                     for (int i = 0; i < handler.getTanks(); i++) {

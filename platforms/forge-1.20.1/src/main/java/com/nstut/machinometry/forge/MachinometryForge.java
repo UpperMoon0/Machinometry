@@ -536,8 +536,8 @@ public final class MachinometryForge {
         @Override protected String gaugeUnit() { return MeasurementFormatter.unit(kind().unit()); }
 
         @Override public java.util.Map<String, Object> computerReading() {
-            return control.annotate(com.nstut.machinometry.api.ComputerReadings.storage(kind(), gaugeUnit(),
-                reading.available(), reading.amount(), reading.capacity(), control.signal(), sampleTick, targetLoaded));
+            return control.annotate(diagnostics(com.nstut.machinometry.api.ComputerReadings.storage(kind(), gaugeUnit(),
+                reading.available(), reading.amount(), reading.capacity(), control.signal(), sampleTick, targetLoaded)));
         }
 
         private final RedstoneControl control = RedstoneControl.gauge();
@@ -574,6 +574,7 @@ public final class MachinometryForge {
             }
             GaugeReading next = blockEntity.sample();
             blockEntity.sampleTick = level.getGameTime();
+            blockEntity.observe(blockEntity.kind(), next);
             if (!next.equals(blockEntity.reading)) {
                 blockEntity.reading = next;
                 blockEntity.publishGauge(next);
@@ -588,7 +589,8 @@ public final class MachinometryForge {
             if (machine == null) return false;
             return switch (kind()) {
                 case INVENTORY_GAUGE -> machine.getCapability(ForgeCapabilities.ITEM_HANDLER, face).isPresent();
-                case TANK_GAUGE -> machine.getCapability(ForgeCapabilities.FLUID_HANDLER, face).isPresent();
+                case TANK_GAUGE -> com.nstut.machinometry.api.TankAdapters.supports(level.getBlockEntity(target))
+                        ? com.nstut.machinometry.api.TankAdapters.read(level, level.getBlockEntity(target)).available() : machine.getCapability(ForgeCapabilities.FLUID_HANDLER, face).isPresent();
                 case ENERGY_GAUGE -> machine.getCapability(ForgeCapabilities.ENERGY, face).isPresent();
                 default -> false;
             };
@@ -599,6 +601,12 @@ public final class MachinometryForge {
             BlockPos targetPos = samplePosition(worldPosition.relative(targetDirection()));
             targetLoaded = level.hasChunkAt(targetPos);
             if (!canSample(targetPos)) return GaugeReading.unavailable();
+            if (kind() == com.nstut.machinometry.core.InstrumentKind.TANK_GAUGE) {
+                var adapted = com.nstut.machinometry.api.TankAdapters.read(level, level.getBlockEntity(targetPos));
+                if (adapted != null) return adapted.available()
+                        ? new GaugeReading(adapted.value().longValueExact(), adapted.capacity().longValueExact(), true)
+                        : GaugeReading.unavailable();
+            }
             BlockEntity target = level.getBlockEntity(targetPos);
             if (target == null) return GaugeReading.unavailable();
             return switch (kind()) {

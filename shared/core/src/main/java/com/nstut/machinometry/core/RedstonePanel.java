@@ -7,7 +7,13 @@ public final class RedstonePanel {
     private final RedstoneControl control;
     private int exponent;
 
-    public RedstonePanel(RedstoneControl control) { this.control = control; }
+    private final int generation;
+    public RedstonePanel(RedstoneControl control) {
+        this.control = control;
+        generation = control.generation();
+    }
+
+    public boolean current() { return generation == control.generation(); }
 
     /** Display state for vanilla slot menus. The client never parses localized labels. */
     public int alarmState() {

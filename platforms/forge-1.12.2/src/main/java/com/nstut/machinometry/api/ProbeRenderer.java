@@ -84,7 +84,7 @@ public final class ProbeRenderer extends TileEntitySpecialRenderer<ProbeBlockEnt
                 if (face.getYOffset() != 0) GlStateManager.rotate(DialDetail.plateRotation(
                         Minecraft.getMinecraft().getRenderManager().playerViewY, -face.getYOffset()), 0, 0, 1);
                 String[] words = DialDetail.nameplate(entity.reading().warming()
-                        ? entity.display().getUnformattedText() : state.getBlock().getLocalizedName());
+                        ? entity.display().getUnformattedText() : entity.activeProbe().getLocalizedName());
                 for (int i = 0; i < words.length; i++) {
                     GlStateManager.pushMatrix();
                     int width = Minecraft.getMinecraft().fontRenderer.getStringWidth(words[i]);

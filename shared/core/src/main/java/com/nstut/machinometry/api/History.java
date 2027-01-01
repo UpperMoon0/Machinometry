@@ -69,6 +69,144 @@ public final class History {
         }
     }
 
+    /** Register once with each add-on catalogue. No dependencies on host mods here. */
+    public enum Metric {
+        REVERSALS("reversals", "rev"), TRIPS("zero exits", "on"), CHANGES("changes", "chg"),
+        STABLE("unchanged", "flat"), IDLE("at zero", "idle"), ACTIVE("nonzero", "on"),
+        FULL("at capacity", "full"), DUTY("nonzero samples", "duty"),
+        PEAK("peak", "max"), LOW("minimum", "min"), RISE("above minimum", "rise"),
+        LOSS("below peak", "loss"), RESERVE("least spare", "free"),
+        DRAIN("est. to zero", "ETA"), FILL("est. to full", "ETA"), VELOCITY("net rate", "rate");
+
+        final String title, code;
+        Metric(String title, String code) { this.title = title; this.code = code; }
+
+        public void register(String namespace, String... paths) {
+            for (String path : paths) METRICS.put(namespace + ":" + path, this);
+        }
+    }
+
+    private static final java.util.Map<String, Metric> METRICS = new java.util.concurrent.ConcurrentHashMap<>();
+    static {
+        com.nstut.machinometry.api.History.Metric.RESERVE.register("machinometry",
+                "inventory_gauge");
+        com.nstut.machinometry.api.History.Metric.FILL.register("machinometry",
+                "tank_gauge");
+        com.nstut.machinometry.api.History.Metric.DRAIN.register("machinometry",
+                "energy_gauge");
+    }
+
+    static final class Result {
+        final Metric metric;
+        final BigDecimal value;
+        final String unit;
+        Result(Metric metric, BigDecimal value, String unit) {
+            this.metric = metric;
+            this.value = value;
+            this.unit = unit;
+        }
+        String label() {
+            return metric.title + (value == null ? " —" : " " + compact(value) + " " + unit);
+        }
+    }
+
+    // Use only the contiguous segment, including for extrema. A nominal dial scale is never a limit.
+    Result diagnostic(String id, String unit) {
+        Metric metric = METRICS.get(id);
+        if (continuous < 2 || metric == null) return null;
+        int start = (cursor + samples.length - continuous) % samples.length;
+        BigDecimal first = samples[start], last = first, low = first, high = first;
+        int changes = 0, active = first.signum() == 0 ? 0 : 1;
+        long full = 0, sameSign = 0;
+        boolean wasFull = limit.signum() > 0 && first.compareTo(limit) >= 0;
+        for (int i = 1; i < continuous; i++) {
+            BigDecimal v = samples[(start + i) % samples.length];
+            if (v.compareTo(last) != 0) changes++;
+            if (v.signum() != 0) active++;
+            boolean isFull = limit.signum() > 0 && v.compareTo(limit) >= 0;
+            full = isFull && wasFull ? full + cadence : 0;
+            wasFull = isFull;
+            sameSign = (last.signum() == 0) == (v.signum() == 0) ? sameSign + cadence : 0;
+            low = low.min(v);
+            high = high.max(v);
+            last = v;
+        }
+        long ticks = (continuous - 1L) * cadence;
+        switch (metric) {
+            case REVERSALS: return new Result(metric, BigDecimal.valueOf(trend().reversals), "");
+            case TRIPS: return new Result(metric, BigDecimal.valueOf(trend().starts), "");
+            case CHANGES: return new Result(metric, BigDecimal.valueOf(changes), "");
+            case STABLE: return new Result(metric, BigDecimal.valueOf(trend().stable), "t");
+            case IDLE: return new Result(metric, BigDecimal.valueOf(last.signum() == 0 ? sameSign : 0), "t");
+            case ACTIVE: return new Result(metric, BigDecimal.valueOf(last.signum() != 0 ? sameSign : 0), "t");
+            case FULL: return new Result(metric, limit.signum() == 0 ? null : BigDecimal.valueOf(full), "t");
+            case DUTY: return new Result(metric, BigDecimal.valueOf(active * 100L)
+                    .divide(BigDecimal.valueOf(continuous), MathContext.DECIMAL64), "%");
+            case PEAK: return new Result(metric, high, unit);
+            case LOW: return new Result(metric, low, unit);
+            case LOSS: return new Result(metric, high.subtract(last), unit);
+            case RISE: return new Result(metric, last.subtract(low), unit);
+            case RESERVE: return new Result(metric, limit.signum() == 0 ? null : limit.subtract(high), unit);
+            case VELOCITY: return new Result(metric, last.subtract(first).multiply(BigDecimal.valueOf(20))
+                    .divide(BigDecimal.valueOf(ticks), MathContext.DECIMAL64), unit + "/s");
+            case DRAIN:
+            case FILL:
+                boolean fill = metric == Metric.FILL;
+                BigDecimal remaining = fill ? limit.subtract(last) : last;
+                BigDecimal progress = fill ? last.subtract(first) : first.subtract(last);
+                if (continuous < 3 || (fill && limit.signum() == 0) || progress.signum() <= 0
+                        || remaining.signum() < 0) return new Result(metric, null, "s");
+                return new Result(metric, remaining.multiply(BigDecimal.valueOf(ticks))
+                        .divide(progress.multiply(BigDecimal.valueOf(20)), MathContext.DECIMAL64), "s");
+            default: throw new AssertionError(metric);
+        }
+    }
+
+    /** The dial still uses the raw sample. Pinning changes only the small text on its face. */
+    static final class Face {
+        boolean pinned;
+        String text = "";
+        private long next;
+
+        String configure(String name, Instrument instrument) {
+            if ("diagnostic".equalsIgnoreCase(name)) {
+                if (!METRICS.containsKey(instrument.id())) return "No diagnostic for this reading";
+                pinned = true;
+                next = Long.MIN_VALUE;
+                return "Pinned " + METRICS.get(instrument.id()).title + " | alarm uses live reading";
+            }
+            if ("live".equalsIgnoreCase(name)) {
+                pinned = false;
+                return "Showing live reading";
+            }
+            return null;
+        }
+
+        boolean refresh(History history, Instrument instrument, long now) {
+            if (pinned && now < next && history.continuous > 1) return false;
+            next = now + 20;
+            String label = "";
+            if (pinned && history.count > 0 && METRICS.containsKey(instrument.id())) {
+                Result d = history.diagnostic(instrument.id(), instrument.unit());
+                label = d == null ? "..." : d.metric.code + " " + (d.value == null ? "—" :
+                        d.value.round(new MathContext(3)).stripTrailingZeros().toString());
+            }
+            if (label.equals(text)) return false;
+            text = label;
+            return true;
+        }
+    }
+
+    String inspection(Instrument instrument) {
+        return inspection(instrument.id(), instrument.unit());
+    }
+
+    String inspection(String id, String unit) {
+        Result d = diagnostic(id, unit);
+        if (d == null || d.metric == Metric.REVERSALS) return inspection(unit);
+        return (continuous - 1L) * cadence + " ticks | " + d.label();
+    }
+
     String inspection(String unit) {
         Trend t = trend();
         if (t == null) return count == 0 ? "No valid samples" : "Waiting for a second sample";

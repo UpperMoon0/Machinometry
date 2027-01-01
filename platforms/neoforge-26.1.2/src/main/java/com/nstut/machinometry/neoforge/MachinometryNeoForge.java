@@ -397,8 +397,8 @@ public final class MachinometryNeoForge {
         @Override protected String gaugeUnit() { return MeasurementFormatter.unit(kind().unit()); }
 
         @Override public java.util.Map<String, Object> computerReading() {
-            return control.annotate(com.nstut.machinometry.api.ComputerReadings.storage(kind(), gaugeUnit(),
-                reading.available(), reading.amount(), reading.capacity(), control.signal(), sampleTick, targetLoaded));
+            return control.annotate(diagnostics(com.nstut.machinometry.api.ComputerReadings.storage(kind(), gaugeUnit(),
+                reading.available(), reading.amount(), reading.capacity(), control.signal(), sampleTick, targetLoaded)));
         }
 
         private final RedstoneControl control = RedstoneControl.gauge();
@@ -435,6 +435,7 @@ public final class MachinometryNeoForge {
             }
             GaugeReading next = blockEntity.sample();
             blockEntity.sampleTick = level.getGameTime();
+            blockEntity.observe(blockEntity.kind(), next);
             if (!next.equals(blockEntity.reading)) {
                 blockEntity.reading = next;
                 blockEntity.publishGauge(next);

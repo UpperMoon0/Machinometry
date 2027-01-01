@@ -151,7 +151,8 @@ public final class GaugeConfigurator extends ConfiguratorItem {
             if (!state.hasProperty(ProbeBlock.FACING)) return InteractionResult.FAIL;
             String facing = state.getValue(ProbeBlock.FACING).getSerializedName();
             String data = ConfiguratorData.read(tool);
-            var block = state.getBlock();
+            var block = entity instanceof com.nstut.machinometry.api.ProbeBlockEntity probe
+                    ? probe.activeProbe() : state.getBlock();
             String id = BuiltInRegistries.BLOCK.getKey(block).toString();
             String result;
             if (player.isShiftKeyDown()) {

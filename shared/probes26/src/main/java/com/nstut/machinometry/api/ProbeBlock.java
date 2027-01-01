@@ -26,6 +26,11 @@ public class ProbeBlock extends ProbeBase implements EntityBlock {
 
     public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
+    static final ProbeModes<ProbeBlock> MODES = new ProbeModes<>();
+
+    /** Secondary IDs remain available for saved worlds and as measurement providers. */
+    public boolean primaryMode() { return !ProbeModes.secondary(instrument.id()); }
+
     final Instrument instrument;
     public Instrument instrument() { return instrument; }
     final Provider provider;
@@ -41,6 +46,7 @@ public class ProbeBlock extends ProbeBase implements EntityBlock {
         this.instrument = instrument;
         this.provider = provider;
         this.interval = interval;
+        MODES.register(instrument.id(), this);
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(POWERED, false));
         ProbeTypes.BLOCKS.add(this);
     }
