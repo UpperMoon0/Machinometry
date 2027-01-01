@@ -42,22 +42,30 @@ Right-click the **Tank Gauge** to open its settings. The screen shown here uses 
 
 ![All six base instruments with live transfer rates and fill levels](docs/gallery/faces.png)
 
+## Inspecting recent changes
+
+Right-click an add-on probe with a clock in your main hand. For signed RPM, the readout counts observed reversals and stops. For other probes, Δ is the net change, flat is the time since the last observed change, 0→ counts departures from zero and →0 counts returns to zero.
+
+The window covers up to 60 consecutive samples. A missed interval, capacity change or disconnect starts a new window. Events between samples can be missed. The alarm and comparator still use the live reading.
+
+Computer integrations expose `observedTicks`, `unchangedTicks`, `windowDeltaExact`, `zeroEntries`, `zeroExits` and `signReversals` after two consecutive samples.
+
 ## Installation
 
 Choose one [release JAR](https://github.com/UpperMoon0/Machinometry/releases) for your loader. Use the same Minecraft
 version and loader for the server and all clients. Fabric requires Fabric
 API and Team Reborn Energy.
 
-The table covers the 0.1.1 build targets. Check the release page for available downloads.
+The table covers the 0.1.2 build targets. Check the release page for available downloads.
 
 | Minecraft | Fabric | Forge | NeoForge | Java |
 | --- | --- | --- | --- | --- |
-| 1.12.2 | — | 0.1.1 | — | 8 |
-| 1.16.5 | — | 0.1.1 | — | 8 |
-| 1.20.1 | 0.1.1 | 0.1.1 | — | 17 |
-| 1.21.1 | 0.1.1 | — | 0.1.1 | 21 |
-| 26.1.2 | 0.1.1 | — | 0.1.1 | 25 |
-| 26.2 | 0.1.1 | — | 0.1.1 | 25 |
+| 1.12.2 | — | 0.1.2 | — | 8 |
+| 1.16.5 | — | 0.1.2 | — | 8 |
+| 1.20.1 | 0.1.2 | 0.1.2 | — | 17 |
+| 1.21.1 | 0.1.2 | — | 0.1.2 | 21 |
+| 26.1.2 | 0.1.2 | — | 0.1.2 | 25 |
+| 26.2 | 0.1.2 | — | 0.1.2 | 25 |
 
 Check the add-on's own table before
 installing it. Upstream loader support and available measurements vary.

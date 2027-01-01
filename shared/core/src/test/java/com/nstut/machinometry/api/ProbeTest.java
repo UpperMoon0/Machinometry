@@ -55,6 +55,48 @@ class ProbeTest {
         }
     }
 
+    @Test void trendsCountOnlyObservedTransitionsWithinOneContinuousWindow() {
+        History h = new History(4);
+        h.add(Reading.of(-4), 0, 5);
+        h.add(Reading.of(2), 5, 5);
+        h.add(Reading.of(0), 10, 5);
+        h.add(Reading.of(-2), 15, 5);
+        h.add(Reading.of(-2), 20, 5);
+        assertEquals("15 ticks | reversals 1 | stops 1", h.inspection("RPM"));
+        assertEquals(5, h.trend().stable);
+        assertEquals(1, h.trend().starts);
+        assertEquals(-4, h.trend().delta.intValueExact());
+        h.add(Reading.of(7), 30, 5);
+        assertNull(h.trend());
+        assertEquals(4, h.size());
+        h.add(Reading.of(1), 30, 5);
+        assertNull(h.trend());
+        h.add(Reading.of(1), 35, 5);
+        h.add(Reading.unavailable());
+        assertNull(h.trend());
+        assertEquals(0, h.size());
+    }
+
+    @Test void computerWindowResetsOnScaleCadenceAndWarmup() {
+        History h = new History(5);
+        Reading small = Reading.of(2, 10);
+        Reading large = Reading.of(2, 20);
+        h.add(small, 1, 1);
+        h.add(large, 2, 1);
+        assertFalse(ComputerReadings.probe(dial, large, h, 50).containsKey("observedTicks"));
+        Reading next = Reading.of(3, 20);
+        h.add(next, 3, 1);
+        var result = ComputerReadings.probe(dial, next, h, 50);
+        assertEquals("1", result.get("windowDeltaExact"));
+        assertEquals(1L, result.get("observedTicks"));
+        h.add(next, 5, 2);
+        assertNull(h.trend());
+        h.add(next, 7, 2);
+        assertEquals(2L, h.trend().stable);
+        h.add(Reading.warmingUp(), 9, 2);
+        assertNull(h.trend());
+    }
+
     @Test void inspectionShowsOnlyTheCurrentWindow() {
         History h = new History(2);
         h.add(Reading.of(100));

@@ -1,5 +1,5 @@
 plugins { id 'maven-publish'; id 'fabric-loom' version '1.10.5'; id 'java' }
-group = 'com.nstut'; version = '0.1.1'
+group = 'com.nstut'; version = '0.1.2'
 base { archivesName = 'machinometry-fabric-1.21.1' }
 java { toolchain.languageVersion = JavaLanguageVersion.of(21); withSourcesJar() }
 sourceSets {

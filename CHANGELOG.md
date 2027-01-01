@@ -1,6 +1,10 @@
 # Machinometry changelog
 
-## 0.1.1 — Unreleased
+## 0.1.2 — Unreleased
+
+Added clock inspection and computer readings for recent changes on add-on probes.
+
+## 0.1.1
 
 - Show the stored amount and unit below the needle on inventory, tank and energy gauges on Minecraft 1.20.1 and newer.
 - Shorten large storage readings on all versions, for example 24M FE.

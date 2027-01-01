@@ -14,7 +14,73 @@ public final class History {
         samples = new BigDecimal[size];
     }
 
+    private int continuous;
+    private long lastTick;
+    private int cadence;
+    private BigDecimal limit;
+
+    /** Keep the ordinary sample history independent of timing and scale changes. */
+    void add(Reading sample, long now, int interval) {
+        int length = continuous > 0 && interval > 0 && cadence == interval
+                && now > lastTick && now - lastTick == interval && limit.compareTo(sample.capacity()) == 0
+                ? continuous + 1 : 1;
+        add(sample);
+        if (!sample.available() || interval <= 0) return;
+        continuous = Math.min(length, samples.length);
+        lastTick = now;
+        cadence = interval;
+        limit = sample.capacity();
+    }
+
+    /** Only inspect observed transitions. A stop between opposite directions is one reversal. */
+    Trend trend() {
+        if (continuous < 2) return null;
+        int start = (cursor + samples.length - continuous) % samples.length;
+        BigDecimal first = samples[start], previous = first;
+        int sign = first.signum(), reversals = 0, stops = 0, starts = 0;
+        long stable = 0;
+        for (int i = 1; i < continuous; i++) {
+            BigDecimal value = samples[(start + i) % samples.length];
+            stable = value.compareTo(previous) == 0 ? stable + cadence : 0;
+            if (value.signum() == 0) {
+                if (previous.signum() != 0) stops++;
+            } else {
+                if (previous.signum() == 0) starts++;
+                if (sign != 0 && sign != value.signum()) reversals++;
+                sign = value.signum();
+            }
+            previous = value;
+        }
+        return new Trend((continuous - 1L) * cadence, stable, previous.subtract(first), reversals, stops, starts);
+    }
+
+    static final class Trend {
+        final long ticks, stable;
+        final BigDecimal delta;
+        final int reversals, stops, starts;
+
+        Trend(long ticks, long stable, BigDecimal delta, int reversals, int stops, int starts) {
+            this.ticks = ticks;
+            this.stable = stable;
+            this.delta = delta;
+            this.reversals = reversals;
+            this.stops = stops;
+            this.starts = starts;
+        }
+    }
+
+    String inspection(String unit) {
+        Trend t = trend();
+        if (t == null) return count == 0 ? "No valid samples" : "Waiting for a second sample";
+        String window = t.ticks + " ticks | ";
+        if ("RPM".equalsIgnoreCase(unit))
+            return window + "reversals " + t.reversals + " | stops " + t.stops;
+        return window + "Δ " + compact(t.delta) + " " + unit + " | flat " + t.stable
+                + "t | 0→ " + t.starts + " | →0 " + t.stops;
+    }
+
     public void add(Reading sample) {
+        continuous = 0;
         if (!sample.available()) {
             cursor = count = 0;
             return;

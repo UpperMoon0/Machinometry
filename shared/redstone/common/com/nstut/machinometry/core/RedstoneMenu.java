@@ -40,6 +40,8 @@ public final class RedstoneMenu extends PanelMenuBase {
         if (level == null || player.isSpectator() || !player.mayBuild()
                 || !level.mayInteract(player, entity.getBlockPos())) return null;
         if (preset != null && !preset.isEmpty()) return control.configure(preset);
+        if (player.getMainHandItem().getItem() == net.minecraft.world.item.Items.CLOCK
+                && entity instanceof com.nstut.machinometry.api.ProbeBlockEntity probe) return probe.inspection();
         open(player, entity, control);
         return null;
     }

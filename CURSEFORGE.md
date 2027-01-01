@@ -20,6 +20,12 @@ Right-click the **Tank Gauge** to open its settings. The screen shown here uses 
 
 ![All six base instruments with live transfer rates and fill levels](https://raw.githubusercontent.com/UpperMoon0/Machinometry/main/docs/gallery/faces.png)
 
+## Inspecting recent changes
+
+Right-click an add-on probe with a clock in your main hand. For signed RPM, the readout counts observed reversals and stops. For other probes, Δ is the net change, flat is the time since the last observed change, 0→ counts departures from zero and →0 counts returns to zero.
+
+The window covers up to 60 consecutive samples. A missed interval, capacity change or disconnect starts a new window. Events between samples can be missed. The alarm and comparator still use the live reading.
+
 ## Using the instruments
 
 Point the orange output toward the receiver and connect a machine or pipe to the blue input. Read the rate on the long side. A meter counts successful transfers and needs another block to move the resources.

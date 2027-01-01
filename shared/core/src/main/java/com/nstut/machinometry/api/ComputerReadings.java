@@ -70,6 +70,15 @@ public final class ComputerReadings {
                 if (Double.isFinite(mean)) out.put("mean", mean);
                 decimal(out, "minimum", history.minimum());
                 decimal(out, "maximum", history.maximum());
+                History.Trend t = history.trend();
+                if (t != null) {
+                    out.put("observedTicks", t.ticks);
+                    out.put("unchangedTicks", t.stable);
+                    decimal(out, "windowDelta", t.delta);
+                    out.put("signReversals", t.reversals);
+                    out.put("zeroEntries", t.stops);
+                    out.put("zeroExits", t.starts);
+                }
             }
             out.put("signal", reading.signal(instrument));
             out.put("alarm", reading.alarm(instrument, threshold));

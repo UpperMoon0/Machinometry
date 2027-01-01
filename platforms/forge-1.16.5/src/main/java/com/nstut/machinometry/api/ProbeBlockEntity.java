@@ -169,7 +169,8 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
             sampleTick = now;
             sampleInterval = block.interval;
             targetLoaded = loaded || (!control.isFlow() && server.hasChunkAt(target));
-            history.add(next);
+            if (control.isFlow()) history.add(next);
+            else history.add(next, now, sampleInterval);
             changed = !current.equals(next) || displayedWindow != control.window();
             displayedWindow = control.window();
             current = next;
@@ -215,6 +216,11 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
 
     void configure(PlayerEntity player, String name) {
         if (!player.abilities.mayBuild) return;
+        if (name.isEmpty() && !control.isFlow() && player.getMainHandItem().getItem() == net.minecraft.item.Items.CLOCK) {
+            if (!player.isSpectator() && level.mayInteract(player, worldPosition))
+                player.displayClientMessage(new StringTextComponent(history.inspection(instrument().unit())), true);
+            return;
+        }
         if (name.isEmpty()) {
             com.nstut.machinometry.core.RedstoneMenu.open(player, this, control);
             return;

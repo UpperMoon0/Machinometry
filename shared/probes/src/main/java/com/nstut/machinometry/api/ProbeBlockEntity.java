@@ -95,7 +95,7 @@ public final class ProbeBlockEntity extends ProbeData implements OffsetPanel, Co
             sampleTick = now;
             sampleInterval = block.interval;
             targetLoaded = loaded || server.hasChunkAt(target);
-            history.add(next);
+            history.add(next, now, sampleInterval);
             changed = !current.equals(next);
             current = next;
             if (!initialized) {
@@ -132,6 +132,8 @@ public final class ProbeBlockEntity extends ProbeData implements OffsetPanel, Co
         if (!current.available()) return Component.translatable(current.warming() ? "machinometry.warming" : "machinometry.unavailable");
         return Component.literal(DialDetail.fullReading(current, instrument()));
     }
+
+    public String inspection() { return history.inspection(instrument().unit()); }
 
     void configure(Player player, String name) {
         String message = com.nstut.machinometry.core.RedstoneMenu.interact(player, this, control, name);
