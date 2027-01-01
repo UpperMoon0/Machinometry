@@ -138,7 +138,7 @@ public final class ProbeBlockEntity extends ProbeData implements OffsetPanel, Co
     void configure(Player player, String name) {
         String message = com.nstut.machinometry.core.RedstoneMenu.interact(player, this, control, name);
         if (message == null) return;
-        setChanged();
+        if (name != null && !name.isEmpty()) setChanged();
         player.displayClientMessage(Component.literal(message), true);
     }
 
