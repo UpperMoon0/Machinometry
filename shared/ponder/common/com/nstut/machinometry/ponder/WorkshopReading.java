@@ -9,10 +9,12 @@ import java.math.RoundingMode;
 final class WorkshopReading {
     final Reading sample;
     final String label;
+    final String dialLabel;
 
     private WorkshopReading(Reading sample, String unit) {
         this.sample = sample;
         String amount = sample.value().toPlainString();
+        dialLabel = amount + " " + unit;
         if (sample.capacity().signum() > 0) amount += " / " + sample.capacity().toPlainString();
         label = amount + " " + unit;
     }

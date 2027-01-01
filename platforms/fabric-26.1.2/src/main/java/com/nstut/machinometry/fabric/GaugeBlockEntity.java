@@ -16,10 +16,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import team.reborn.energy.api.EnergyStorage;
 
 final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge implements com.nstut.machinometry.api.ComputerReadings.Source, com.nstut.machinometry.core.RedstoneControl.Target {
+    @Override protected String gaugeUnit() { return MeasurementFormatter.fabricUnit(kind()); }
+
     @Override public com.nstut.machinometry.core.RedstoneControl control() { return control; }
 
     @Override public java.util.Map<String, Object> computerReading() {
-        return control.annotate(com.nstut.machinometry.api.ComputerReadings.storage(kind(), MeasurementFormatter.fabricUnit(kind()),
+        return control.annotate(com.nstut.machinometry.api.ComputerReadings.storage(kind(), gaugeUnit(),
             reading.available(), reading.amount(), reading.capacity(), control.signal(), sampleTick, targetLoaded));
     }
 

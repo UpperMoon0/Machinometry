@@ -29,7 +29,7 @@ def check(paths):
                 legacy = references[2] in adapter
                 captions = json.loads(jar.read("assets/machinometry/lang/en_us.json"))
                 if not legacy:
-                    assert b"Fill" in adapter and b"example_reading" in adapter, path
+                    assert b"Fill" in adapter and b"GaugeLabel" in adapter and b"example_reading" in adapter, path
                     assert "%s" in captions["machinometry.ponder.shared.example_reading"]
                 for suffix in ("", "_7", "_9", "_11"):
                     plate = f"assets/machinometry/ponder/workshop{suffix}.nbt"

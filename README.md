@@ -24,24 +24,40 @@ Look closely at an idle dial to see the instrument name. When a reading becomes 
 | Tank Gauge | Fluid volume and tank capacity |
 | Energy Gauge | Stored energy and capacity |
 
-![Six working gauges for shaft speed, ME cell occupancy, bytes, crafting CPUs, chemical volume and storage network activity](docs/workshop.png)
+## Supply buffers
 
-*Create, Applied Energistics 2, Mekanism and Refined Storage instruments running together on NeoForge 1.21.1.*
+The three lines move iron, water and energy to the right. The meters show how much gets through each tick. The needles show how full the receiving barrel, tank and energy cube are. Move within nine blocks to read the stored amount below each needle. Large readings use abbreviations such as 24M FE for 24 million FE. An empty container reads zero. A disconnected gauge shows its name.
+
+![Supply buffers](docs/gallery/room.png)
+
+![32 items, 500 mB and 500 FE per tick alongside the three storage gauges](docs/gallery/detail.png)
+
+Right-click the **Tank Gauge** to open its settings. The screen shown here uses [OpenUI MC](https://github.com/UpperMoon0/OpenUI-MC).
+
+![Tank Gauge settings in OpenUI MC](docs/gallery/ui.png)
+
+### All six instruments
+
+*Live readings from the supply lines above. The top row shows transfer rates. The bottom row shows stored items, fluid and energy.*
+
+![All six base instruments with live transfer rates and fill levels](docs/gallery/faces.png)
 
 ## Installation
 
 Choose one [release JAR](https://github.com/UpperMoon0/Machinometry/releases) for your loader. Use the same Minecraft
 version and loader for the server and all clients. Fabric requires Fabric
-API and Team Reborn Energy. No public CurseForge release is available yet.
+API and Team Reborn Energy.
+
+The table covers the 0.1.1 build targets. Check the release page for available downloads.
 
 | Minecraft | Fabric | Forge | NeoForge | Java |
 | --- | --- | --- | --- | --- |
-| 1.12.2 | — | 0.1.0 | — | 8 |
-| 1.16.5 | — | 0.1.0 | — | 8 |
-| 1.20.1 | 0.1.0 | 0.1.0 | — | 17 |
-| 1.21.1 | 0.1.0 | — | 0.1.0 | 21 |
-| 26.1.2 | 0.1.0 | — | 0.1.0 | 25 |
-| 26.2 | 0.1.0 | — | 0.1.0 | 25 |
+| 1.12.2 | — | 0.1.1 | — | 8 |
+| 1.16.5 | — | 0.1.1 | — | 8 |
+| 1.20.1 | 0.1.1 | 0.1.1 | — | 17 |
+| 1.21.1 | 0.1.1 | — | 0.1.1 | 21 |
+| 26.1.2 | 0.1.1 | — | 0.1.1 | 25 |
+| 26.2 | 0.1.1 | — | 0.1.1 | 25 |
 
 Check the add-on's own table before
 installing it. Upstream loader support and available measurements vary.
@@ -90,8 +106,6 @@ Click any face of the monitored machine, including the top or bottom. The gauge 
 Watch the needle as the amount changes. A comparator reports the fill level.
 A hidden needle means there is no usable reading. Check the machine's side
 configuration and make sure the target chunk is loaded.
-
-![Item, energy and fluid flow meters. Blue marks input and orange marks output.](docs/ports.png)
 
 The blue arrow enters a tray on the input face. The orange arrow leaves a tray on the output face.
 
@@ -179,3 +193,7 @@ With Machinometry: Create and Create 6 on Minecraft 1.20.1 or 1.21.1, you can sh
 The link refreshes once per second. Two dashes mean the reading is unavailable. Keep the gauge, machine and display loaded and within Create’s link range. For a warning lamp, use the alarm output at the gauge.
 
 After upgrading, previously paired gauges resume local measurement. Check what is behind each gauge before reconnecting alarm wiring.
+
+## License
+
+[GNU General Public License v3.0 only](LICENSE) (GPL-3.0-only).

@@ -1,5 +1,6 @@
 package com.nstut.machinometry.api;
 
+import java.math.BigDecimal;
 import java.math.MathContext;
 
 /** Dial lettering, scale and visibility shared by every renderer. */
@@ -34,10 +35,25 @@ final class DialDetail {
     /** Compact lettering on the glass uses the measured amount, even on a capacity dial. */
     static String legend(Reading reading, Instrument instrument) {
         if (!reading.available()) return "";
+        // Legacy Forge uses the probe renderer for the three built-in storage dials.
+        if (instrument.id().startsWith("machinometry:") && instrument.id().endsWith("_gauge"))
+            return storageLegend(reading.value(), instrument.unit());
         String number = reading.value().toPlainString();
         if (number.length() > 7)
             number = reading.value().round(LEGEND_PRECISION).stripTrailingZeros().toString();
         return number + " " + instrument.unitFor(reading.value());
+    }
+
+    static String storageLegend(BigDecimal amount, String unit) {
+        String number = amount.toPlainString();
+        if (number.length() > 7) {
+            BigDecimal rounded = amount.round(LEGEND_PRECISION).stripTrailingZeros();
+            // Select the prefix after rounding so 999,999,999 becomes 1G.
+            int group = Math.min(6, (rounded.precision() - rounded.scale() - 1) / 3);
+            if (group > 0) number = rounded.scaleByPowerOfTen(-3 * group).toPlainString() + "kMGTPE".charAt(group - 1);
+        }
+        if (unit.equals("items") && amount.compareTo(BigDecimal.ONE) == 0) unit = "item";
+        return number + " " + unit;
     }
 
     /** Callers supply the localized unavailable message for a missing reading. */

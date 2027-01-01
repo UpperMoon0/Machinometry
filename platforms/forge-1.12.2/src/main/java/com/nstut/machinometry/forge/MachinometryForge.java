@@ -29,7 +29,7 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.registry.GameRegistry;
 import net.minecraftforge.items.*;
 
-@Mod(modid = "machinometry", name = "Machinometry", version = "0.1.0", acceptedMinecraftVersions = "[1.12.2]")
+@Mod(modid = "machinometry", name = "Machinometry", version = "0.1.1", acceptedMinecraftVersions = "[1.12.2]")
 @Mod.EventBusSubscriber(modid = "machinometry")
 public final class MachinometryForge {
     @Mod.EventHandler

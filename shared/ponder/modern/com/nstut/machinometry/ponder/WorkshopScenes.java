@@ -123,7 +123,10 @@ public final class WorkshopScenes implements PonderPlugin {
                                 com.nstut.machinometry.api.InlineMeter.class, meter -> meter.showExample(example.label));
                     else
                         scene.world().modifyBlockEntityNBT(util.select().position(x, y, z - 1),
-                                StorageGauge.class, tag -> tag.putInt("Fill", example.fill()));
+                                StorageGauge.class, tag -> {
+                                    tag.putInt("Fill", example.fill());
+                                    tag.putString("GaugeLabel", example.dialLabel);
+                                });
                 }
                 scene.world().showSection(util.select().position(x, y, z - 1), Direction.SOUTH);
                 if (plan.inline) {

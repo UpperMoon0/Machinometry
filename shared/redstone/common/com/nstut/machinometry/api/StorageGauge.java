@@ -9,7 +9,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** Visual state for the original three gauges. The server keeps native amounts. */
-public abstract class StorageGauge extends ProbeData implements OffsetPanel {
+public abstract class StorageGauge extends GaugeData {
     private final MountSelection mount = new MountSelection();
     @Override public MountSelection mount() { return mount; }
 
@@ -29,7 +29,10 @@ public abstract class StorageGauge extends ProbeData implements OffsetPanel {
         publishGauge(reading);
     }
 
-    private int fill = -1;
+    private GaugeDisplay display = GaugeDisplay.EMPTY;
+    protected abstract String gaugeUnit();
+    final String legend() { return display.legend(); }
+
     private float previous = -1;
     private long changedAt;
 
@@ -38,10 +41,9 @@ public abstract class StorageGauge extends ProbeData implements OffsetPanel {
     }
 
     protected final void publishGauge(GaugeReading reading) {
-        int next = reading.available() && reading.capacity() > 0
-                ? (int) Math.round(4096 * reading.fillFraction()) : -1;
-        if (fill == next) return;
-        fill = next;
+        GaugeDisplay next = GaugeDisplay.of(reading, gaugeUnit());
+        if (display.equals(next)) return;
+        display = next;
         level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
     }
 
@@ -51,24 +53,21 @@ public abstract class StorageGauge extends ProbeData implements OffsetPanel {
 
     @Override CompoundTag sync() {
         CompoundTag tag = new CompoundTag();
-        tag.putInt("Fill", fill);
+        tag.putInt("Fill", display.fill());
+        tag.putString("GaugeLabel", display.legend());
         return tag;
     }
 
-    @Override void saveConfig(net.minecraft.world.level.storage.ValueOutput tag) {
-        if (isOffset()) tag.putString("OffsetMount", mount.save());
-    }
-
-    @Override void read(net.minecraft.world.level.storage.ValueInput tag) {
-        mount.load(tag.getStringOr("OffsetMount", ""));
-        if (level != null && level.isClientSide() && tag.getInt("Fill").isPresent()) {
+    @Override final void receiveDisplay(int fill, String label) {
+        if (fill != display.fill()) {
             previous = needle(0);
             changedAt = level.getGameTime();
-            fill = tag.getIntOr("Fill", -1);
         }
+        display = fill < 0 ? GaugeDisplay.EMPTY : new GaugeDisplay(fill, label);
     }
 
     float needle(float partial) {
+        int fill = display.fill();
         if (fill < 0) return -1;
         float target = fill / 4096f;
         if (previous < 0) return target;

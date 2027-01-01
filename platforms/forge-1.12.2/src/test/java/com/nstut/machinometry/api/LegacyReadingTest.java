@@ -7,6 +7,15 @@ import static org.junit.Assert.*;
 public class LegacyReadingTest {
     private static final Instrument SPEED = new Instrument("test:speed", "RPM", BigDecimal.valueOf(256));
 
+    @Test public void baseStorageUsesCompactUnits() {
+        Instrument battery = new Instrument("machinometry:energy_gauge", "FE", BigDecimal.ONE);
+        assertEquals("24M FE", DialDetail.legend(Reading.of(24_000_000), battery));
+        assertEquals("1G FE", DialDetail.legend(Reading.of(999_999_999), battery));
+        assertEquals("0 FE", DialDetail.legend(Reading.of(0), battery));
+        assertEquals("1 item", DialDetail.storageLegend(BigDecimal.ONE, "items"));
+        assertEquals("1 E", DialDetail.storageLegend(BigDecimal.ONE, "E"));
+    }
+
     @Test public void preservesSignedValueAndAlarmsOnMagnitude() {
         Reading sample = Reading.of(-128);
         assertEquals(-128, sample.value().intValueExact());

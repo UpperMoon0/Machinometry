@@ -1,5 +1,5 @@
 plugins { id 'maven-publish'; id 'fabric-loom' version '1.10.5'; id 'java' }
-group = 'com.nstut'; version = '0.1.0'
+group = 'com.nstut'; version = '0.1.1'
 base { archivesName = 'machinometry-fabric-1.21.1' }
 java { toolchain.languageVersion = JavaLanguageVersion.of(21); withSourcesJar() }
 sourceSets {
@@ -61,3 +61,5 @@ sourceSets.main.java.srcDirs += ['../../shared/redstone/common', '../../shared/r
 apply from: '../../shared/fabric/openui.gradle'
 
 apply from: '../../shared/gameTest/tests.gradle'
+
+apply from: '../../shared/distribution.gradle'

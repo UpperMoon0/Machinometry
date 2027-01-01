@@ -1,5 +1,5 @@
 plugins { id 'maven-publish'; id 'java'; id 'net.neoforged.moddev' version '2.0.141' }
-group = 'com.nstut'; version = '0.1.0'
+group = 'com.nstut'; version = '0.1.1'
 base { archivesName = 'machinometry-neoforge-1.21.1' }
 java { toolchain.languageVersion = JavaLanguageVersion.of(21); withSourcesJar() }
 sourceSets {
@@ -54,3 +54,5 @@ sourceSets.main.java.srcDirs += ['../../shared/redstone/common', '../../shared/r
 apply from: '../../shared/redstone/openui-forge.gradle'
 
 apply from: '../../shared/gameTest/tests.gradle'
+
+apply from: '../../shared/distribution.gradle'
