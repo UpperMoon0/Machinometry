@@ -2,7 +2,7 @@
 
 ## 0.1.2 — Unreleased
 
-Added compass selection on compatible probes, separate alarm settings per reading, clock inspection, optional diagnostic labels and controller-aware tank adapters.
+Choose a measurement and display in Readings, inspect recent history and keep separate alarms per measurement. Copy the selected measurement, display and active alarm with the Gauge Configurator. The Tank Gauge also supports compatible multiblock tanks.
 
 ## 0.1.1
 

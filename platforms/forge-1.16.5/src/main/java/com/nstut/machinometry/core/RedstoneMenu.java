@@ -1,5 +1,7 @@
 package com.nstut.machinometry.core;
 
+import com.nstut.machinometry.api.ReadingPanel;
+
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.entity.player.ServerPlayerEntity;
@@ -28,6 +30,7 @@ public final class RedstoneMenu extends ChestContainer {
         Items.REDSTONE, Items.CLOCK, Items.EMERALD
     };
     private final TileEntity target;
+    private final ReadingPanel.Source readings;
     private final RedstonePanel panel;
     private final MountEditor editor;
 
@@ -41,9 +44,24 @@ public final class RedstoneMenu extends ChestContainer {
     private RedstoneMenu(int id, PlayerInventory inventory, TileEntity target, RedstoneControl control) {
         super(ContainerType.GENERIC_9x3, id, inventory, new Inventory(27), 3);
         this.target = target;
+        viewer = inventory.player;
+        readings = ReadingPanel.of(target, control);
         panel = new RedstonePanel(control);
         editor = control.isFlow() ? null : editor(target, inventory.player);
         paint();
+    }
+
+    private int refresh;
+    private final PlayerEntity viewer;
+
+    @Override public void broadcastChanges() {
+        if (viewer != null && ++refresh >= 10) {
+            refresh = 0;
+            if (readings != null && (editor == null || !editor.open()) && stillValid(viewer)) {
+                for (int i = 21; i <= 23; i++) paintReading(i);
+            }
+        }
+        super.broadcastChanges();
     }
 
     @Override public boolean stillValid(PlayerEntity player) {
@@ -59,15 +77,31 @@ public final class RedstoneMenu extends ChestContainer {
     @Override public ItemStack clicked(int slot, int button, ClickType type, PlayerEntity player) {
         // Buttons 2 through 7 toggle one face. Vanilla left clicks still cycle presets.
         boolean input = slot == 9 && button >= 10 && button <= 66 && editor != null && editor.open();
+        boolean reading = slot == 21 && button >= ReadingPanel.FIRST && button < ReadingPanel.LIMIT;
         boolean toggle = slot == 3 && button >= 2 && button <= 7;
-        if (type == ClickType.PICKUP && (button == 0 || toggle || input) && slot >= 0 && slot < 27 && stillValid(player)) {
+        if (type == ClickType.PICKUP && (button == 0 || toggle || input || reading) && slot >= 0 && slot < 27 && stillValid(player)) {
             if (input) editor.input(button - 10);
             else if (editor != null && (editor.open() || slot == 14)) editor.press(slot);
+            else if (reading ? ReadingPanel.apply(readings, button) : ReadingPanel.press(readings, slot)) target.setChanged();
             else if (toggle ? panel.toggleSide(button - 2) : panel.click(slot)) target.setChanged();
             paint();
         }
         if (player instanceof ServerPlayerEntity) ((ServerPlayerEntity) player).refreshContainer(this);
         return ItemStack.EMPTY;
+    }
+
+    private void paintReading(int i) {
+        ItemStack data = new ItemStack(i == 21 ? Items.COMPARATOR : i == 22 ? Items.PAPER : Items.CLOCK);
+        if (i == 23) data.setHoverName(new net.minecraft.util.text.StringTextComponent(readings.statistics()));
+        else {
+            TranslationTextComponent text = i == 21 ? new TranslationTextComponent("machinometry.panel.readingSlot",
+                    new TranslationTextComponent("block." + readings.readingId().replace(':', '.'))) : new TranslationTextComponent("machinometry.panel.faceSlot",
+                    new TranslationTextComponent("machinometry.panel." + (readings.pinned() ? "diagnosticFace" : "liveFace")),
+                    readings.inspection());
+            data.setHoverName(text);
+        }
+        if (i == 21) data.getOrCreateTag().putString("GaugeModes", ReadingPanel.describe(readings));
+        getContainer().setItem(i, data);
     }
 
     private void paint() {
@@ -99,6 +133,10 @@ public final class RedstoneMenu extends ChestContainer {
                     }
                     getContainer().setItem(i, icon);
                 }
+                continue;
+            }
+            if (readings != null && i >= 21 && i <= 23) {
+                paintReading(i);
                 continue;
             }
             if (ICONS[i] == null || !panel.visible(i)) continue;

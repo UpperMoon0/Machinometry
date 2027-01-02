@@ -18,7 +18,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.text.*;
 import com.nstut.machinometry.forge.MachinometryForge;
 
-public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel, ITickableTileEntity, ComputerReadings.Source, com.nstut.machinometry.core.RedstoneControl.Target {
+public class ProbeBlockEntity extends TileEntity implements ReadingPanel.Source, MountSelection.Panel, ITickableTileEntity, ComputerReadings.Source, com.nstut.machinometry.core.RedstoneControl.Target {
     private final MountSelection mount = new MountSelection();
     @Override public MountSelection mount() { return mount; }
     private final History.Face faceText = new History.Face();
@@ -29,13 +29,20 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
         return ProbeBlock.MODES.resolve(housing.instrument.id(), mode.id(), housing);
     }
 
-    public String cycleMode() {
-        if (isOffset()) return "Select the reading before linking an offset panel";
-        if (!mode.advance(ProbeBlock.MODES, instrument().id(), control)) return "Single reading";
-        mountChanged();
-        setChanged();
-        String id = instrument().id();
-        return "Mode: " + id.substring(id.indexOf(':') + 1).replace('_', ' ') + " [" + instrument().unit() + "]";
+    @Override public String readingId() { return instrument().id(); }
+    @Override public String[] choices() { return ProbeBlock.MODES.choices(readingId()); }
+    @Override public boolean locked() { return isOffset(); }
+    @Override public boolean pinned() { return faceText.pinned; }
+    @Override public String statistics() { return history.statistics(instrument().unit()); }
+    @Override public String inspection() { return history.inspection(instrument()); }
+
+    @Override public void selectReading(String id, boolean pin) {
+        if (!readingId().equals(id)) {
+            if (isOffset() || !mode.select(ProbeBlock.MODES, readingId(), id, control)) return;
+            mountChanged();
+            faceText.text = "";
+        }
+        faceText.configure(pin ? "diagnostic" : "live", instrument());
     }
 
     private boolean resample;
@@ -236,23 +243,12 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
 
     void configure(PlayerEntity player, String name) {
         if (!player.abilities.mayBuild) return;
-        if (name.isEmpty() && !control.isFlow() && player.getMainHandItem().getItem() == net.minecraft.item.Items.COMPASS) {
-            if (!player.isSpectator() && level.mayInteract(player, worldPosition))
-                player.displayClientMessage(new StringTextComponent(cycleMode()), true);
-            return;
-        }
-        if (name.isEmpty() && !control.isFlow() && player.getMainHandItem().getItem() == net.minecraft.item.Items.CLOCK) {
-            if (!player.isSpectator() && level.mayInteract(player, worldPosition))
-                player.displayClientMessage(new StringTextComponent(history.inspection(instrument())), true);
-            return;
-        }
-        if (name.isEmpty()) {
+        if (name.isEmpty() || "diagnostic".equalsIgnoreCase(name) || "live".equalsIgnoreCase(name)) {
             com.nstut.machinometry.core.RedstoneMenu.open(player, this, control);
             return;
         }
         if (player.isSpectator() || !level.mayInteract(player, worldPosition)) return;
-        String message = control.isFlow() ? null : faceText.configure(name, instrument());
-        if (message == null) message = control.configure(name);
+        String message = control.configure(name);
         setChanged();
         player.displayClientMessage(new StringTextComponent(message), true);
     }

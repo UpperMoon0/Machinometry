@@ -38,13 +38,17 @@ final class RedstoneScreen extends ContainerScreen<ChestContainer> {
             public void add(Widget widget) {}
             public void remove(Widget widget) {}
         });
+        LegacyPanelLayout previous = layout;
         layout = new LegacyPanelLayout(this::label, this::press, i -> menu.getSlot(i).getItem(),
                 TranslationTextComponent::new, this::sideMask, index -> press(3, index + 2),
                 id -> press(9, 10 + id), this::input,
+                () -> menu.getSlot(21).getItem().getTag() == null ? "" : menu.getSlot(21).getItem().getTag().getString("GaugeModes"),
+                code -> press(21, code), id -> new TranslationTextComponent("block." + id.replace(':', '.')),
                 minecraft.gameDirectory.toPath().resolve("config"));
         layout.mount(ui, leftPos, topPos,
                 getTitle(), new TranslationTextComponent("gui.done"),
                 this::onClose);
+        layout.restoreReadings(previous);
     }
 
     private ITextComponent label(int slot) {

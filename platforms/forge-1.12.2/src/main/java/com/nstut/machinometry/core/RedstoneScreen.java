@@ -36,13 +36,17 @@ final class RedstoneScreen extends GuiContainer {
             public void add(LegacyWidget widget) {}
             public void remove(LegacyWidget widget) {}
         });
+        LegacyPanelLayout previous = layout;
         layout = new LegacyPanelLayout(this::label, this::press, i -> inventorySlots.getSlot(i).getStack(),
                 TextComponentTranslation::new, this::sideMask, index -> press(3, index + 2),
                 id -> press(9, 10 + id), this::input,
+                () -> inventorySlots.getSlot(21).getStack().getTagCompound() == null ? "" : inventorySlots.getSlot(21).getStack().getTagCompound().getString("GaugeModes"),
+                code -> press(21, code), id -> new TextComponentTranslation("tile." + id.replace(':', '.') + ".name"),
                 mc.gameDir.toPath().resolve("config"));
         layout.mount(ui, guiLeft, guiTop,
                 new TextComponentTranslation("machinometry.redstone"), new TextComponentTranslation("gui.done"),
                 () -> mc.player.closeScreen());
+        layout.restoreReadings(previous);
     }
 
     private ITextComponent label(int slot) {

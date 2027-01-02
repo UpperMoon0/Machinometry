@@ -405,16 +405,20 @@ public final class RedstoneControl {
         return key.matches("machinometry[a-z0-9_]*:[a-z0-9_]+") ? key.replace(':', '.') : "";
     }
 
+    private static Matcher clipboard(String payload) {
+        return CLIPBOARD.matcher(payload.replaceFirst("\\|(?:live|diagnostic)$", ""));
+    }
+
     public static boolean legacyCopy(String payload) {
         if (payload == null) return false;
-        Matcher clip = CLIPBOARD.matcher(payload);
+        Matcher clip = clipboard(payload);
         return clip.matches() && clip.group(2) == null;
     }
 
     /** An unused tool defaults to relative. Old clips paste in world directions. */
     public static boolean relativeMode(String payload) {
         if (payload == null || payload.isEmpty()) return true;
-        Matcher clip = CLIPBOARD.matcher(payload);
+        Matcher clip = clipboard(payload);
         return clip.matches() && RELATIVE.equals(clip.group(2));
     }
 
@@ -422,7 +426,7 @@ public final class RedstoneControl {
     public static String withRelativeMode(String payload, boolean relative) {
         if (payload == null || payload.isEmpty() || ABSOLUTE.equals(payload))
             return relative ? "" : ABSOLUTE;
-        Matcher clip = CLIPBOARD.matcher(payload);
+        Matcher clip = clipboard(payload);
         if (!clip.matches() || clip.group(2) == null) return payload;
         return payload.substring(0, clip.start(2)) + (relative ? RELATIVE : ABSOLUTE)
                 + payload.substring(clip.end(2));

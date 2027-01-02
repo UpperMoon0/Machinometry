@@ -182,11 +182,15 @@ public final class GaugeConfigurator extends Item {
             String result;
             if (player.isShiftKeyDown()) {
                 boolean relative = RedstoneControl.legacyCopy(data) || RedstoneControl.relativeMode(data);
-                stack.getOrCreateTag().putString(KEY, control.copyRule(id, facing, relative));
+                stack.getOrCreateTag().putString(KEY, com.nstut.machinometry.api.ReadingPanel.copy(entity, control, id, facing, relative));
                 result = "copied";
             } else {
-                result = control.pasteRule(id, data, facing);
-                if ("pasted".equals(result)) entity.setChanged();
+                result = com.nstut.machinometry.api.ReadingPanel.paste(entity, control, id, data, facing);
+                if ("pasted".equals(result)) {
+                    entity.setChanged();
+                    if (entity instanceof ProbeBlockEntity)
+                        reader = ((ProbeBlockEntity) entity).activeProbe();
+                }
             }
             player.displayClientMessage(new TranslationTextComponent("machinometry.configurator." + result,
                     reader.getName()), true);
