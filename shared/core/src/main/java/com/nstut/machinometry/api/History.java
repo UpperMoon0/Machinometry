@@ -6,6 +6,27 @@ import java.math.MathContext;
 /** Consecutive valid samples only. A disconnect starts a new series. */
 public final class History {
     private final BigDecimal[] samples;
+    private java.lang.ref.WeakReference<Object> source;
+    private Object key;
+    private java.lang.ref.WeakReference<Object> network;
+
+    /** Network changes are independent of changes to a monitor or its filter. */
+    public void trackNetwork(Object identity) {
+        if (network == null || identity == null || network.get() != identity) {
+            continuous = cursor = count = 0;
+            network = new java.lang.ref.WeakReference<>(identity);
+        }
+    }
+
+    /** Call before recording a sample. Keys are immutable snapshots without the measured amount. */
+    public void track(Object identity, Object selection) {
+        if (source == null || source.get() != identity || !java.util.Objects.equals(key, selection)) {
+            continuous = cursor = count = 0;
+            source = new java.lang.ref.WeakReference<>(identity);
+            key = selection;
+        }
+    }
+
     private int cursor;
     private int count;
 
@@ -220,6 +241,9 @@ public final class History {
     public void add(Reading sample) {
         continuous = 0;
         if (!sample.available()) {
+            network = null;
+            source = null;
+            key = null;
             cursor = count = 0;
             return;
         }

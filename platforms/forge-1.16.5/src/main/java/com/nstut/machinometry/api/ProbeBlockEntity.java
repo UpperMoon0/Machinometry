@@ -226,7 +226,7 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
     }
 
     protected Reading sample(ProbeBlock block, ServerWorld server, BlockPos target, Direction face) {
-        return block.provider.sample(server, target, face);
+        return block.sampleTracked(server, target, face, history);
     }
 
     public ITextComponent display() {

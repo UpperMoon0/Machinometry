@@ -76,8 +76,8 @@ final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge imp
     @Override protected boolean supportsPort(BlockPos target, Direction face) {
         return switch (kind()) {
             case INVENTORY_GAUGE -> ItemStorage.SIDED.find(level, target, face) != null;
-            case TANK_GAUGE -> com.nstut.machinometry.api.TankAdapters.supports(level.getBlockEntity(target))
-                        ? com.nstut.machinometry.api.TankAdapters.read(level, level.getBlockEntity(target)).available() : FluidStorage.SIDED.find(level, target, face) != null;
+            case TANK_GAUGE -> com.nstut.machinometry.api.TankAdapters.supports(level, level.getBlockEntity(target),
+                        () -> FluidStorage.SIDED.find(level, target, face) != null);
             case ENERGY_GAUGE -> EnergyStorage.SIDED.find(level, target, face) != null;
             default -> false;
         };

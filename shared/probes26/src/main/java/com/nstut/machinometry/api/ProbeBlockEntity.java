@@ -110,7 +110,7 @@ public final class ProbeBlockEntity extends ProbeData implements OffsetPanel, Co
                 lastTarget = new WeakReference<>(machine);
             }
             Reading next = loaded
-                    ? reader.provider.sample(server, target, face) : Reading.unavailable();
+                    ? reader.sampleTracked(server, target, face, history) : Reading.unavailable();
             sampleTick = now;
             sampleInterval = reader.interval;
             targetLoaded = loaded || server.hasChunkAt(target);

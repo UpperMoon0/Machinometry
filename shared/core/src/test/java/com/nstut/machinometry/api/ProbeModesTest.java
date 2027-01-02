@@ -45,10 +45,61 @@ class ProbeModesTest {
         // Missing readers may never silently reuse a rate threshold on a stock reading.
         assertTrue(reload.recover(new ProbeModes<>(), "test_modes:stock", control));
         assertEquals(stock, control.save());
-        assertEquals("", reload.id());
+        assertEquals("test_modes:stock", reload.id());
         reload.load(key -> key.equals("ProbeMode") ? "other:traffic" : "");
         assertTrue(reload.recover(catalog, "test_modes:stock", control));
         assertEquals(0, new RedstonePanel(control).alarmState());
+    }
+
+    @Test void unavailableThirdModeRetainsBothSurvivingAlarmRules() {
+        ProbeModes.define("downgrade", "a", "b");
+        ProbeModes<String> catalog = new ProbeModes<>();
+        catalog.register("downgrade:a", "a");
+        catalog.register("downgrade:b", "b");
+        RedstoneControl control = RedstoneControl.probe();
+        HashMap<String, String> tag = new HashMap<>();
+        tag.put("ProbeMode", "downgrade:removed");
+        tag.put("ProbeFamily", "downgrade:a");
+        control.configure(">=80%");
+        tag.put("ProbeRule/downgrade:a", control.save());
+        control.configure("<30%");
+        tag.put("ProbeRule/downgrade:b", control.save());
+        ProbeModes.Selection state = new ProbeModes.Selection();
+        state.load(k -> tag.getOrDefault(k, ""));
+        assertTrue(state.recover(catalog, "downgrade:a", control));
+        assertEquals(tag.get("ProbeRule/downgrade:a"), control.save());
+        HashMap<String, String> restored = new HashMap<>();
+        state.save(restored::put);
+        state.load(k -> restored.getOrDefault(k, ""));
+        assertTrue(state.advance(catalog, state.id(), control));
+        assertEquals(tag.get("ProbeRule/downgrade:b"), control.save());
+    }
+
+    @Test void stockSamplesDoNotCrossFilterOrPartChanges() {
+        History h = new History(60);
+        Object monitor = new Object();
+        for (int i = 0; i < 2; i++) {
+            h.track(monitor, java.util.List.of("iron", false));
+            h.add(Reading.of(100), i * 10L, 10);
+        }
+        assertEquals(2, h.size());
+        h.track(monitor, java.util.List.of("gold", false));
+        h.add(Reading.of(10), 20, 10);
+        assertEquals(1, h.size());
+        assertNull(h.trend());
+        h.track(monitor, java.util.List.of("gold", true));
+        assertEquals(0, h.size());
+        h.add(Reading.of(5), 30, 10);
+        h.track(new Object(), java.util.List.of("gold", true));
+        assertEquals(0, h.size());
+    }
+
+    @Test void tankPreviewRespectsLevelAndDoesNotSample() {
+        class Part {}
+        TankAdapters.register(String.class, Part.class, (w, part) -> false,
+                (w, part) -> { throw new AssertionError("sampled during preview"); });
+        assertTrue(TankAdapters.supports(42, new Part(), () -> true));
+        assertFalse(TankAdapters.supports("world", new Part(), () -> true));
     }
 
     @Test void forecastUsesMeasuredTicksAndRejectsFlatOrMissingCapacity() {
@@ -88,6 +139,21 @@ class ProbeModesTest {
         assertEquals("", face.text);
         face.configure("live", dial);
         assertFalse(face.pinned);
+    }
+
+    @Test void sameMonitorOnDifferentNetworkStartsANewSeries() {
+        History h = new History(60);
+        Object monitor = new Object(), first = new Object(), second = new Object();
+        for (int i = 0; i < 4; i++) {
+            h.trackNetwork(i < 2 ? first : second);
+            h.track(monitor, "iron");
+            h.add(Reading.of(i < 2 ? 100 : 10), i * 10L, 10);
+            assertEquals(i % 2 + 1, h.size());
+            if (i % 2 == 0) assertNull(h.trend());
+        }
+        h.trackNetwork(second);
+        h.track(monitor, "gold");
+        assertEquals(0, h.size());
     }
 
     @Test void invalidAdapterResultsCannotOverflowOrFallThroughToOrdinaryStorage() {

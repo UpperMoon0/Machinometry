@@ -589,8 +589,8 @@ public final class MachinometryForge {
             if (machine == null) return false;
             return switch (kind()) {
                 case INVENTORY_GAUGE -> machine.getCapability(ForgeCapabilities.ITEM_HANDLER, face).isPresent();
-                case TANK_GAUGE -> com.nstut.machinometry.api.TankAdapters.supports(level.getBlockEntity(target))
-                        ? com.nstut.machinometry.api.TankAdapters.read(level, level.getBlockEntity(target)).available() : machine.getCapability(ForgeCapabilities.FLUID_HANDLER, face).isPresent();
+                case TANK_GAUGE -> com.nstut.machinometry.api.TankAdapters.supports(level, level.getBlockEntity(target),
+                        () -> machine.getCapability(ForgeCapabilities.FLUID_HANDLER, face).isPresent());
                 case ENERGY_GAUGE -> machine.getCapability(ForgeCapabilities.ENERGY, face).isPresent();
                 default -> false;
             };

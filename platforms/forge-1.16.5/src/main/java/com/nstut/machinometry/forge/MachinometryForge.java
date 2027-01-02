@@ -63,7 +63,8 @@ public final class MachinometryForge {
             items.add(new ItemStack(CONFIGURATOR.get()));
             ProbeBlock.BLOCKS.stream().filter(block -> block instanceof Meter)
                     .map(ItemStack::new).forEach(items::add);
-            ProbeBlock.BLOCKS.stream().filter(block -> !(block instanceof Meter))
+            ProbeBlock.BLOCKS.stream().filter(block -> block instanceof ProbeBlock && !(block instanceof Meter)
+                    && ((ProbeBlock) block).primaryMode())
                     .sorted(java.util.Comparator.comparing(block -> block.getRegistryName().toString()))
                     .map(ItemStack::new).filter(stack -> !stack.isEmpty()).forEach(items::add);
         }
@@ -96,8 +97,8 @@ public final class MachinometryForge {
             if (target == null) return false;
             switch (kind) {
                 case INVENTORY_GAUGE: return target.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, side).isPresent();
-                case TANK_GAUGE: return com.nstut.machinometry.api.TankAdapters.supports(target)
-                        ? com.nstut.machinometry.api.TankAdapters.read(level, target).available() : target.getCapability(CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, side).isPresent();
+                case TANK_GAUGE: return com.nstut.machinometry.api.TankAdapters.supports(level, target,
+                        () -> target.getCapability(CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY, side).isPresent());
                 case ENERGY_GAUGE: return target.getCapability(CapabilityEnergy.ENERGY, side).isPresent();
                 default: return false;
             }

@@ -54,7 +54,7 @@ public abstract class StorageGauge extends GaugeData {
     private GaugeDisplay display = GaugeDisplay.EMPTY;
     // Subclasses built against 0.1.0 supplied only the fill fraction.
     protected String gaugeUnit() { return ""; }
-    final String legend() { return display.legend(); }
+    public final String legend() { return display.legend(); }
 
     private float previous = -1;
     private long changedAt;

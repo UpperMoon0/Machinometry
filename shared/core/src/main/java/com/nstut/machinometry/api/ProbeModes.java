@@ -71,14 +71,17 @@ public final class ProbeModes<T> {
         public <T> boolean recover(ProbeModes<T> catalog, String housing, RedstoneControl control) {
             if (selected.isEmpty() || catalog.resolve(housing, selected, null) != null || selected.equals(housing))
                 return false;
-            control.load(rules == null ? null : rules.get(housing), 0);
-            selected = "";
-            rules = null;
+            control.load(rules == null ? null : rules.remove(housing), 0);
+            selected = housing;
+            if (rules != null) rules.keySet().removeIf(id -> FAMILIES.get(id) != FAMILIES.get(housing));
             return true;
         }
 
         public void save(BiConsumer<String, String> put) {
-            if (!selected.isEmpty()) put.accept("ProbeMode", selected);
+            if (!selected.isEmpty()) {
+                put.accept("ProbeMode", selected);
+                put.accept("ProbeFamily", primary(selected));
+            }
             if (rules != null) rules.forEach((id, rule) -> put.accept("ProbeRule/" + id, rule));
         }
 
@@ -86,6 +89,7 @@ public final class ProbeModes<T> {
             selected = get.apply("ProbeMode");
             rules = null;
             String[] family = FAMILIES.get(selected);
+            if (family == null && !selected.isEmpty()) family = FAMILIES.get(get.apply("ProbeFamily"));
             if (family == null) return;
             for (String id : family) {
                 String rule = get.apply("ProbeRule/" + id);
