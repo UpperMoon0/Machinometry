@@ -2,6 +2,8 @@
 
 Mount a gauge on an inventory, tank or battery to see how full it is. Put a flow meter in a transfer line to count the items, fluid or energy that reach the other side.
 
+**[Mod compatibility](https://github.com/UpperMoon0/Machinometry/blob/main/docs/compatibility.md)** — Check which add-ons work with your loader for Create, Applied Energistics 2, Mekanism and Refined Storage. See how to show readings in Jade or WTHIT, read them with CC: Tweaked or send them to a Create Display Board.
+
 [![Watch the Machinometry trailer on YouTube](https://i.ytimg.com/vi/eMo6mSLYGQw/maxresdefault.jpg)](https://www.youtube.com/watch?v=eMo6mSLYGQw)
 
 [Watch the Machinometry trailer on YouTube](https://www.youtube.com/watch?v=eMo6mSLYGQw)
@@ -50,7 +52,7 @@ Right-click a dial to configure an alarm or use a comparator to read the level. 
 
 ## Installation
 
-Install Machinometry on the client and server for the same Minecraft version and loader. Fabric also needs Fabric API and Team Reborn Energy. All six instruments work on their own. Optional add-ons cover Create, Applied Energistics 2, Mekanism and Refined Storage.
+Install Machinometry on the client and server for the same Minecraft version and loader. Fabric also needs Fabric API and Team Reborn Energy.
 
 ## Documentation and support
 
