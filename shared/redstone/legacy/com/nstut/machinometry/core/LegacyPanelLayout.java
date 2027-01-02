@@ -53,7 +53,8 @@ final class LegacyPanelLayout {
 
     LegacyPanelLayout(IntFunction<ITextComponent> label, IntConsumer press, IntFunction<ItemStack> icon,
                       Function<String, ITextComponent> translate, IntSupplier sideMask, IntConsumer toggleSide, IntConsumer sendInput, java.util.function.IntUnaryOperator read, java.util.function.Supplier<String> descriptor,
-                      java.util.function.Supplier<String> series, IntConsumer saveReading, Function<String, ITextComponent> name, Path config) {
+                      java.util.function.Supplier<String> series, IntConsumer saveReading, Function<String, ITextComponent> name, Function<String, ITextComponent> literal, Path config) {
+        this.literal = literal;
         this.series = series;
         this.descriptor = descriptor;
         this.saveReading = saveReading;
@@ -154,6 +155,16 @@ final class LegacyPanelLayout {
     private final ReadingPanel.Chart history = new ReadingPanel.Chart();
     private ReadingPanel.Chart chart() { return history.update(series.get()); }
 
+    private final UIComponent[] stats = new UIComponent[4];
+    private final String[] hints = new String[4];
+    private final Function<String, ITextComponent> literal;
+
+    private UIComponent statistic(String key, int i) {
+        hints[i] = null;
+        return stats[i] = Ui.row(Ui.text(text(key)), Ui.text(() -> literal.apply(chart().value(i))).flex())
+                .gap(3).flex().focusable(true);
+    }
+
     private void showReadings(UiRuntime ui, int x, Runnable close) {
         viewport(ui, x, HEIGHT);
         shownReading = measurement.get();
@@ -169,9 +180,12 @@ final class LegacyPanelLayout {
         ui.setRoot(Ui.column(Ui.row(symbol("signal"), Ui.text(name.apply(draft.active)).flex()).gap(5),
                 Ui.row(Ui.column(Ui.text(text("measurement")), choices.height(18).tooltip(text("help.measurement"))).gap(3).flex(3),
                         Ui.column(Ui.text(text("displayFace")), face.height(18).tooltip(text("help.displayFace"))).gap(3).flex(2)).gap(6),
-                Ui.text(text("history")), new HistoryChart(this::chart, () -> light).height(48),
-                Ui.text(() -> label.apply(23)).tooltip(text("help.samples")),
-                Ui.text(() -> label.apply(22)),
+                Ui.row(Ui.text(text("history")), Ui.text(() -> literal.apply(chart().value(4))).flex(),
+                        Ui.text(() -> literal.apply(chart().value(0))).width(36)).gap(5),
+                new HistoryChart(this::chart, () -> light).height(48),
+                Ui.row(statistic("minimum", 1), statistic("average", 2), statistic("maximum", 3)).gap(5),
+                Ui.row(Ui.text(() -> text(display.get())), Ui.text(() -> measurement.get().equals(draft.active)
+                        ? literal.apply(chart().preview("diagnosticFace".equals(display.get()))) : text("newSamples")).flex()).gap(5),
                 Ui.text(text(draft.locked ? "lockedReading" : !diagnostic ? "onlyLive" : "liveAlarm")),
                 Ui.spacer().flex(),
                 Ui.row(Ui.button(text("back"), () -> refresh.run()).height(18).tooltip(help("back")),
@@ -185,6 +199,13 @@ final class LegacyPanelLayout {
 
     void tick() {
         if (draft != null) {
+            for (int i = 1; i <= 3; i++) {
+                String value = chart().exact(i);
+                if (value.equals(hints[i])) continue;
+                hints[i] = value;
+                stats[i].tooltip(literal.apply(value));
+                for (UIComponent child : stats[i].children()) child.tooltip(literal.apply(value));
+            }
             if (!shownReading.equals(measurement.get())) rebuildReadings.run();
             return;
         }

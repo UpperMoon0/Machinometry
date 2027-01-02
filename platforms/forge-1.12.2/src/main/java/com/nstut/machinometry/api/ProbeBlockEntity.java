@@ -36,7 +36,7 @@ public class ProbeBlockEntity extends TileEntity implements ReadingPanel.Source,
     @Override public boolean locked() { return isOffset(); }
     @Override public boolean pinned() { return faceText.pinned; }
     @Override public String statistics() { return history.statistics(instrument().unit()); }
-    @Override public String chart() { return history.chart(instrument().unit()); }
+    @Override public String chart() { return history.chart(readingId(), instrument().unit()); }
     @Override public String inspection() { return history.inspection(instrument()); }
 
     @Override public void selectReading(String id, boolean pin) {

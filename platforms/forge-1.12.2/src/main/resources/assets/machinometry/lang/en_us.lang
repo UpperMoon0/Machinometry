@@ -218,3 +218,4 @@ machinometry.panel.chart=%s
 machinometry.panel.minimum=Min
 machinometry.panel.average=Avg
 machinometry.panel.maximum=Max
+machinometry.panel.newSamples=Apply to start a new history

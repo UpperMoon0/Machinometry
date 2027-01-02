@@ -186,7 +186,7 @@ public final class History {
     static boolean supports(String id) { return METRICS.containsKey(id); }
 
     /** Normalize only the uninterrupted window. One ASCII character per sample, oldest first. */
-    String chart(String unit) {
+    String chart(String id, String unit) {
         if (continuous == 0) return "";
         int start = (cursor + samples.length - continuous) % samples.length;
         BigDecimal min = samples[start], max = min, total = BigDecimal.ZERO;
@@ -204,8 +204,17 @@ public final class History {
                     .divide(range, 0, java.math.RoundingMode.HALF_UP).intValue();
             points.append((char) ('A' + y));
         }
-        return points + "|" + compact(min) + "|" + compact(total.divide(BigDecimal.valueOf(continuous),
-                MathContext.DECIMAL64)) + "|" + compact(max) + "|" + unit;
+        BigDecimal latest = samples[(cursor + samples.length - 1) % samples.length];
+        Result result = diagnostic(id, unit);
+        String preview = "Collecting samples";
+        if (result != null) {
+            if (result.value != null) preview = result.metric.title + " " + ReadingPanel.format(result.value, result.unit);
+            else if (continuous >= 3 && result.metric == Metric.DRAIN) preview = "Time to empty — no net drain";
+            else if (continuous >= 3 && result.metric == Metric.FILL && limit.signum() > 0) preview = "Time to full — no net gain";
+            else if (continuous >= 3) preview = result.metric.title + " —";
+        }
+        // Preserve the sum and count so the client can present a lossless average on hover.
+        return points + "|" + min + "|" + total + "|" + max + "|" + unit + "|" + latest + "|" + preview;
     }
 
     String statistics(String unit) {

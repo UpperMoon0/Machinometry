@@ -351,6 +351,7 @@ public final class RedstoneScreen extends InstrumentScreen {
     @Override public void tick() {
         super.tick();
         if (readingDraft != null) {
+            updateStatHints();
             if (!shownReading.equals(selectedReading.get())) {
                 if (!readingDraft.supports(selectedReading.get())) selectedFace.set("liveFace");
                 reflow();
@@ -622,10 +623,32 @@ public final class RedstoneScreen extends InstrumentScreen {
                 ? t.getArgs()[1].toString() : "");
     }
 
+    private final UIComponent[] stats = new UIComponent[4];
+    private final String[] hints = new String[4];
+
     private UIComponent statistic(String key, int index) {
-        return Ui.row(Ui.text(msg(key)),
+        hints[index] = null;
+        return stats[index] = Ui.row(Ui.text(msg(key)),
                 Ui.text(() -> Component.literal(chart().value(index))).nowrap().ellipsis().flex())
-                .gap(3).flex();
+                .gap(3).flex().focusable(true);
+    }
+
+    private void updateStatHints() {
+        var current = chart();
+        for (int i = 1; i <= 3; i++) {
+            String text = current.exact(i);
+            if (stats[i] == null || text.equals(hints[i])) continue;
+            hints[i] = text;
+            var tip = Component.literal(text);
+            stats[i].tooltip(tip);
+            for (var child : stats[i].children()) child.tooltip(tip);
+        }
+    }
+
+    private Component previewFace() {
+        if (!selectedReading.get().equals(readingDraft.active)) return msg("newSamples");
+        return msg(selectedFace.get()).copy().append("  ·  ")
+                .append(chart().preview("diagnosticFace".equals(selectedFace.get())));
     }
 
     private UIComponent readingPage() {
@@ -653,8 +676,8 @@ public final class RedstoneScreen extends InstrumentScreen {
                 new HistoryChart(this::chart, () -> light).height(58),
                 Ui.row(statistic("minimum", 1), Ui.divider().width(1), statistic("average", 2),
                         Ui.divider().width(1), statistic("maximum", 3)).gap(6),
-                Ui.row(symbol("signal"), Ui.text(() -> targetLabel(22)).nowrap().ellipsis().flex())
-                        .gap(4).align(Alignment.CENTER).tooltip(tip("liveFace")),
+                Ui.row(symbol("signal"), Ui.text(this::previewFace).nowrap().ellipsis().flex())
+                        .gap(4).align(Alignment.CENTER).tooltip(tip("displayFace")),
                 Ui.spacer().flex()).gap(4);
         if (dirtyAlarm || readingDraft.locked || !diagnostic)
             body.addChild(Ui.text(msg(dirtyAlarm ? "pendingAlarm" : readingDraft.locked ? "lockedReading" : "onlyLive")));

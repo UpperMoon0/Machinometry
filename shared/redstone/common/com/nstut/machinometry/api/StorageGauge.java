@@ -37,7 +37,7 @@ public abstract class StorageGauge extends GaugeData implements ReadingPanel.Sou
     }
     @Override public final boolean pinned() { return faceText.pinned; }
     @Override public final String statistics() { return history.statistics(gaugeUnit()); }
-    @Override public final String chart() { return history.chart(gaugeUnit()); }
+    @Override public final String chart() { return history.chart(readingId(), gaugeUnit()); }
     @Override public final void selectReading(String id, boolean pin) {
         if (!readingId().equals(id)) return;
         faceText.pinned = pin;

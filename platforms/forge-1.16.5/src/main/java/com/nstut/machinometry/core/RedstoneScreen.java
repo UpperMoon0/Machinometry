@@ -44,7 +44,7 @@ final class RedstoneScreen extends ContainerScreen<ChestContainer> {
                 id -> press(9, 10 + id), this::input,
                 () -> menu.getSlot(21).getItem().getTag() == null ? "" : menu.getSlot(21).getItem().getTag().getString("GaugeModes"),
                 () -> menu.getSlot(23).getItem().getTag() == null ? "" : menu.getSlot(23).getItem().getTag().getString("GaugeChart"),
-                code -> press(21, code), id -> new TranslationTextComponent("block." + id.replace(':', '.')),
+                code -> press(21, code), id -> new TranslationTextComponent("block." + id.replace(':', '.')), StringTextComponent::new,
                 minecraft.gameDirectory.toPath().resolve("config"));
         layout.mount(ui, leftPos, topPos,
                 getTitle(), new TranslationTextComponent("gui.done"),

@@ -34,7 +34,7 @@ Forge 1.12.2 and 1.16.5 use an OpenUI button panel with immediate updates. Witho
 
 Right-click with an empty hand and choose **Readings**. **Measurement** selects the quantity. **Display** selects the live value or a supported diagnostic. The needle, comparator and redstone output still use the live measurement. Choose **Apply reading** to save and close. **Back** discards the selection. Apply pending alarm edits first.
 
-History describes the saved measurement until you apply a change. In OpenUI, the chart runs from oldest to newest and scales to the observed minimum and maximum. A flat line means the value held steady. An empty chart means there are no valid samples. Changing measurement starts a new history. Each measurement keeps its own alarm.
+History describes the saved measurement until you apply a change. In OpenUI, the chart runs from oldest to newest and scales to the observed minimum and maximum. A flat line means the value held steady. An empty chart means there are no valid samples. Hover over Min, Avg or Max for the exact value in the original unit. A repeating average appears as a fraction. Changing **Display** previews the text below the needle while the chart keeps showing the measured quantity. Changing measurement starts a new history. Each measurement keeps its own alarm.
 
 ## Copy a complete rule
 
