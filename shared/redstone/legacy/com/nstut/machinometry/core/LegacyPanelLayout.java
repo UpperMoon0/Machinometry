@@ -155,6 +155,7 @@ final class LegacyPanelLayout {
     private final ReadingPanel.Chart history = new ReadingPanel.Chart();
     private ReadingPanel.Chart chart() { return history.update(series.get()); }
 
+    private UIComponent graph;
     private final UIComponent[] stats = new UIComponent[4];
     private final String[] hints = new String[4];
     private final Function<String, ITextComponent> literal;
@@ -177,12 +178,13 @@ final class LegacyPanelLayout {
         }
         com.nstut.openui.controls.Select<String> face = Ui.select(display).option(text("liveFace"), "liveFace");
         if (diagnostic) face.option(text("diagnosticFace"), "diagnosticFace");
+        graph = new HistoryChart(this::chart, () -> light).height(48).focusable(true).tooltip(label.apply(22));
         ui.setRoot(Ui.column(Ui.row(symbol("signal"), Ui.text(name.apply(draft.active)).flex()).gap(5),
                 Ui.row(Ui.column(Ui.text(text("measurement")), choices.height(18).tooltip(text("help.measurement"))).gap(3).flex(3),
                         Ui.column(Ui.text(text("displayFace")), face.height(18).tooltip(text("help.displayFace"))).gap(3).flex(2)).gap(6),
                 Ui.row(Ui.text(text("history")), Ui.text(() -> literal.apply(chart().value(4))).flex(),
                         Ui.text(() -> literal.apply(chart().value(0))).width(36)).gap(5),
-                new HistoryChart(this::chart, () -> light).height(48),
+                graph,
                 Ui.row(statistic("minimum", 1), statistic("average", 2), statistic("maximum", 3)).gap(5),
                 Ui.row(Ui.text(() -> text(display.get())), Ui.text(() -> measurement.get().equals(draft.active)
                         ? literal.apply(chart().preview("diagnosticFace".equals(display.get()))) : text("newSamples")).flex()).gap(5),
@@ -199,6 +201,7 @@ final class LegacyPanelLayout {
 
     void tick() {
         if (draft != null) {
+            graph.tooltip(label.apply(22));
             for (int i = 1; i <= 3; i++) {
                 String value = chart().exact(i);
                 if (value.equals(hints[i])) continue;

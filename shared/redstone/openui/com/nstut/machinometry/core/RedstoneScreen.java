@@ -623,6 +623,7 @@ public final class RedstoneScreen extends InstrumentScreen {
                 ? t.getArgs()[1].toString() : "");
     }
 
+    private UIComponent graph;
     private final UIComponent[] stats = new UIComponent[4];
     private final String[] hints = new String[4];
 
@@ -635,6 +636,7 @@ public final class RedstoneScreen extends InstrumentScreen {
 
     private void updateStatHints() {
         var current = chart();
+        if (graph != null) graph.tooltip(targetLabel(22));
         for (int i = 1; i <= 3; i++) {
             String text = current.exact(i);
             if (stats[i] == null || text.equals(hints[i])) continue;
@@ -666,6 +668,7 @@ public final class RedstoneScreen extends InstrumentScreen {
                 Ui.spacer().flex()).gap(5);
         if (!dirtyAlarm) footer.addChild(Ui.confirmButton(msg("saveReading"), this::saveReading)
                 .height(18).tooltip(tip("saveReading")));
+        graph = new HistoryChart(this::chart, () -> light).height(58).focusable(true).tooltip(targetLabel(22));
         var header = Ui.row(Ui.icon(gauge), Ui.heading(readingName(readingDraft.active)).nowrap().ellipsis().flex(),
                 themeButton()).gap(5).align(Alignment.CENTER);
         var controls = Ui.row(Ui.column(Ui.text(msg("measurement")), choices.height(18).tooltip(tip("measurement"))).gap(3).flex(3),
@@ -673,7 +676,7 @@ public final class RedstoneScreen extends InstrumentScreen {
         var body = Ui.column(header, Ui.divider(), controls, Ui.divider(),
                 Ui.row(Ui.text(msg("history")).tooltip(tip("historyFor")), Ui.text(() -> Component.literal(chart().value(4).isEmpty() ? "" : "· " + chart().value(4))).nowrap().ellipsis().flex(),
                         Ui.text(() -> Component.literal(chart().value(0))).nowrap().width(36)).gap(5),
-                new HistoryChart(this::chart, () -> light).height(58),
+                graph,
                 Ui.row(statistic("minimum", 1), Ui.divider().width(1), statistic("average", 2),
                         Ui.divider().width(1), statistic("maximum", 3)).gap(6),
                 Ui.row(symbol("signal"), Ui.text(this::previewFace).nowrap().ellipsis().flex())
