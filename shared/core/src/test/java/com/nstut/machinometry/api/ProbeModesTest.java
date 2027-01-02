@@ -8,6 +8,15 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProbeModesTest {
+    @Test void chartUsesCountUnitsWithoutChangingSymbols() {
+        ReadingPanel.Chart graph = new ReadingPanel.Chart().update("AsZ|0|3|2|items|1|sample");
+        assertEquals("1 item", graph.preview(false));
+        assertEquals("1 item", graph.exact(2));
+        assertEquals("2 items", graph.exact(3));
+        assertEquals("1 CPU", ReadingPanel.format(BigDecimal.ONE, "CPUs"));
+        assertEquals("1 s", ReadingPanel.format(BigDecimal.ONE, "s"));
+    }
+
     @Test void fullPrecisionSurvivesCompactChartLabels() {
         History h = new History(60);
         h.add(Reading.of(2004718592000L, 4000000000000L), 0, 10);

@@ -109,7 +109,7 @@ public final class ReadingPanel {
     static String format(BigDecimal number, String unit) {
         BigDecimal n = number.round(new MathContext(5)).stripTrailingZeros();
         int exponent = n.precision() - n.scale() - 1;
-        String suffix = unit.isEmpty() ? "" : " " + unit;
+        String suffix = unit.isEmpty() ? "" : " " + DialDetail.unitFor(unit, n);
         if (exponent < -4 || exponent > 20) return n.toString() + suffix;
         int group = Math.max(0, exponent / 3);
         if (group == 0) return n.toPlainString() + suffix;
@@ -150,7 +150,8 @@ public final class ReadingPanel {
                     } catch (ArithmeticException repeating) {
                         exact[i] = n.toPlainString() + " / " + count.toPlainString();
                     }
-                    if (!unit.isEmpty()) exact[i] += " " + unit;
+                    if (!unit.isEmpty()) exact[i] += " " + (n.abs().compareTo(divisor) == 0
+                            ? DialDetail.unitFor(unit, BigDecimal.ONE) : unit);
                 }
                 live = format(new BigDecimal(data[5]), unit);
             } catch (NumberFormatException invalid) {
