@@ -221,7 +221,7 @@ public final class RedstoneMenu extends PanelMenuBase {
                 Component.translatable("machinometry.panel." + (readings.pinned() ? "diagnosticFace" : "liveFace")), readings.inspection()));
         getContainer().setItem(22, face);
         var samples = new ItemStack(Items.CLOCK);
-        label(samples, Component.literal(readings.statistics()));
+        label(samples, Component.translatable("machinometry.panel.chart", readings.statistics(), readings.chart()));
         getContainer().setItem(23, samples);
     }
 

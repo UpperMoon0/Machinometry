@@ -1,6 +1,8 @@
 package com.nstut.machinometry.api;
 
 import com.nstut.machinometry.core.RedstoneControl;
+import java.math.BigDecimal;
+import java.math.MathContext;
 
 /** Shared by the menu and the configurator. All choices are resolved against the server's readers. */
 public final class ReadingPanel {
@@ -12,6 +14,7 @@ public final class ReadingPanel {
         void selectReading(String id, boolean diagnostic);
         String inspection();
         String statistics();
+        default String chart() { return ""; }
     }
 
     public static Source of(Object target, RedstoneControl control) {
@@ -103,5 +106,102 @@ public final class ReadingPanel {
             return -1;
         }
     }
+    static String format(BigDecimal number, String unit) {
+        BigDecimal n = number.round(new MathContext(5)).stripTrailingZeros();
+        int exponent = n.precision() - n.scale() - 1;
+        String suffix = unit.isEmpty() ? "" : " " + DialDetail.unitFor(unit, n);
+        if (exponent < -4 || exponent > 20) return n.toString() + suffix;
+        int group = Math.max(0, exponent / 3);
+        if (group == 0) return n.toPlainString() + suffix;
+        String prefix = "kMGTPE".substring(group - 1, group);
+        String digits = n.scaleByPowerOfTen(-3 * group).toPlainString();
+        if (unit.matches("(J|W|FE|RF|EU|B)(/t|/s)?")) return digits + " " + prefix + unit;
+        return digits + prefix + suffix;
+    }
+
+    public interface Fill { void rect(int left, int top, int right, int bottom, int color); }
+
+    /** One renderer across OpenUI versions. Coordinates are relative to the chart widget. */
+    public static final class Chart {
+        private String encoded = "";
+        private String[] data = {""};
+
+        private final String[] labels = new String[4], exact = new String[4];
+        private String live;
+
+        public Chart update(String next) {
+            if (encoded.equals(next)) return this;
+            encoded = next;
+            data = next.split("[|]", 7);
+            if (data.length != 7 || !data[0].matches("[A-s]{1,60}")) {
+                data = new String[]{""};
+                return this;
+            }
+            try {
+                BigDecimal count = BigDecimal.valueOf(data[0].length());
+                String unit = data[4];
+                for (int i = 1; i <= 3; i++) {
+                    BigDecimal n = new BigDecimal(data[i]);
+                    BigDecimal divisor = i == 2 ? count : BigDecimal.ONE;
+                    BigDecimal display = n.divide(divisor, MathContext.DECIMAL128);
+                    labels[i] = format(display, unit.matches("(J|W|FE|RF|EU|B)(/t|/s)?") ? unit : "");
+                    try {
+                        exact[i] = n.divide(divisor).stripTrailingZeros().toPlainString();
+                    } catch (ArithmeticException repeating) {
+                        exact[i] = n.toPlainString() + " / " + count.toPlainString();
+                    }
+                    if (!unit.isEmpty()) exact[i] += " " + (n.abs().compareTo(divisor) == 0
+                            ? DialDetail.unitFor(unit, BigDecimal.ONE) : unit);
+                }
+                live = format(new BigDecimal(data[5]), unit);
+            } catch (NumberFormatException invalid) {
+                data = new String[]{""};
+            }
+            return this;
+        }
+
+        public String value(int i) {
+            if (i == 0) return data[0].length() + "/60";
+            if (data.length == 1) return i == 4 ? "" : "—";
+            return i == 4 ? data[4] : labels[i];
+        }
+
+        public String exact(int i) { return data.length == 1 ? "—" : exact[i]; }
+
+        public String preview(boolean diagnostic) {
+            if (data.length == 1) return "No valid samples";
+            return diagnostic ? data[6] : live;
+        }
+
+        public void draw(Fill fill, int w, int h, boolean light) {
+            if (w < 12 || h < 12) return;
+            int grid = light ? 0xFFD2D9E5 : 0xFF313744;
+            int ink = light ? 0xFF1464AE : 0xFF62E6C4;
+            int shade = light ? 0xFFC6DCF3 : 0xFF204342;
+            fill.rect(0, 0, w, h, light ? 0xFFF3F6FA : 0xFF171B22);
+            for (int i = 1; i < 4; i++) fill.rect(0, h*i/4, w, h*i/4+1, grid);
+            for (int i = 1; i < 8; i++) fill.rect(w*i/8, 0, w*i/8+1, h, grid);
+            String points = data[0];
+            if (points.isEmpty()) return;
+            int lastX = 0, lastY = 0;
+            for (int i = 0; i < points.length(); i++) {
+                int x = points.length() == 1 ? w-5 : 4 + i*(w-9)/(points.length()-1);
+                int y = h-5 - (points.charAt(i)-'A')*(h-10)/50;
+                if (i > 0) {
+                    int prev = lastY;
+                    for (int col = lastX+1; col <= x; col++) {
+                        int row = lastY + (y-lastY)*(col-lastX)/(x-lastX);
+                        fill.rect(col, row+1, col+1, h-1, shade);
+                        fill.rect(col, Math.min(prev,row)-1, col+1, Math.max(prev,row)+1, ink);
+                        prev = row;
+                    }
+                }
+                lastX = x;
+                lastY = y;
+            }
+            fill.rect(lastX-2, lastY-2, lastX+3, lastY+3, ink);
+        }
+    }
+
     private ReadingPanel() {}
 }

@@ -44,6 +44,18 @@ final class DialDetail {
         return number + " " + instrument.unitFor(reading.value());
     }
 
+    static String unitFor(String unit, BigDecimal value) {
+        if (value.abs().compareTo(BigDecimal.ONE) != 0) return unit;
+        switch (unit) {
+            case "cells": case "bytes": case "CPUs": case "channels": case "nodes":
+            case "items": case "jobs": case "steps": case "slots": case "units":
+            case "patterns": case "types": case "full cells": case "full disks":
+            case "APs": case "tasks": case "fluid units":
+                return unit.substring(0, unit.length() - 1);
+            default: return unit;
+        }
+    }
+
     static String storageLegend(BigDecimal amount, String unit) {
         String number = amount.toPlainString();
         if (number.length() > 7) {
@@ -52,7 +64,7 @@ final class DialDetail {
             int group = Math.min(6, (rounded.precision() - rounded.scale() - 1) / 3);
             if (group > 0) number = rounded.scaleByPowerOfTen(-3 * group).toPlainString() + "kMGTPE".charAt(group - 1);
         }
-        if (unit.equals("items") && amount.compareTo(BigDecimal.ONE) == 0) unit = "item";
+        unit = unitFor(unit, amount);
         return number + " " + unit;
     }
 

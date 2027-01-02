@@ -114,6 +114,7 @@ public final class RedstoneMenu extends ContainerChest {
                 data.setStackDisplayName(text.getUnformattedText());
             }
             if (i == 21) data.getTagCompound().setString("GaugeModes", ReadingPanel.describe(readings));
+            if (i == 23) data.getTagCompound().setString("GaugeChart", readings.chart());
             setInventorySlotContents(i, data);
         }
 

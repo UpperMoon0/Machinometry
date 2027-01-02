@@ -351,6 +351,7 @@ public final class RedstoneScreen extends InstrumentScreen {
     @Override public void tick() {
         super.tick();
         if (readingDraft != null) {
+            updateStatHints();
             if (!shownReading.equals(selectedReading.get())) {
                 if (!readingDraft.supports(selectedReading.get())) selectedFace.set("liveFace");
                 reflow();
@@ -614,6 +615,44 @@ public final class RedstoneScreen extends InstrumentScreen {
         return Component.translatable("block." + id.replace(':', '.'));
     }
 
+    private final ReadingPanel.Chart history = new ReadingPanel.Chart();
+
+    private ReadingPanel.Chart chart() {
+        var label = targetLabel(23).getContents();
+        return history.update(label instanceof TranslatableContents t && t.getArgs().length == 2
+                ? t.getArgs()[1].toString() : "");
+    }
+
+    private UIComponent graph;
+    private final UIComponent[] stats = new UIComponent[4];
+    private final String[] hints = new String[4];
+
+    private UIComponent statistic(String key, int index) {
+        hints[index] = null;
+        return stats[index] = Ui.row(Ui.text(msg(key)),
+                Ui.text(() -> Component.literal(chart().value(index))).nowrap().ellipsis().flex())
+                .gap(3).flex().focusable(true);
+    }
+
+    private void updateStatHints() {
+        var current = chart();
+        if (graph != null) graph.tooltip(targetLabel(22));
+        for (int i = 1; i <= 3; i++) {
+            String text = current.exact(i);
+            if (stats[i] == null || text.equals(hints[i])) continue;
+            hints[i] = text;
+            var tip = Component.literal(text);
+            stats[i].tooltip(tip);
+            for (var child : stats[i].children()) child.tooltip(tip);
+        }
+    }
+
+    private Component previewFace() {
+        if (!selectedReading.get().equals(readingDraft.active)) return msg("newSamples");
+        return msg(selectedFace.get()).copy().append("  ·  ")
+                .append(chart().preview("diagnosticFace".equals(selectedFace.get())));
+    }
+
     private UIComponent readingPage() {
         shownReading = selectedReading.get();
         var choices = new HelpSelect(selectedReading);
@@ -629,15 +668,23 @@ public final class RedstoneScreen extends InstrumentScreen {
                 Ui.spacer().flex()).gap(5);
         if (!dirtyAlarm) footer.addChild(Ui.confirmButton(msg("saveReading"), this::saveReading)
                 .height(18).tooltip(tip("saveReading")));
-        var body = Ui.column(Ui.row(Ui.heading(msg("readings")).flex(), themeButton()).align(Alignment.CENTER),
-                Ui.divider(), Ui.text(msg("measurement")), choices.height(18).tooltip(tip("measurement")),
-                Ui.text(msg("displayFace")), face.height(18).tooltip(tip("displayFace")),
-                Ui.divider(), Ui.text(msg("historyFor", readingName(readingDraft.active))).nowrap().ellipsis(),
-                Ui.text(() -> targetLabel(22)).nowrap().ellipsis(),
-                Ui.text(msg("sampleLegend")), Ui.text(() -> targetLabel(23)).nowrap().ellipsis(),
-                Ui.spacer().flex(),
-                Ui.text(msg(dirtyAlarm ? "pendingAlarm" : readingDraft.locked ? "lockedReading" :
-                        !diagnostic ? "onlyLive" : "liveAlarm")), footer).gap(4);
+        graph = new HistoryChart(this::chart, () -> light).height(58).focusable(true).tooltip(targetLabel(22));
+        var header = Ui.row(Ui.icon(gauge), Ui.heading(readingName(readingDraft.active)).nowrap().ellipsis().flex(),
+                themeButton()).gap(5).align(Alignment.CENTER);
+        var controls = Ui.row(Ui.column(Ui.text(msg("measurement")), choices.height(18).tooltip(tip("measurement"))).gap(3).flex(3),
+                Ui.column(Ui.text(msg("displayFace")), face.height(18).tooltip(tip("displayFace"))).gap(3).flex(2)).gap(8);
+        var body = Ui.column(header, Ui.divider(), controls, Ui.divider(),
+                Ui.row(Ui.text(msg("history")).tooltip(tip("historyFor")), Ui.text(() -> Component.literal(chart().value(4).isEmpty() ? "" : "· " + chart().value(4))).nowrap().ellipsis().flex(),
+                        Ui.text(() -> Component.literal(chart().value(0))).nowrap().width(36)).gap(5),
+                graph,
+                Ui.row(statistic("minimum", 1), Ui.divider().width(1), statistic("average", 2),
+                        Ui.divider().width(1), statistic("maximum", 3)).gap(6),
+                Ui.row(symbol("signal"), Ui.text(this::previewFace).nowrap().ellipsis().flex())
+                        .gap(4).align(Alignment.CENTER).tooltip(tip("displayFace")),
+                Ui.spacer().flex()).gap(4);
+        if (dirtyAlarm || readingDraft.locked || !diagnostic)
+            body.addChild(Ui.text(msg(dirtyAlarm ? "pendingAlarm" : readingDraft.locked ? "lockedReading" : "onlyLive")));
+        body.addChild(footer);
         return Ui.card(body).padding(8).outlined(true);
     }
 

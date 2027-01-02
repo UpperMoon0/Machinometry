@@ -8,6 +8,51 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProbeModesTest {
+    @Test void chartUsesCountUnitsWithoutChangingSymbols() {
+        ReadingPanel.Chart graph = new ReadingPanel.Chart().update("AsZ|0|3|2|items|1|sample");
+        assertEquals("1 item", graph.preview(false));
+        assertEquals("1 item", graph.exact(2));
+        assertEquals("2 items", graph.exact(3));
+        assertEquals("1 CPU", ReadingPanel.format(BigDecimal.ONE, "CPUs"));
+        assertEquals("1 s", ReadingPanel.format(BigDecimal.ONE, "s"));
+    }
+
+    @Test void fullPrecisionSurvivesCompactChartLabels() {
+        History h = new History(60);
+        h.add(Reading.of(2004718592000L, 4000000000000L), 0, 10);
+        ReadingPanel.Chart graph = new ReadingPanel.Chart().update(h.chart("machinometry:energy_gauge", "J"));
+        assertEquals("2.0047 TJ", graph.value(2));
+        assertEquals("2004718592000 J", graph.exact(2));
+        assertEquals("1 MJ", ReadingPanel.format(new BigDecimal("999999"), "J"));
+        assertEquals("-1.2 kFE/t", ReadingPanel.format(new BigDecimal("-1200"), "FE/t"));
+        graph.update("AAA|1|4|2|items|2|sample");
+        assertEquals("4 / 3 items", graph.exact(2));
+        assertEquals("2 items", graph.preview(false));
+        assertEquals("sample", graph.preview(true));
+    }
+
+    @Test void chartUsesChronologicalSamplesAndResetsWhenCapacityChanges() {
+        History h = new History(3);
+        ReadingPanel.Chart graph = new ReadingPanel.Chart();
+        assertEquals("—", graph.update(h.chart("", "mB")).value(1));
+        h.add(Reading.of(8, 10), 0, 5);
+        h.add(Reading.of(8, 10), 5, 5);
+        assertTrue(h.chart("", "mB").startsWith("ZZ|"));
+        h.add(Reading.of(2, 10), 10, 5);
+        h.add(Reading.of(5, 10), 15, 5);
+        assertTrue(h.chart("", "mB").startsWith("sAZ|2|15|8|mB|5|"));
+        graph.update(h.chart("", "mB"));
+        assertEquals("5", graph.value(2));
+        graph.draw((x, y, right, bottom, color) -> {
+            assertTrue(x >= 0 && y >= 0 && right <= 280 && bottom <= 48);
+            assertTrue(right > x && bottom > y);
+        }, 280, 48, true);
+        h.add(Reading.of(3, 15), 20, 5);
+        assertTrue(h.chart("", "mB").startsWith("Z|"));
+        h.add(Reading.unavailable(), 25, 5);
+        assertEquals("", h.chart("", "mB"));
+    }
+
     @Test void displayedStatisticsFollowTheDiagnosticWindow() {
         History history = new History(3);
         history.add(Reading.of(9, 10), 0, 5);

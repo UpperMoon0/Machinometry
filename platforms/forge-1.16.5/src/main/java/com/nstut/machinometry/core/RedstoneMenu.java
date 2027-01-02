@@ -101,6 +101,7 @@ public final class RedstoneMenu extends ChestContainer {
             data.setHoverName(text);
         }
         if (i == 21) data.getOrCreateTag().putString("GaugeModes", ReadingPanel.describe(readings));
+        if (i == 23) data.getOrCreateTag().putString("GaugeChart", readings.chart());
         getContainer().setItem(i, data);
     }
 

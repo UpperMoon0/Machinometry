@@ -41,7 +41,8 @@ final class RedstoneScreen extends GuiContainer {
                 TextComponentTranslation::new, this::sideMask, index -> press(3, index + 2),
                 id -> press(9, 10 + id), this::input,
                 () -> inventorySlots.getSlot(21).getStack().getTagCompound() == null ? "" : inventorySlots.getSlot(21).getStack().getTagCompound().getString("GaugeModes"),
-                code -> press(21, code), id -> new TextComponentTranslation("tile." + id.replace(':', '.') + ".name"),
+                () -> inventorySlots.getSlot(23).getStack().getTagCompound() == null ? "" : inventorySlots.getSlot(23).getStack().getTagCompound().getString("GaugeChart"),
+                code -> press(21, code), id -> new TextComponentTranslation("tile." + id.replace(':', '.') + ".name"), TextComponentString::new,
                 mc.gameDir.toPath().resolve("config"));
         layout.mount(ui, guiLeft, guiTop,
                 new TextComponentTranslation("machinometry.redstone"), new TextComponentTranslation("gui.done"),

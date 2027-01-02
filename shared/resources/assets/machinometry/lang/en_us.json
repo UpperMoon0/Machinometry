@@ -457,5 +457,10 @@
   "machinometry.panel.help.historyFor": "Recent samples for the saved measurement. A gap or a new source starts a new trend.",
   "machinometry.panel.help.samples": "Sample count, mean and range from minimum to maximum.",
   "machinometry.configurator.linkedMode": "Unlink the machine before switching measurements.",
-  "machinometry.panel.sampleLegend": "Samples · Mean [Min…Max]"
+  "machinometry.panel.sampleLegend": "Samples · Mean [Min…Max]",
+  "machinometry.panel.chart": "%s",
+  "machinometry.panel.minimum": "Min",
+  "machinometry.panel.average": "Avg",
+  "machinometry.panel.maximum": "Max",
+  "machinometry.panel.newSamples": "Apply to start a new history"
 }
