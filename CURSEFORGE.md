@@ -2,6 +2,10 @@
 
 Mount a gauge on an inventory, tank or battery to see how full it is. Put a flow meter in a transfer line to count the items, fluid or energy that reach the other side.
 
+[![Watch the Machinometry trailer on YouTube](https://i.ytimg.com/vi/eMo6mSLYGQw/maxresdefault.jpg)](https://www.youtube.com/watch?v=eMo6mSLYGQw)
+
+[Watch the Machinometry trailer on YouTube](https://www.youtube.com/watch?v=eMo6mSLYGQw)
+
 ## Supply buffers
 
 The three lines move iron, water and energy to the right. The meters show how much gets through each tick. The needles show how full the receiving barrel, tank and energy cube are. Move within nine blocks to read the stored amount below each needle. Large readings use abbreviations such as 24M FE for 24 million FE. An empty container reads zero. A disconnected gauge shows its name.
@@ -48,6 +52,10 @@ Right-click a dial to configure an alarm or use a comparator to read the level. 
 
 Install Machinometry on the client and server for the same Minecraft version and loader. Fabric also needs Fabric API and Team Reborn Energy. All six instruments work on their own. Optional add-ons cover Create, Applied Energistics 2, Mekanism and Refined Storage.
 
-[Instrument guide](https://github.com/UpperMoon0/Machinometry) · [Issues](https://github.com/UpperMoon0/Machinometry/issues) · [NsTut Discord](https://discord.gg/4vD9WuT2As)
+## Documentation and support
+
+- [Instrument guide](https://github.com/UpperMoon0/Machinometry)
+- [Join the Discord community](https://discord.gg/4vD9WuT2As)
+- [Report bugs on GitHub](https://github.com/UpperMoon0/Machinometry/issues)
 
 [GNU General Public License v3.0 only](https://github.com/UpperMoon0/Machinometry/blob/main/LICENSE)
