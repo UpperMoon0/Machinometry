@@ -1,6 +1,7 @@
 package com.nstut.machinometry.core;
 
 import com.nstut.machinometry.api.MeasurementProfile;
+import com.nstut.machinometry.api.ReadingPanel;
 import com.nstut.openui.api.ButtonWidget;
 import com.nstut.openui.api.UIComponent;
 import com.nstut.openui.controls.IconWidget;
@@ -72,6 +73,7 @@ public final class RedstoneScreen extends InstrumentScreen {
         band = Signals.of(s.band.toPlainString());
         scale = Signals.of(s.scale == null ? "" : s.scale.toPlainString());
         duration = Signals.of(Integer.toString(s.duration));
+        initialAlarm = alarmValues();
     }
 
     private TextField number(Signal<String> value, int length) {
@@ -118,7 +120,7 @@ public final class RedstoneScreen extends InstrumentScreen {
 
     @Override protected int uiWidth() { return Math.min(412, width - 12); }
     @Override protected int uiHeight() {
-        int size = editingTarget || enabled.get() ? 232 : binary() ? 100 : 134;
+        int size = readingDraft != null || editingTarget || enabled.get() ? 232 : binary() ? 100 : 134;
         return Math.min(size, height - 8);
     }
     private static Component tip(String name) { return msg("help." + name); }
@@ -312,7 +314,8 @@ public final class RedstoneScreen extends InstrumentScreen {
     }
 
     @Override public void onClose() {
-        if (editingTarget && active()) leaveTarget();
+        if (readingDraft != null && active()) leaveReadings();
+        else if (editingTarget && active()) leaveTarget();
         else super.onClose();
     }
 
@@ -347,6 +350,13 @@ public final class RedstoneScreen extends InstrumentScreen {
 
     @Override public void tick() {
         super.tick();
+        if (readingDraft != null) {
+            if (!shownReading.equals(selectedReading.get())) {
+                if (!readingDraft.supports(selectedReading.get())) selectedFace.set("liveFace");
+                reflow();
+            }
+            return;
+        }
         if (active() && !editingTarget && (renderedEnabled != enabled.get() || !mode.get().equals(renderedMode))) {
             error.set("");
             reflow();
@@ -503,6 +513,7 @@ public final class RedstoneScreen extends InstrumentScreen {
     }
 
     @Override protected UIComponent buildUI() {
+        if (readingDraft != null) return readingPage();
         if (editingTarget) return targetPage();
         renderedEnabled = enabled.get();
         renderedMode = mode.get();
@@ -556,12 +567,77 @@ public final class RedstoneScreen extends InstrumentScreen {
         if (renderedEnabled && original.enabled && renderedMode.equals(original.mode)
                 && ("latch".equals(renderedMode) || "pulse".equals(renderedMode)))
             footer.addChild(Ui.button(msg("pulse".equals(renderedMode) ? "stopPulse" : "reset"), this::reset).outline().height(18).tooltip(tip("reset")));
+        if (!flow) footer.addChild(Ui.button(msg("readings"), this::enterReadings)
+                .outline().height(18).tooltip(tip("readings")));
         footer.addChild(Ui.spacer().flex());
         footer.addChild(Ui.button(msg("cancel"), this::onClose).outline().height(18).tooltip(tip("cancel")));
         footer.addChild(Ui.confirmButton(msg("apply"), this::apply).width(74).height(18).tooltip(tip("apply")));
         body.addChild(preview);
         body.addChild(Ui.spacer().flex());
         body.addChild(footer);
+        return Ui.card(body).padding(8).outlined(true);
+    }
+
+    private ReadingPanel.Draft readingDraft;
+    private final Signal<String> selectedReading = Signals.of(""), selectedFace = Signals.of("liveFace");
+    private String shownReading;
+    private final java.util.List<Object> initialAlarm;
+
+    private java.util.List<Object> alarmValues() {
+        return java.util.List.of(enabled.get(), op.get(), threshold.get(), side.get(), mode.get(), missing.get(),
+                units.get(), band.get(), scale.get(), duration.get(), state.get());
+    }
+
+    private void enterReadings() {
+        if (!active() || !(targetLabel(21).getContents() instanceof TranslatableContents label)
+                || !"machinometry.panel.readingSlot".equals(label.getKey()) || label.getArgs().length != 2) return;
+        readingDraft = new ReadingPanel.Draft(label.getArgs()[1].toString());
+        selectedReading.set(readingDraft.active);
+        selectedFace.set(readingDraft.pinned ? "diagnosticFace" : "liveFace");
+        reflow();
+    }
+
+    private void leaveReadings() {
+        readingDraft = null;
+        reflow();
+    }
+
+    private void saveReading() {
+        if (!active() || !initialAlarm.equals(alarmValues())) return;
+        int code = readingDraft.code(selectedReading.get(), "diagnosticFace".equals(selectedFace.get()));
+        if (code < 0) return;
+        send(code);
+        super.onClose();
+    }
+
+    private Component readingName(String id) {
+        return Component.translatable("block." + id.replace(':', '.'));
+    }
+
+    private UIComponent readingPage() {
+        shownReading = selectedReading.get();
+        var choices = new HelpSelect(selectedReading);
+        for (int i = 0; i < readingDraft.count(); i++) {
+            String id = readingDraft.id(i);
+            if (!readingDraft.locked || readingDraft.active.equals(id))
+                choices.choice(id, readingName(id), readingName(id), null);
+        }
+        boolean diagnostic = readingDraft.supports(shownReading);
+        var face = diagnostic ? options(selectedFace, "liveFace", "diagnosticFace") : options(selectedFace, "liveFace");
+        boolean dirtyAlarm = !initialAlarm.equals(alarmValues());
+        var footer = Ui.row(Ui.button(msg("back"), this::leaveReadings).outline().height(18).tooltip(tip("back")),
+                Ui.spacer().flex()).gap(5);
+        if (!dirtyAlarm) footer.addChild(Ui.confirmButton(msg("saveReading"), this::saveReading)
+                .height(18).tooltip(tip("saveReading")));
+        var body = Ui.column(Ui.row(Ui.heading(msg("readings")).flex(), themeButton()).align(Alignment.CENTER),
+                Ui.divider(), Ui.text(msg("measurement")), choices.height(18).tooltip(tip("measurement")),
+                Ui.text(msg("displayFace")), face.height(18).tooltip(tip("displayFace")),
+                Ui.divider(), Ui.text(msg("historyFor", readingName(readingDraft.active))).nowrap().ellipsis(),
+                Ui.text(() -> targetLabel(22)).nowrap().ellipsis(),
+                Ui.text(msg("sampleLegend")), Ui.text(() -> targetLabel(23)).nowrap().ellipsis(),
+                Ui.spacer().flex(),
+                Ui.text(msg(dirtyAlarm ? "pendingAlarm" : readingDraft.locked ? "lockedReading" :
+                        !diagnostic ? "onlyLive" : "liveAlarm")), footer).gap(4);
         return Ui.card(body).padding(8).outlined(true);
     }
 

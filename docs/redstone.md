@@ -30,9 +30,15 @@ On Create, Mekanism, AE2, Refined Storage and standalone instruments, the same s
 
 Forge 1.12.2 and 1.16.5 use an OpenUI button panel with immediate updates. Without OpenUI, the same interaction opens a vanilla button panel. Fabric 26.1.2 uses that fallback because OpenUI 0.0.20 has no published build for this target.
 
+## Measurement, display and history
+
+Right-click with an empty hand and choose **Readings**. **Measurement** selects the quantity. **Display** selects the live value or a supported diagnostic. The needle, comparator and redstone output still use the live measurement. Choose **Apply reading** to save and close. **Back** discards the selection. Apply pending alarm edits first.
+
+History describes the saved measurement until you apply a change. The sample line shows the number of recent observations, their mean and the range from minimum to maximum. Changing measurement starts a new history. Each measurement keeps its own alarm.
+
 ## Copy a complete rule
 
-Use the [Gauge Configurator](../README.md#copy-settings-with-the-gauge-configurator) for repeated setups. In **Copy settings** mode, sneak-use copies the saved rule. Use without sneaking applies it immediately to another instance of the exact same instrument, including add-on gauges. In Copy settings, choose **Relative** (rotate sides with the dial, the default) or **Absolute** (keep world directions). Vertical placements follow the dial face. For example, the top output on a north-facing source points south on an upward-facing copy and north on a downward-facing copy. Applying an identical rule again leaves an active pulse or latch alone.
+Use the [Gauge Configurator](../README.md#copy-settings-with-the-gauge-configurator) for repeated setups. In **Copy settings** mode, sneak-use copies the selected measurement, its saved alarm and the display setting. Use without sneaking to apply them to a compatible gauge. Other measurements keep their alarms. Unlink a remote gauge before changing its measurement. The clipboard never transfers history or a machine link. In Copy settings, choose **Relative** (rotate sides with the dial, the default) or **Absolute** (keep world directions). Vertical placements follow the dial face. For example, the top output on a north-facing source points south on an upward-facing copy and north on a downward-facing copy. Applying an identical rule again leaves an active pulse or latch alone.
 
 ## Choose a flow interval
 
@@ -94,6 +100,7 @@ Hover over an icon for its name and current value. Left-click to change it. Chan
 | Second row, middle | Cycle the adjustment step from 1 through 1,000,000 and then 0.001, 0.01 and 0.1. |
 | Second row, right | Override the comparator and percentage scale. Click the gold ingot for automatic scaling. |
 | Third row, left | Set hysteresis in native units or percentage points. |
+| Third row, middle | On storage gauges and probes, click the comparator to cycle compatible measurements and the paper to switch displays. The clock shows sample count, mean and range. |
 | Third row, right | In Pulse mode, set the length to 1–1,200 game ticks. |
 
 ## Reusable settings

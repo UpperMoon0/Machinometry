@@ -1,5 +1,7 @@
 package com.nstut.machinometry.core;
 
+import com.nstut.machinometry.api.ReadingPanel;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
@@ -24,6 +26,7 @@ public final class RedstoneMenu extends PanelMenuBase {
     private long refreshAt;
     private int revision;
     private boolean rejected;
+    private final ReadingPanel.Source readings;
     private final RedstonePanel panel;
     private final MountEditor editor;
     private final RedstoneControl control;
@@ -39,19 +42,8 @@ public final class RedstoneMenu extends PanelMenuBase {
         var level = entity.getLevel();
         if (level == null || player.isSpectator() || !player.mayBuild()
                 || !level.mayInteract(player, entity.getBlockPos())) return null;
-        if (preset != null && !preset.isEmpty()) {
-            if (entity instanceof com.nstut.machinometry.api.ProbeBlockEntity probe) {
-                String message = probe.configureFace(preset);
-                if (message != null) return message;
-            }
-            return control.configure(preset);
-        }
-        if (player.getMainHandItem().getItem() == net.minecraft.world.item.Items.COMPASS
-                && entity instanceof com.nstut.machinometry.api.ProbeBlockEntity probe) return probe.cycleMode();
-        if (player.getMainHandItem().getItem() == net.minecraft.world.item.Items.CLOCK
-                && entity instanceof com.nstut.machinometry.api.ProbeBlockEntity probe) return probe.inspection();
-        if (player.getMainHandItem().getItem() == net.minecraft.world.item.Items.CLOCK
-                && entity instanceof com.nstut.machinometry.api.StorageGauge storage) return storage.inspection();
+        if (preset != null && !preset.isEmpty() && !"diagnostic".equalsIgnoreCase(preset)
+                && !"live".equalsIgnoreCase(preset)) return control.configure(preset);
         open(player, entity, control);
         return null;
     }
@@ -74,6 +66,7 @@ public final class RedstoneMenu extends PanelMenuBase {
         this.target = target;
         owner = inventory.player;
         this.control = control;
+        readings = ReadingPanel.of(target, control);
         panel = new RedstonePanel(control);
         editor = control.isFlow() ? null : editor(target, inventory.player);
         paint();
@@ -104,6 +97,12 @@ public final class RedstoneMenu extends PanelMenuBase {
             paint();
             return true;
         }
+        if (id >= ReadingPanel.FIRST && id < ReadingPanel.LIMIT) {
+            if (!ReadingPanel.apply(readings, id)) return false;
+            target.setChanged();
+            paint();
+            return true;
+        }
         if (!edit.receive(id, control)) return false;
         target.setChanged();
         paint();
@@ -113,6 +112,7 @@ public final class RedstoneMenu extends PanelMenuBase {
     @Override void press(int index) {
         if (!stillValid(owner)) return;
         if (editor != null && (editor.open() || index == 14)) editor.press(index);
+        else if (ReadingPanel.press(readings, index)) target.setChanged();
         else if (panel.visible(index) && panel.click(index)) target.setChanged();
         paint();
     }
@@ -120,6 +120,10 @@ public final class RedstoneMenu extends PanelMenuBase {
     @Override public void broadcastChanges() {
         if (editor != null && editor.open() && owner.level().getGameTime() >= refreshAt && stillValid(owner)) {
             preview();
+        }
+        if (readings != null && (editor == null || !editor.open()) && owner.level().getGameTime() >= refreshAt && stillValid(owner)) {
+            refreshAt = owner.level().getGameTime() + 10;
+            paintReadings();
         }
         super.broadcastChanges();
     }
@@ -203,6 +207,22 @@ public final class RedstoneMenu extends PanelMenuBase {
             getContainer().setItem(i, item);
         }
         if (editor != null && editor.open()) preview();
+        else paintReadings();
+    }
+
+    private void paintReadings() {
+        if (readings == null) return;
+        var mode = new ItemStack(Items.COMPARATOR);
+        label(mode, Component.translatable("machinometry.panel.readingSlot",
+                Component.translatable("block." + readings.readingId().replace(':', '.')), ReadingPanel.describe(readings)));
+        getContainer().setItem(21, mode);
+        var face = new ItemStack(Items.PAPER);
+        label(face, Component.translatable("machinometry.panel.faceSlot",
+                Component.translatable("machinometry.panel." + (readings.pinned() ? "diagnosticFace" : "liveFace")), readings.inspection()));
+        getContainer().setItem(22, face);
+        var samples = new ItemStack(Items.CLOCK);
+        label(samples, Component.literal(readings.statistics()));
+        getContainer().setItem(23, samples);
     }
 
     private static MountEditor editor(BlockEntity target, Player owner) {

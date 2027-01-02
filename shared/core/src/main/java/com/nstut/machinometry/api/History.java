@@ -183,11 +183,28 @@ public final class History {
         }
     }
 
+    static boolean supports(String id) { return METRICS.containsKey(id); }
+
+    String statistics(String unit) {
+        if (continuous == 0) return "—";
+        int start = (cursor + samples.length - continuous) % samples.length;
+        BigDecimal total = BigDecimal.ZERO, min = samples[start], max = min;
+        for (int i = 0; i < continuous; i++) {
+            BigDecimal sample = samples[(start + i) % samples.length];
+            min = min.min(sample);
+            max = max.max(sample);
+            total = total.add(sample);
+        }
+        BigDecimal average = total.divide(BigDecimal.valueOf(continuous), MathContext.DECIMAL64);
+        return continuous + " / " + samples.length + "   " + compact(average)
+                + " [" + compact(min) + "…" + compact(max) + "] " + unit;
+    }
+
     /** The dial still uses the raw sample. Pinning changes only the small text on its face. */
     static final class Face {
         boolean pinned;
         String text = "";
-        private long next;
+        long next;
 
         String configure(String name, Instrument instrument) {
             if ("diagnostic".equalsIgnoreCase(name)) {
@@ -204,11 +221,15 @@ public final class History {
         }
 
         boolean refresh(History history, Instrument instrument, long now) {
+            return refresh(history, instrument.id(), instrument.unit(), now);
+        }
+
+        boolean refresh(History history, String id, String unit, long now) {
             if (pinned && now < next && history.continuous > 1) return false;
             next = now + 20;
             String label = "";
-            if (pinned && history.count > 0 && METRICS.containsKey(instrument.id())) {
-                Result d = history.diagnostic(instrument.id(), instrument.unit());
+            if (pinned && history.count > 0 && METRICS.containsKey(id)) {
+                Result d = history.diagnostic(id, unit);
                 label = d == null ? "..." : d.metric.code + " " + (d.value == null ? "—" :
                         d.value.round(new MathContext(3)).stripTrailingZeros().toString());
             }

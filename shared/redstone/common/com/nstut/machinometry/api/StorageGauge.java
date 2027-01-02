@@ -9,7 +9,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** Visual state for the original three gauges. The server keeps native amounts. */
-public abstract class StorageGauge extends GaugeData {
+public abstract class StorageGauge extends GaugeData implements ReadingPanel.Source {
     private final MountSelection mount = new MountSelection();
     @Override public MountSelection mount() { return mount; }
 
@@ -29,9 +29,22 @@ public abstract class StorageGauge extends GaugeData {
             previousHost = new java.lang.ref.WeakReference<>(host);
         }
         history.add(next.available() ? Reading.of(next.amount(), next.capacity()) : Reading.unavailable(), sampleTick, 5);
+        if (faceText.pinned && next.equals(reading)) publishGauge(next);
     }
 
-    public final String inspection() { return history.inspection(measurement, gaugeUnit()); }
+    @Override public final String readingId() {
+        return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(getBlockState().getBlock()).toString();
+    }
+    @Override public final boolean pinned() { return faceText.pinned; }
+    @Override public final String statistics() { return history.statistics(gaugeUnit()); }
+    @Override public final void selectReading(String id, boolean pin) {
+        if (!readingId().equals(id)) return;
+        faceText.pinned = pin;
+        faceText.next = Long.MIN_VALUE;
+        publishGauge(reading);
+    }
+
+    @Override public final String inspection() { return history.inspection(measurement, gaugeUnit()); }
 
     protected final java.util.Map<String, Object> diagnostics(java.util.Map<String, Object> out) {
         return ComputerReadings.diagnostic(out, history);
@@ -65,6 +78,10 @@ public abstract class StorageGauge extends GaugeData {
 
     protected final void publishGauge(GaugeReading reading) {
         GaugeDisplay next = GaugeDisplay.of(reading, gaugeUnit());
+        if (faceText.pinned || !faceText.text.isEmpty()) {
+            faceText.refresh(history, measurement, gaugeUnit(), sampleTick);
+            if (next.fill() >= 0 && !faceText.text.isEmpty()) next = new GaugeDisplay(next.fill(), faceText.text);
+        }
         if (display.equals(next)) return;
         display = next;
         level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);

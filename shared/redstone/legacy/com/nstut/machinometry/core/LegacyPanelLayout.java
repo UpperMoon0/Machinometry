@@ -1,6 +1,9 @@
 package com.nstut.machinometry.core;
 
 import com.nstut.openui.api.UIComponent;
+import com.nstut.machinometry.api.ReadingPanel;
+import com.nstut.openui.state.Signal;
+import com.nstut.openui.state.Signals;
 import com.nstut.openui.api.Ui;
 import com.nstut.openui.controls.IconWidget;
 import com.nstut.openui.graphics.LegacyGuiGraphics;
@@ -34,6 +37,13 @@ final class LegacyPanelLayout {
     private Runnable leave, refresh;
     private int alarm, panelHeight = HEIGHT, originY;
     private boolean flow;
+    private final java.util.function.Supplier<String> descriptor;
+    private final IntConsumer saveReading;
+    private final Function<String, ITextComponent> name;
+    private ReadingPanel.Draft draft;
+    private Signal<String> measurement, display;
+    private String shownReading;
+    private Runnable rebuildReadings;
 
     private boolean initialized;
     private boolean ready, resetting, confirmDiscard, invalid;
@@ -42,7 +52,11 @@ final class LegacyPanelLayout {
     private boolean light;
 
     LegacyPanelLayout(IntFunction<ITextComponent> label, IntConsumer press, IntFunction<ItemStack> icon,
-                      Function<String, ITextComponent> translate, IntSupplier sideMask, IntConsumer toggleSide, IntConsumer sendInput, java.util.function.IntUnaryOperator read, Path config) {
+                      Function<String, ITextComponent> translate, IntSupplier sideMask, IntConsumer toggleSide, IntConsumer sendInput, java.util.function.IntUnaryOperator read, java.util.function.Supplier<String> descriptor,
+                      IntConsumer saveReading, Function<String, ITextComponent> name, Path config) {
+        this.descriptor = descriptor;
+        this.saveReading = saveReading;
+        this.name = name;
         this.label = label;
         this.sendInput = sendInput;
         this.read = read;
@@ -56,6 +70,8 @@ final class LegacyPanelLayout {
     }
 
     void mount(UiRuntime ui, int x, int y, ITextComponent title, ITextComponent done, Runnable close) {
+        rebuildReadings = () -> showReadings(ui, x, close);
+        draft = null;
         offsets.clear();
         ui.theme(light ? Theme.light() : Theme.dark());
         originY = y;
@@ -96,7 +112,15 @@ final class LegacyPanelLayout {
             rows.add(Ui.row(button(0)).height(18));
         }
         rows.add(adjust(ui, 16));
-        rows.add(flow ? pair(13, 12) : Ui.row(button(13)).height(18));
+        rows.add(flow ? pair(13, 12) : Ui.row(button(13),
+                Ui.button(text("readings"), () -> {
+                    String data = descriptor.get();
+                    if (data.isEmpty()) return;
+                    draft = new ReadingPanel.Draft(data);
+                    measurement = Signals.of(draft.active);
+                    display = Signals.of(draft.pinned ? "diagnosticFace" : "liveFace");
+                    rebuildReadings.run();
+                }).height(18).flex().tooltip(help("readings"))).gap(4).height(18));
         UIComponent secondary = alarm >= 2 ? button(7)
                 : Ui.text(() -> label.apply(6)).flex().tooltip(help("6"));
         rows.add(Ui.row(secondary,
@@ -115,7 +139,49 @@ final class LegacyPanelLayout {
         ui.setRoot(targetPage());
     }
 
+    private ITextComponent text(String key) { return translate.apply("machinometry.panel." + key); }
+
+    void restoreReadings(LegacyPanelLayout previous) {
+        if (previous == null || previous.draft == null) return;
+        draft = previous.draft;
+        measurement = previous.measurement;
+        display = previous.display;
+        rebuildReadings.run();
+    }
+
+    private void showReadings(UiRuntime ui, int x, Runnable close) {
+        viewport(ui, x, HEIGHT);
+        shownReading = measurement.get();
+        boolean diagnostic = draft.supports(shownReading);
+        if (!diagnostic) display.set("liveFace");
+        com.nstut.openui.controls.Select<String> choices = Ui.select(measurement);
+        for (int i = 0; i < draft.count(); i++) {
+            String id = draft.id(i);
+            if (!draft.locked || draft.active.equals(id)) choices.option(name.apply(id), id);
+        }
+        com.nstut.openui.controls.Select<String> face = Ui.select(display).option(text("liveFace"), "liveFace");
+        if (diagnostic) face.option(text("diagnosticFace"), "diagnosticFace");
+        ui.setRoot(Ui.column(Ui.text(text("measurement")), choices.height(18).tooltip(help("measurement")),
+                Ui.text(text("displayFace")), face.height(18).tooltip(help("displayFace")),
+                Ui.row(Ui.text(text("history")), Ui.text(name.apply(draft.active)).flex()).gap(5),
+                Ui.text(() -> label.apply(22)), Ui.text(text("sampleLegend")),
+                Ui.text(() -> label.apply(23)),
+                Ui.text(text(draft.locked ? "lockedReading" : !diagnostic ? "onlyLive" : "liveAlarm")),
+                Ui.spacer().flex(),
+                Ui.row(Ui.button(text("back"), () -> refresh.run()).height(18).tooltip(help("back")),
+                        Ui.spacer().flex(), Ui.confirmButton(text("saveReading"), () -> {
+                            int code = draft.code(measurement.get(), "diagnosticFace".equals(display.get()));
+                            if (code < 0) return;
+                            saveReading.accept(code);
+                            close.run();
+                        }).height(18).tooltip(help("saveReading"))).gap(4)).gap(5));
+    }
+
     void tick() {
+        if (draft != null) {
+            if (!shownReading.equals(measurement.get())) rebuildReadings.run();
+            return;
+        }
         if (offsets.isEmpty() && (alarm != read.applyAsInt(0) || flow == icon.apply(12).isEmpty())) {
             refresh.run();
             return;
@@ -168,6 +234,7 @@ final class LegacyPanelLayout {
     }
 
     boolean back() {
+        if (draft != null) { refresh.run(); return true; }
         if (offsets.isEmpty()) return false;
         if (!confirmDiscard && (invalid || read.applyAsInt(15) > 0)) confirmDiscard = true;
         else leave.run();

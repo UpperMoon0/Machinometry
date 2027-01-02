@@ -22,11 +22,11 @@ Right-click the **Tank Gauge** to open its settings. The screen shown here uses 
 
 ## Inspecting recent changes
 
-Right-click a storage gauge or add-on probe with a **clock** to inspect up to 60 consecutive samples. A gap, changed capacity or unavailable source starts a new window. The window bounds all durations. Base flow meters still open settings. Events between samples can be missed. Estimates use net change over at least three samples and 20 ticks per game second. A dash means the reading lacks a usable trend or capacity.
+Right-click a storage gauge or add-on probe with an empty hand and open **Readings** to inspect up to 60 consecutive samples. A gap, changed capacity or unavailable source starts a new window. The window bounds all durations. The sample line shows the count, mean and range. In the vanilla menu without OpenUI, click the measurement to cycle through modes and the display to toggle diagnostics. Base flow meters keep their interval controls. Events between samples can be missed. Estimates use net change over at least three samples and 20 ticks per game second. A dash means the reading lacks a usable trend or capacity.
 
-On supported add-on probes, use paper named `diagnostic` to pin a summary below the needle. Use paper named `live` to restore the number. The needle, comparator and redstone alarm always follow the live measurement.
+Under **Display**, choose **Diagnostic** on supported instruments or **Live value** to restore the number. Press **Apply reading** to save. **Back** discards the selection. The needle, comparator and redstone alarm always follow the live measurement.
 
-Use a **compass** on a multi-mode probe to advance to its next reading. Select the reading before linking an offset panel. Each reading remembers its own alarm. A new alternate mode starts with the alarm off. Switching readings clears sample history and closes any open alarm editor.
+On multi-mode probes, choose a reading under **Measurement**. Select the reading before linking an offset panel. Each reading remembers its own alarm. A new alternate mode starts with the alarm off. Switching readings clears sample history and closes any open alarm editor.
 
 Computer integrations expose `diagnostic`, `diagnosticUnit` and, when defined, `diagnosticValueExact`. Add-on probes also expose `observedTicks`, `unchangedTicks`, `windowDeltaExact`, `zeroEntries`, `zeroExits` and `signReversals` after two consecutive samples.
 

@@ -1,5 +1,7 @@
 package com.nstut.machinometry.core;
 
+import com.nstut.machinometry.api.ReadingPanel;
+
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
@@ -29,7 +31,21 @@ public final class RedstoneMenu extends ContainerChest {
     private RedstoneMenu(InventoryPlayer inventory, Buttons buttons, EntityPlayer player) {
         super(inventory, buttons, player);
         this.buttons = buttons;
+        viewer = player;
         buttons.paint();
+    }
+
+    private int refresh;
+    private final EntityPlayer viewer;
+
+    @Override public void detectAndSendChanges() {
+        if (viewer != null && ++refresh >= 10) {
+            refresh = 0;
+            if (buttons.readings != null && (buttons.editor == null || !buttons.editor.open()) && canInteractWith(viewer)) {
+                for (int i = 21; i <= 23; i++) buttons.paintReading(i);
+            }
+        }
+        super.detectAndSendChanges();
     }
 
     @Override public boolean canInteractWith(EntityPlayer player) {
@@ -46,10 +62,12 @@ public final class RedstoneMenu extends ContainerChest {
     @Override public ItemStack slotClick(int slot, int button, ClickType type, EntityPlayer player) {
         // Buttons 2 through 7 toggle one face. Vanilla left clicks still cycle presets.
         boolean input = slot == 9 && button >= 10 && button <= 66 && buttons.editor != null && buttons.editor.open();
+        boolean reading = slot == 21 && button >= ReadingPanel.FIRST && button < ReadingPanel.LIMIT;
         boolean toggle = slot == 3 && button >= 2 && button <= 7;
-        if (type == ClickType.PICKUP && (button == 0 || toggle || input) && slot >= 0 && slot < 27 && canInteractWith(player)) {
+        if (type == ClickType.PICKUP && (button == 0 || toggle || input || reading) && slot >= 0 && slot < 27 && canInteractWith(player)) {
             if (input) buttons.editor.input(button - 10);
             else if (buttons.editor != null && (buttons.editor.open() || slot == 14)) buttons.editor.press(slot);
+            else if (reading ? ReadingPanel.apply(buttons.readings, button) : ReadingPanel.press(buttons.readings, slot)) buttons.target.markDirty();
             else if (toggle ? buttons.panel.toggleSide(button - 2) : buttons.panel.click(slot)) buttons.target.markDirty();
             buttons.paint();
         }
@@ -61,12 +79,14 @@ public final class RedstoneMenu extends ContainerChest {
     // read-only container while an unmodified client opens the standard chest.
     private static final class Buttons extends InventoryBasic implements IInteractionObject {
         private final TileEntity target;
+        private final ReadingPanel.Source readings;
         private final RedstonePanel panel;
         private final MountEditor editor;
 
         Buttons(TileEntity target, RedstoneControl control, EntityPlayer owner) {
             super("machinometry.redstone", false, 27);
             this.target = target;
+            readings = ReadingPanel.of(target, control);
             panel = new RedstonePanel(control);
             editor = control.isFlow() ? null : editor(target, owner);
         }
@@ -81,6 +101,20 @@ public final class RedstoneMenu extends ContainerChest {
 
         @Override public Container createContainer(InventoryPlayer inventory, EntityPlayer player) {
             return new RedstoneMenu(inventory, this, player);
+        }
+
+        private void paintReading(int i) {
+            ItemStack data = new ItemStack(i == 21 ? Items.COMPARATOR : i == 22 ? Items.PAPER : Items.CLOCK);
+            if (i == 23) data.setStackDisplayName(readings.statistics());
+            else {
+                TextComponentTranslation text = i == 21 ? new TextComponentTranslation("machinometry.panel.readingSlot",
+                        new TextComponentTranslation("tile." + readings.readingId().replace(':', '.') + ".name")) : new TextComponentTranslation("machinometry.panel.faceSlot",
+                        new TextComponentTranslation("machinometry.panel." + (readings.pinned() ? "diagnosticFace" : "liveFace")),
+                        readings.inspection());
+                data.setStackDisplayName(text.getUnformattedText());
+            }
+            if (i == 21) data.getTagCompound().setString("GaugeModes", ReadingPanel.describe(readings));
+            setInventorySlotContents(i, data);
         }
 
         void paint() {
@@ -123,7 +157,11 @@ public final class RedstoneMenu extends ContainerChest {
                     }
                     continue;
                 }
-                if (icons[i] == null || !panel.visible(i)) continue;
+                if (readings != null && i >= 21 && i <= 23) {
+                    paintReading(i);
+                    continue;
+                }
+            if (icons[i] == null || !panel.visible(i)) continue;
                 // Legacy stacks store a plain display name, so resolve the component here.
                 String label = new TextComponentTranslation(i == 7 && panel.alarmState() == 2
                         ? "machinometry.panel.stopPulse" : "machinometry.redstone." + i, panel.label(i)).getUnformattedText();

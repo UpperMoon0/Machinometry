@@ -8,6 +8,76 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProbeModesTest {
+    @Test void displayedStatisticsFollowTheDiagnosticWindow() {
+        History history = new History(3);
+        history.add(Reading.of(9, 10), 0, 5);
+        history.add(Reading.of(7, 10), 5, 5);
+        assertEquals("2 / 3   8 [7…9] mB", history.statistics("mB"));
+        history.add(Reading.of(4, 20), 10, 5);
+        assertEquals("1 / 3   4 [4…4] mB", history.statistics("mB"));
+        history.add(Reading.of(3, 20), 20, 5);
+        assertEquals("1 / 3   3 [3…3] mB", history.statistics("mB"));
+        history.add(Reading.of(1, 20), 25, 5);
+        assertEquals("2 / 3   2 [1…3] mB", history.statistics("mB"));
+        history.add(Reading.unavailable(), 30, 5);
+        assertEquals("—", history.statistics("mB"));
+    }
+
+    @Test void clipboardSwitchesCompatibleReadingAndPreservesOtherAlarms() {
+        String stock = "machinometry_test:stock", rate = "machinometry_test:rate";
+        ProbeModes.define("machinometry_test", "stock", "rate", "absent");
+        History.Metric.IDLE.register("machinometry_test", "rate");
+        ProbeModes<String> catalog = new ProbeModes<>();
+        catalog.register(stock, stock);
+        catalog.register(rate, rate);
+        class Panel implements ReadingPanel.Source {
+            final RedstoneControl control = RedstoneControl.probe();
+            final ProbeModes.Selection selected = new ProbeModes.Selection();
+            boolean pin, linked;
+            public String readingId() { return selected.id().isEmpty() ? stock : selected.id(); }
+            public String[] choices() { return catalog.choices(readingId()); }
+            public boolean pinned() { return pin; }
+            public boolean locked() { return linked; }
+            public void selectReading(String id, boolean value) {
+                selected.select(catalog, readingId(), id, control);
+                pin = value;
+            }
+            public String inspection() { return ""; }
+            public String statistics() { return ""; }
+            String paste(String data) { return ReadingPanel.paste(this, control, readingId(), data, "east"); }
+        }
+        Panel from = new Panel(), to = new Panel();
+        ReadingPanel.Draft draft = new ReadingPanel.Draft(ReadingPanel.describe(from));
+        assertEquals(2, draft.count());
+        assertFalse(ReadingPanel.apply(from, draft.code(stock, true)));
+        assertFalse(ReadingPanel.apply(from, ReadingPanel.LIMIT));
+        assertTrue(ReadingPanel.apply(from, draft.code(rate, true)));
+        from.control.configure(">=80% h=5 north");
+        String data = ReadingPanel.copy(from, from.control, rate, "north", true);
+        assertTrue(RedstoneControl.relativeMode(data));
+        assertFalse(RedstoneControl.relativeMode(RedstoneControl.withRelativeMode(data, false)));
+        to.control.configure(">=13% south");
+        String before = to.control.save();
+        to.linked = true;
+        assertEquals("linkedMode", to.paste(data));
+        to.linked = false;
+        assertEquals("wrong", to.paste(data.replace(rate, "machinometry_test:absent")));
+        assertEquals("invalid", to.paste(data.replace("|diagnostic", "|broken|diagnostic")));
+        assertEquals(before, to.control.save());
+        assertEquals(stock, to.readingId());
+        assertEquals("pasted", to.paste(data));
+        assertEquals(rate, to.readingId());
+        assertTrue(to.pinned());
+        assertEquals(from.control.save().replace("north", "east"), to.control.save());
+        assertTrue(ReadingPanel.apply(to, draft.code(stock, false)));
+        assertEquals(before, to.control.save());
+        assertFalse(to.pinned());
+        assertEquals("pasted", to.paste(RedstoneControl.withRelativeMode(data, false)));
+        assertEquals(from.control.save(), to.control.save());
+        assertEquals("pasted", to.paste(from.control.copyRule(rate)));
+        assertTrue(to.pinned());
+    }
+
     @Test void sameHousingPreservesRulesAndRejectsForeignReaders() {
         ProbeModes.define("test_modes", "stock", "absent", "traffic");
         ProbeModes<String> catalog = new ProbeModes<>();

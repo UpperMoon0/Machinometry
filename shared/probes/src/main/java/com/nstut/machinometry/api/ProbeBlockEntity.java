@@ -14,7 +14,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 
-public final class ProbeBlockEntity extends ProbeData implements OffsetPanel, ComputerReadings.Source, com.nstut.machinometry.core.RedstoneControl.Target {
+public final class ProbeBlockEntity extends ProbeData implements ReadingPanel.Source, OffsetPanel, ComputerReadings.Source, com.nstut.machinometry.core.RedstoneControl.Target {
     private final MountSelection mount = new MountSelection();
     @Override public MountSelection mount() { return mount; }
     private final History.Face faceText = new History.Face();
@@ -25,13 +25,20 @@ public final class ProbeBlockEntity extends ProbeData implements OffsetPanel, Co
         return ProbeBlock.MODES.resolve(housing.instrument.id(), mode.id(), housing);
     }
 
-    public String cycleMode() {
-        if (isOffset()) return "Select the reading before linking an offset panel";
-        if (!mode.advance(ProbeBlock.MODES, instrument().id(), control)) return "Single reading";
-        mountChanged();
-        setChanged();
-        String id = instrument().id();
-        return "Mode: " + id.substring(id.indexOf(':') + 1).replace('_', ' ') + " [" + instrument().unit() + "]";
+    @Override public String readingId() { return instrument().id(); }
+    @Override public String[] choices() { return ProbeBlock.MODES.choices(readingId()); }
+    @Override public boolean locked() { return isOffset(); }
+    @Override public boolean pinned() { return faceText.pinned; }
+    @Override public String statistics() { return history.statistics(instrument().unit()); }
+    @Override public String inspection() { return history.inspection(instrument()); }
+
+    @Override public void selectReading(String id, boolean pin) {
+        if (!readingId().equals(id)) {
+            if (isOffset() || !mode.select(ProbeBlock.MODES, readingId(), id, control)) return;
+            mountChanged();
+            faceText.text = "";
+        }
+        faceText.configure(pin ? "diagnostic" : "live", instrument());
     }
 
     private boolean resample;
@@ -153,9 +160,6 @@ public final class ProbeBlockEntity extends ProbeData implements OffsetPanel, Co
         return Component.literal(DialDetail.fullReading(current, instrument()));
     }
 
-    public String configureFace(String name) { return faceText.configure(name, instrument()); }
-
-    public String inspection() { return history.inspection(instrument()); }
 
     void configure(Player player, String name) {
         String message = com.nstut.machinometry.core.RedstoneMenu.interact(player, this, control, name);

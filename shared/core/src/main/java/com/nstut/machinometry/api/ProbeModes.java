@@ -25,6 +25,12 @@ public final class ProbeModes<T> {
 
     public void register(String id, T reader) { readers.put(id, reader); }
 
+    public String[] choices(String current) {
+        String[] family = FAMILIES.get(current);
+        if (family == null) return new String[]{current};
+        return java.util.Arrays.stream(family).filter(readers::containsKey).toArray(String[]::new);
+    }
+
     public static String primary(String id) {
         String[] family = FAMILIES.get(id);
         return family == null ? id : family[0];
@@ -57,14 +63,18 @@ public final class ProbeModes<T> {
             for (int offset = 1; offset < family.length; offset++) {
                 String next = family[(index + offset) % family.length];
                 if (!catalog.readers.containsKey(next)) continue;
-                if (rules == null) rules = new HashMap<>();
-                rules.put(current, control.save());
-                selected = next;
-                // A threshold in one unit must never silently become an alarm in another.
-                control.load(rules.remove(next), 0);
-                return true;
+                return select(catalog, current, next, control);
             }
             return false;
+        }
+
+        public <T> boolean select(ProbeModes<T> catalog, String current, String next, RedstoneControl control) {
+            if (next.equals(current) || catalog.resolve(current, next, null) == null) return false;
+            if (rules == null) rules = new HashMap<>();
+            rules.put(current, control.save());
+            selected = next;
+            control.load(rules.remove(next), 0);
+            return true;
         }
 
         /** Resolve after attachment, when even legacy tiles can safely identify their block. */

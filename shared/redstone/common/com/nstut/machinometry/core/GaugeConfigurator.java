@@ -156,12 +156,16 @@ public final class GaugeConfigurator extends ConfiguratorItem {
             String id = BuiltInRegistries.BLOCK.getKey(block).toString();
             String result;
             if (player.isShiftKeyDown()) {
-                ConfiguratorData.write(tool, target.control().copyRule(id, facing,
+                ConfiguratorData.write(tool, com.nstut.machinometry.api.ReadingPanel.copy(entity, target.control(), id, facing,
                         RedstoneControl.legacyCopy(data) || RedstoneControl.relativeMode(data)));
                 result = "copied";
             } else {
-                result = target.control().pasteRule(id, data, facing);
-                if ("pasted".equals(result)) entity.setChanged();
+                result = com.nstut.machinometry.api.ReadingPanel.paste(entity, target.control(), id, data, facing);
+                if ("pasted".equals(result)) {
+                    entity.setChanged();
+                    if (entity instanceof com.nstut.machinometry.api.ProbeBlockEntity)
+                        block = ((com.nstut.machinometry.api.ProbeBlockEntity) entity).activeProbe();
+                }
             }
             ConfiguratorData.notify(player, Component.translatable("machinometry.configurator." + result, block.getName()));
         }
