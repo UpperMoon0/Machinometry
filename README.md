@@ -6,6 +6,8 @@ Mount a gauge against a tank, inventory or battery to see how full it is.
 Install a meter between two machines to count accepted transfers. The six
 base instruments work without any add-ons.
 
+**[Mod compatibility](docs/compatibility.md)** — Check which add-ons work with your loader for Create, Applied Energistics 2, Mekanism and Refined Storage. See how to show readings in Jade or WTHIT, read them with CC: Tweaked or send them to a Create Display Board.
+
 In Creative mode, open the **Machinometry** tab with the Item Flow Meter icon.
 The six base instruments come first, followed by the instruments from each
 installed integration, grouped by mod. If the tab is hidden, use the page
