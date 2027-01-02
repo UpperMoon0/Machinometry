@@ -32,6 +32,16 @@ public class ProbeBlock extends Block {
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
     public DirectionProperty facing() { return FACING; }
+    /** Readers with mutable filters can mark a new time series before returning their value. */
+    public Reading sampleTracked(net.minecraft.world.server.ServerWorld world, net.minecraft.util.math.BlockPos pos, net.minecraft.util.Direction face, History history) {
+        return provider.sample(world, pos, face);
+    }
+
+    static final ProbeModes<ProbeBlock> MODES = new ProbeModes<>();
+
+    /** Secondary IDs remain available for saved worlds and as measurement providers. */
+    public boolean primaryMode() { return !ProbeModes.secondary(instrument.id()); }
+
     final Instrument instrument;
     public Instrument instrument() { return instrument; }
     final Provider provider;
@@ -47,6 +57,7 @@ public class ProbeBlock extends Block {
         this.instrument = instrument;
         this.provider = provider;
         this.interval = interval;
+        MODES.register(instrument.id(), this);
         registerDefaultState(defaultBlockState().setValue(facing(), Direction.NORTH).setValue(POWERED, false));
         BLOCKS.add(this);
     }

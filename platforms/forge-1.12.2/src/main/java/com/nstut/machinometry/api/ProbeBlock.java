@@ -26,6 +26,16 @@ public class ProbeBlock extends Block {
 
 
     public static final PropertyDirection FACING = PropertyDirection.create("facing");
+    /** Readers with mutable filters can mark a new time series before returning their value. */
+    public Reading sampleTracked(net.minecraft.world.WorldServer world, net.minecraft.util.math.BlockPos pos, net.minecraft.util.EnumFacing face, History history) {
+        return provider.sample(world, pos, face);
+    }
+
+    static final ProbeModes<ProbeBlock> MODES = new ProbeModes<>();
+
+    /** Secondary IDs remain available for saved worlds and as measurement providers. */
+    public boolean primaryMode() { return !ProbeModes.secondary(instrument.id()); }
+
     final Instrument instrument;
     final Provider provider;
     final int interval;
@@ -38,6 +48,7 @@ public class ProbeBlock extends Block {
         this.instrument = instrument;
         this.provider = provider;
         this.interval = interval;
+        MODES.register(instrument.id(), this);
         setDefaultState(blockState.getBaseState().withProperty(FACING, EnumFacing.NORTH));
         setHardness(2);
         setSoundType(SoundType.METAL);

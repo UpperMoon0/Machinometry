@@ -17,6 +17,23 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class ProbeBlockEntity extends ProbeData implements OffsetPanel, ComputerReadings.Source, com.nstut.machinometry.core.RedstoneControl.Target {
     private final MountSelection mount = new MountSelection();
     @Override public MountSelection mount() { return mount; }
+    private final History.Face faceText = new History.Face();
+    private final ProbeModes.Selection mode = new ProbeModes.Selection();
+
+    public ProbeBlock activeProbe() {
+        ProbeBlock housing = (ProbeBlock) getBlockState().getBlock();
+        return ProbeBlock.MODES.resolve(housing.instrument.id(), mode.id(), housing);
+    }
+
+    public String cycleMode() {
+        if (isOffset()) return "Select the reading before linking an offset panel";
+        if (!mode.advance(ProbeBlock.MODES, instrument().id(), control)) return "Single reading";
+        mountChanged();
+        setChanged();
+        String id = instrument().id();
+        return "Mode: " + id.substring(id.indexOf(':') + 1).replace('_', ' ') + " [" + instrument().unit() + "]";
+    }
+
     private boolean resample;
     @Override public void mountChanged() {
         initialized = false;
@@ -50,7 +67,7 @@ public final class ProbeBlockEntity extends ProbeData implements OffsetPanel, Co
     }
 
     private String legend = "";
-    String legend() { return legend; }
+    String legend() { return faceText.text.isEmpty() ? legend : faceText.text; }
     private boolean initialized;
     int signal;
     float previous = -1;
@@ -71,12 +88,14 @@ public final class ProbeBlockEntity extends ProbeData implements OffsetPanel, Co
     /** Server-side samples in the current uninterrupted series. */
     public int sampleCount() { return history.size(); }
 
-    private Instrument instrument() { return ((ProbeBlock) getBlockState().getBlock()).instrument; }
+    private Instrument instrument() { return activeProbe().instrument; }
 
     void tick(ProbeBlock block, BlockState state) {
         ServerLevel server = (ServerLevel) level;
         long now = server.getGameTime();
-        boolean due = resample || Math.floorMod(now + worldPosition.hashCode(), block.interval) == 0;
+        if (!initialized && mode.recover(ProbeBlock.MODES, block.instrument.id(), control)) setChanged();
+        ProbeBlock reader = mode.id().isEmpty() ? block : activeProbe();
+        boolean due = resample || Math.floorMod(now + worldPosition.hashCode(), reader.interval) == 0;
         resample = false;
         boolean changed = false;
         if (due) {
@@ -91,13 +110,14 @@ public final class ProbeBlockEntity extends ProbeData implements OffsetPanel, Co
                 lastTarget = new WeakReference<>(machine);
             }
             Reading next = loaded
-                    ? block.provider.sample(server, target, face) : Reading.unavailable();
+                    ? reader.sampleTracked(server, target, face, history) : Reading.unavailable();
             sampleTick = now;
-            sampleInterval = block.interval;
+            sampleInterval = reader.interval;
             targetLoaded = loaded || server.hasChunkAt(target);
-            history.add(next);
+            history.add(next, now, sampleInterval);
             changed = !current.equals(next);
             current = next;
+            if (faceText.pinned || !faceText.text.isEmpty()) changed |= faceText.refresh(history, instrument(), now);
         }
         boolean outputChanged = sampleOutput(now, due);
         if (!outputChanged && (!due || (initialized && !changed))) return;
@@ -127,10 +147,14 @@ public final class ProbeBlockEntity extends ProbeData implements OffsetPanel, Co
         return Component.literal(DialDetail.fullReading(current, instrument()));
     }
 
+    public String configureFace(String name) { return faceText.configure(name, instrument()); }
+
+    public String inspection() { return history.inspection(instrument()); }
+
     void configure(Player player, String name) {
         String message = com.nstut.machinometry.core.RedstoneMenu.interact(player, this, control, name);
         if (message == null) return;
-        setChanged();
+        if (name != null && !name.isEmpty()) setChanged();
         player.sendOverlayMessage(Component.literal(message));
     }
 
@@ -140,6 +164,8 @@ public final class ProbeBlockEntity extends ProbeData implements OffsetPanel, Co
 
     CompoundTag sync() {
         CompoundTag tag = new CompoundTag();
+        if (!faceText.text.isEmpty()) tag.putString("FaceMetric", faceText.text);
+        if (!mode.id().isEmpty()) tag.putString("ProbeMode", mode.id());
         tag.putInt("PowerMask", powerMask);
         tag.putInt("Signal", signal);
         tag.putBoolean("Available", current.available());
@@ -173,11 +199,16 @@ public final class ProbeBlockEntity extends ProbeData implements OffsetPanel, Co
     }
 
     void saveConfig(net.minecraft.world.level.storage.ValueOutput tag) {
+        if (faceText.pinned) tag.putString("PinnedMetric", "1");
+        mode.save(tag::putString);
         if (isOffset()) tag.putString("OffsetMount", mount.save());
         tag.putInt("Threshold", control.percent());
         tag.putString("RedstoneControl", control.save());
     }
     void read(net.minecraft.world.level.storage.ValueInput tag) {
+        faceText.pinned = "1".equals(tag.getStringOr("PinnedMetric", ""));
+        faceText.text = tag.getStringOr("FaceMetric", "");
+        mode.load(key -> tag.getStringOr(key, ""));
         mount.load(tag.getStringOr("OffsetMount", ""));
         control.load(tag.getStringOr("RedstoneControl", ""), tag.getIntOr("Threshold", 100));
         if (level != null && level.isClientSide()) {

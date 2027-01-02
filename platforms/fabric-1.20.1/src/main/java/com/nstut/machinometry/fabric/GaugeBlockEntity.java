@@ -21,8 +21,8 @@ final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge imp
     @Override public com.nstut.machinometry.core.RedstoneControl control() { return control; }
 
     @Override public java.util.Map<String, Object> computerReading() {
-        return control.annotate(com.nstut.machinometry.api.ComputerReadings.storage(kind(), gaugeUnit(),
-            reading.available(), reading.amount(), reading.capacity(), control.signal(), sampleTick, targetLoaded));
+        return control.annotate(diagnostics(com.nstut.machinometry.api.ComputerReadings.storage(kind(), gaugeUnit(),
+            reading.available(), reading.amount(), reading.capacity(), control.signal(), sampleTick, targetLoaded)));
     }
 
     final RedstoneControl control = RedstoneControl.gauge();
@@ -41,6 +41,7 @@ final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge imp
         if (blockEntity.sampleDelay++ % 5 == 0) {
             GaugeReading next = blockEntity.sample();
             blockEntity.sampleTick = level.getGameTime();
+            blockEntity.observe(blockEntity.kind(), next);
             if (!next.equals(blockEntity.reading)) {
                 blockEntity.reading = next;
                 blockEntity.publishGauge(next);
@@ -75,7 +76,8 @@ final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge imp
     @Override protected boolean supportsPort(BlockPos target, Direction face) {
         return switch (kind()) {
             case INVENTORY_GAUGE -> ItemStorage.SIDED.find(level, target, face) != null;
-            case TANK_GAUGE -> FluidStorage.SIDED.find(level, target, face) != null;
+            case TANK_GAUGE -> com.nstut.machinometry.api.TankAdapters.supports(level, level.getBlockEntity(target),
+                        () -> FluidStorage.SIDED.find(level, target, face) != null);
             case ENERGY_GAUGE -> EnergyStorage.SIDED.find(level, target, face) != null;
             default -> false;
         };
@@ -86,6 +88,12 @@ final class GaugeBlockEntity extends com.nstut.machinometry.api.StorageGauge imp
         BlockPos targetPos = samplePosition(worldPosition.relative(targetDirection()));
         targetLoaded = level.hasChunkAt(targetPos);
         if (!canSample(targetPos)) return GaugeReading.unavailable();
+        if (kind() == com.nstut.machinometry.core.InstrumentKind.TANK_GAUGE) {
+            var adapted = com.nstut.machinometry.api.TankAdapters.read(level, level.getBlockEntity(targetPos));
+            if (adapted != null) return adapted.available()
+                    ? new GaugeReading(adapted.value().longValueExact(), adapted.capacity().longValueExact(), true)
+                    : GaugeReading.unavailable();
+        }
         return switch (kind()) {
             case INVENTORY_GAUGE -> reading(ItemStorage.SIDED.find(level, targetPos, targetSide()));
             case TANK_GAUGE -> reading(FluidStorage.SIDED.find(level, targetPos, targetSide()));

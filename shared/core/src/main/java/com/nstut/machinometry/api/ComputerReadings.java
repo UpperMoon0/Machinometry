@@ -33,6 +33,16 @@ public final class ComputerReadings {
 
     // Lua numbers cannot represent every counter or decimal. Always include
     // lossless text and omit the numeric convenience field on double overflow.
+    static Map<String, Object> diagnostic(Map<String, Object> out, History history) {
+        History.Result d = history.diagnostic((String) out.get("id"), (String) out.get("unit"));
+        if (d != null) {
+            out.put("diagnostic", d.metric.name().toLowerCase(java.util.Locale.ROOT));
+            out.put("diagnosticUnit", d.unit);
+            if (d.value != null) decimal(out, "diagnosticValue", d.value);
+        }
+        return out;
+    }
+
     private static void decimal(Map<String, Object> out, String name, BigDecimal value) {
         out.put(name + "Exact", value.toPlainString());
         double number = value.doubleValue();
@@ -70,6 +80,16 @@ public final class ComputerReadings {
                 if (Double.isFinite(mean)) out.put("mean", mean);
                 decimal(out, "minimum", history.minimum());
                 decimal(out, "maximum", history.maximum());
+                History.Trend t = history.trend();
+                if (t != null) {
+                    diagnostic(out, history);
+                    out.put("observedTicks", t.ticks);
+                    out.put("unchangedTicks", t.stable);
+                    decimal(out, "windowDelta", t.delta);
+                    out.put("signReversals", t.reversals);
+                    out.put("zeroEntries", t.stops);
+                    out.put("zeroExits", t.starts);
+                }
             }
             out.put("signal", reading.signal(instrument));
             out.put("alarm", reading.alarm(instrument, threshold));

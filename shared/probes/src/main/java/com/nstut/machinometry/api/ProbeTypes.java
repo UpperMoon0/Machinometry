@@ -23,7 +23,8 @@ public final class ProbeTypes {
     /** Resolve the live set at tab build time, after every add-on has registered its items. */
     public static void populateTab(CreativeModeTab.Output output, Block... foundation) {
         for (Block block : foundation) output.accept(block);
-        BLOCKS.stream().map(Block::asItem).filter(item -> item != Items.AIR).distinct()
+        BLOCKS.stream().filter(block -> !(block instanceof ProbeBlock probe) || probe.primaryMode())
+                .map(Block::asItem).filter(item -> item != Items.AIR).distinct()
                 .sorted(Comparator.comparing(item -> BuiltInRegistries.ITEM.getKey(item).toString()))
                 .forEach(output::accept);
     }

@@ -40,7 +40,7 @@ public final class WorkshopScenes {
                     name -> ForgeRegistries.BLOCKS.containsKey(new ResourceLocation(name)));
             if (plan == null) continue;
             String plate = plan.size == 5 ? "workshop" : "workshop_" + plan.size;
-            helper.addStoryBoard(id, plate, (scene, util) -> {
+            helper.addStoryBoard(new ResourceLocation(com.nstut.machinometry.api.ProbeModes.primary(id.toString())), plate, (scene, util) -> {
                 String key = "machinometry.ponder." + id.getNamespace() + "_" + id.getPath();
                 scene.title(id.getNamespace() + "_" + id.getPath(), I18n.get(key + ".header"));
                 int x = plan.x, y = plan.y, z = plan.z;

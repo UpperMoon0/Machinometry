@@ -42,22 +42,40 @@ Right-click the **Tank Gauge** to open its settings. The screen shown here uses 
 
 ![All six base instruments with live transfer rates and fill levels](docs/gallery/faces.png)
 
+## Inspecting recent changes
+
+Right-click a storage gauge or add-on probe with a **clock** to inspect up to 60 consecutive samples. A gap, changed capacity or unavailable source starts a new window. The window bounds all durations. Base flow meters still open settings. Events between samples can be missed. Estimates use net change over at least three samples and 20 ticks per game second. A dash means the reading lacks a usable trend or capacity.
+
+On supported add-on probes, use paper named `diagnostic` to pin a summary below the needle. Use paper named `live` to restore the number. The needle, comparator and redstone alarm always follow the live measurement.
+
+Use a **compass** on a multi-mode probe to advance to its next reading. Select the reading before linking an offset panel. Each reading remembers its own alarm. A new alternate mode starts with the alarm off. Switching readings clears sample history and closes any open alarm editor.
+
+Computer integrations expose `diagnostic`, `diagnosticUnit` and, when defined, `diagnosticValueExact`. Add-on probes also expose `observedTicks`, `unchangedTicks`, `windowDeltaExact`, `zeroEntries`, `zeroExits` and `signReversals` after two consecutive samples.
+
+| Recent measurement | Instrument |
+| --- | --- |
+| Smallest nominal spare slot capacity. Stack limits and filters may prevent insertion | Inventory Gauge |
+| Estimated seconds to full at net gain | Tank Gauge |
+| Estimated seconds to zero at net drain | Energy Gauge |
+
+Only supported instruments appear on each version. Durations cover the current sample window. Forecasts assume the observed net rate continues.
+
 ## Installation
 
 Choose one [release JAR](https://github.com/UpperMoon0/Machinometry/releases) for your loader. Use the same Minecraft
 version and loader for the server and all clients. Fabric requires Fabric
 API and Team Reborn Energy.
 
-The table covers the 0.1.1 build targets. Check the release page for available downloads.
+The table covers the 0.1.2 build targets. Check the release page for available downloads.
 
 | Minecraft | Fabric | Forge | NeoForge | Java |
 | --- | --- | --- | --- | --- |
-| 1.12.2 | — | 0.1.1 | — | 8 |
-| 1.16.5 | — | 0.1.1 | — | 8 |
-| 1.20.1 | 0.1.1 | 0.1.1 | — | 17 |
-| 1.21.1 | 0.1.1 | — | 0.1.1 | 21 |
-| 26.1.2 | 0.1.1 | — | 0.1.1 | 25 |
-| 26.2 | 0.1.1 | — | 0.1.1 | 25 |
+| 1.12.2 | — | 0.1.2 | — | 8 |
+| 1.16.5 | — | 0.1.2 | — | 8 |
+| 1.20.1 | 0.1.2 | 0.1.2 | — | 17 |
+| 1.21.1 | 0.1.2 | — | 0.1.2 | 21 |
+| 26.1.2 | 0.1.2 | — | 0.1.2 | 25 |
+| 26.2 | 0.1.2 | — | 0.1.2 | 25 |
 
 Check the add-on's own table before
 installing it. Upstream loader support and available measurements vary.

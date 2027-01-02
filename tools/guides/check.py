@@ -39,9 +39,12 @@ def verify(path):
         for page in pages:
             key = Path(page).stem
             if key != 'index':
-                text = jar.read(page).decode()
+                text = jar.read(page).decode().replace("\r\n", "\n")
                 assert f'item_ids:\n  - {mod}:{key}\n' in text, page
-                assert f'<Recipe id="{mod}:{key}"' in text, page
+                recipe, = (f for f in names if f in (f'data/{mod}/recipe/{key}.json', f'data/{mod}/recipes/{key}.json'))
+                result = json.loads(jar.read(recipe))['result']
+                housing = result.get('id') or result['item']
+                assert f'<Recipe id="{housing}"' in text, page
                 assert labels[f'machinometry.ponder.{mod}_{key}.text_1'] in text, page
                 assert labels[f'machinometry.ponder.{mod}_{key}.text_2'].replace('100 percent', '100%') in text, page
 

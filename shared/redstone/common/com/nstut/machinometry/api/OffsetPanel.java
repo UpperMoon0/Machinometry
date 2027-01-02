@@ -33,9 +33,9 @@ public interface OffsetPanel extends MountSelection.Panel {
                 || !server.hasChunkAt(target)) return false;
         BlockEntity machine = server.getBlockEntity(target);
         if (machine == null || machine.isRemoved() || machine instanceof RedstoneControl.Target) return false;
-        if (panel.getBlockState().getBlock() instanceof ProbeBlock probe && !probe.acceptsTarget(server, target, face)) return false;
-        Object identity = panel.getBlockState().getBlock() instanceof ProbeBlock probe
-                ? probe.sampleIdentity(server, target, face) : machine;
+        if (this instanceof ProbeBlockEntity entity && !entity.activeProbe().acceptsTarget(server, target, face)) return false;
+        Object identity = this instanceof ProbeBlockEntity entity
+                ? entity.activeProbe().sampleIdentity(server, target, face) : machine;
         if (identity == null) return false;
         if (this instanceof StorageGauge storage && !storage.supportsPort(target, face)) return false;
         if (!commit) return true;
@@ -71,8 +71,8 @@ public interface OffsetPanel extends MountSelection.Panel {
         mount().trackChunk(level.getChunkAt(target));
         var machine = level.getBlockEntity(target);
         if (machine != null && (machine.isRemoved() || machine instanceof RedstoneControl.Target)) machine = null;
-        Object identity = machine != null && panel.getBlockState().getBlock() instanceof ProbeBlock probe
-                ? probe.sampleIdentity((ServerLevel) level, target, Direction.values()[mount().face()]) : machine;
+        Object identity = machine != null && this instanceof ProbeBlockEntity entity
+                ? entity.activeProbe().sampleIdentity((ServerLevel) level, target, Direction.values()[mount().face()]) : machine;
         if (mount().matches(identity, machine == null ? "" :
                 BuiltInRegistries.BLOCK.getKey(machine.getBlockState().getBlock()).toString(), HostIdentity.read(machine))) return true;
         panel.setChanged();

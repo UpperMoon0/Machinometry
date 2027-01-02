@@ -29,7 +29,7 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.registry.GameRegistry;
 import net.minecraftforge.items.*;
 
-@Mod(modid = "machinometry", name = "Machinometry", version = "0.1.1", acceptedMinecraftVersions = "[1.12.2]")
+@Mod(modid = "machinometry", name = "Machinometry", version = "0.1.2", acceptedMinecraftVersions = "[1.12.2]")
 @Mod.EventBusSubscriber(modid = "machinometry")
 public final class MachinometryForge {
     @Mod.EventHandler
@@ -48,7 +48,7 @@ public final class MachinometryForge {
             items.add(new ItemStack(CONFIGURATOR));
             for (Block block : METERS) items.add(new ItemStack(block));
             net.minecraftforge.fml.common.registry.ForgeRegistries.BLOCKS.getValuesCollection().stream()
-                    .filter(block -> block instanceof ProbeBlock && !(block instanceof Meter))
+                    .filter(block -> block instanceof ProbeBlock && !(block instanceof Meter) && ((ProbeBlock) block).primaryMode())
                     .sorted(java.util.Comparator.comparing(block -> block.getRegistryName().toString()))
                     .map(ItemStack::new).filter(stack -> !stack.isEmpty()).forEach(items::add);
         }

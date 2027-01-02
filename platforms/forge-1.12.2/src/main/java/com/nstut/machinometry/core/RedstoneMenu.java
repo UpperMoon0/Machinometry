@@ -36,7 +36,7 @@ public final class RedstoneMenu extends ContainerChest {
         TileEntity target = buttons.target;
         World world = target.getWorld();
         BlockPos pos = target.getPos();
-        return world != null && !target.isInvalid() && !player.isSpectator() && player.capabilities.allowEdit
+        return buttons.panel.current() && world != null && !target.isInvalid() && !player.isSpectator() && player.capabilities.allowEdit
                 && player.world == world && player.getDistanceSqToCenter(pos) <= 64
                 && world.isBlockLoaded(pos) && world.getTileEntity(pos) == target && world.isBlockModifiable(player, pos);
     }

@@ -1,6 +1,10 @@
 # Machinometry changelog
 
-## 0.1.1 — Unreleased
+## 0.1.2 — Unreleased
+
+Added compass selection on compatible probes, separate alarm settings per reading, clock inspection, optional diagnostic labels and controller-aware tank adapters.
+
+## 0.1.1
 
 - Show the stored amount and unit below the needle on inventory, tank and energy gauges on Minecraft 1.20.1 and newer.
 - Shorten large storage readings on all versions, for example 24M FE.

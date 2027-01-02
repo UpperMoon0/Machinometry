@@ -1,12 +1,12 @@
 plugins { id 'maven-publish'; id 'java'; id 'net.minecraftforge.gradle' version '6.0.43' }
-group = 'com.nstut'; version = '0.1.1'
+group = 'com.nstut'; version = '0.1.2'
 base { archivesName = 'machinometry-forge-1.16.5' }
 java { toolchain.languageVersion = JavaLanguageVersion.of(17); withSourcesJar() }
 sourceSets {
     main.java.srcDir '../../shared/core/src/main/java'
     main.java.exclude { file ->
         file.file.toPath().startsWith(project.file('../../shared/core/src/main/java').toPath()) &&
-            !(file.name in ['MountEditor.java', 'MountSelection.java', 'ComputerReadings.java', 'MeasurementProfile.java', 'Housing.java', 'HousingModels.java', 'DialDetail.java', 'History.java', 'InstrumentKind.java', 'RateTracker.java', 'RedstoneControl.java', 'RedstonePanel.java']) && !file.directory
+            !(file.name in ['MountEditor.java', 'MountSelection.java', 'ComputerReadings.java', 'MeasurementProfile.java', 'Housing.java', 'HousingModels.java', 'DialDetail.java', 'History.java', 'ProbeModes.java', 'TankAdapters.java', 'InstrumentKind.java', 'RateTracker.java', 'RedstoneControl.java', 'RedstonePanel.java']) && !file.directory
     }
     main.resources.srcDirs += ['../../shared/resources']
     test.java.srcDirs += ['../../shared/core/src/test/java']

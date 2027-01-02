@@ -49,7 +49,7 @@ public final class RedstoneMenu extends ChestContainer {
     @Override public boolean stillValid(PlayerEntity player) {
         World level = target.getLevel();
         BlockPos pos = target.getBlockPos();
-        return level != null && !target.isRemoved() && !player.isSpectator() && player.mayBuild()
+        return panel.current() && level != null && !target.isRemoved() && !player.isSpectator() && player.mayBuild()
                 && player.level == level && player.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) <= 64
                 && level.hasChunkAt(pos) && level.getBlockEntity(pos) == target && level.mayInteract(player, pos);
     }

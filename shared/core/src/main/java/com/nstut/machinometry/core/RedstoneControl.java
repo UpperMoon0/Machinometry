@@ -478,7 +478,11 @@ public final class RedstoneControl {
         return rule() + "|" + (latched ? "1" : "0") + (asserted ? "1" : "0");
     }
 
+    private int generation;
+    int generation() { return generation; }
+
     public void load(String saved, int legacyThreshold) {
+        generation++;
         Settings next = new Settings(defaultEnabled);
         pendingReset = false;
         signal = 0;

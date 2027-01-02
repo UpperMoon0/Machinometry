@@ -76,7 +76,8 @@ final class ProbeRenderer<T extends ProbeData> implements BlockEntityRenderer<T>
             if (vertical != 0) poses.mulPose(Axis.ZP.rotationDegrees(
                     DialDetail.plateRotation(net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getYRot(), vertical)));
             String[] words = DialDetail.nameplate(entity instanceof ProbeBlockEntity probe && probe.reading().warming()
-                    ? probe.display().getString() : entity.getBlockState().getBlock().getName().getString());
+                    ? probe.display().getString() : (entity instanceof ProbeBlockEntity dial
+                            ? dial.activeProbe() : entity.getBlockState().getBlock()).getName().getString());
             for (int i = 0; i < words.length; i++) {
                 poses.pushPose();
                 poses.translate(0, words.length == 1 ? 0 : 0.068 - i * 0.136, 0);

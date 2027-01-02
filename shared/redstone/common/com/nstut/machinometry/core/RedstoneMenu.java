@@ -39,7 +39,19 @@ public final class RedstoneMenu extends PanelMenuBase {
         var level = entity.getLevel();
         if (level == null || player.isSpectator() || !player.mayBuild()
                 || !level.mayInteract(player, entity.getBlockPos())) return null;
-        if (preset != null && !preset.isEmpty()) return control.configure(preset);
+        if (preset != null && !preset.isEmpty()) {
+            if (entity instanceof com.nstut.machinometry.api.ProbeBlockEntity probe) {
+                String message = probe.configureFace(preset);
+                if (message != null) return message;
+            }
+            return control.configure(preset);
+        }
+        if (player.getMainHandItem().getItem() == net.minecraft.world.item.Items.COMPASS
+                && entity instanceof com.nstut.machinometry.api.ProbeBlockEntity probe) return probe.cycleMode();
+        if (player.getMainHandItem().getItem() == net.minecraft.world.item.Items.CLOCK
+                && entity instanceof com.nstut.machinometry.api.ProbeBlockEntity probe) return probe.inspection();
+        if (player.getMainHandItem().getItem() == net.minecraft.world.item.Items.CLOCK
+                && entity instanceof com.nstut.machinometry.api.StorageGauge storage) return storage.inspection();
         open(player, entity, control);
         return null;
     }
@@ -52,7 +64,8 @@ public final class RedstoneMenu extends PanelMenuBase {
         player.openMenu(new SimpleMenuProvider((id, inventory, user) ->
                 new RedstoneMenu(id, inventory, entity, control),
                 Component.translatable("machinometry.redstone", control.save(),
-                        entity.getBlockState().getBlock().getName(), unit,
+                        entity instanceof com.nstut.machinometry.api.ProbeBlockEntity p
+                                ? p.activeProbe().getName() : entity.getBlockState().getBlock().getName(), unit,
                         entity instanceof com.nstut.machinometry.api.OffsetPanel ? "target" : "")));
     }
 
@@ -69,7 +82,7 @@ public final class RedstoneMenu extends PanelMenuBase {
     @Override public boolean stillValid(Player player) {
         var level = target.getLevel();
         var pos = target.getBlockPos();
-        return level != null && !target.isRemoved() && !player.isSpectator() && player.getAbilities().mayBuild
+        return panel.current() && level != null && !target.isRemoved() && !player.isSpectator() && player.getAbilities().mayBuild
                 && player.level() == level && player.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) <= 64
                 && level.hasChunkAt(pos) && level.getBlockEntity(pos) == target && level.mayInteract(player, pos);
     }
@@ -98,6 +111,7 @@ public final class RedstoneMenu extends PanelMenuBase {
     }
 
     @Override void press(int index) {
+        if (!stillValid(owner)) return;
         if (editor != null && (editor.open() || index == 14)) editor.press(index);
         else if (panel.visible(index) && panel.click(index)) target.setChanged();
         paint();

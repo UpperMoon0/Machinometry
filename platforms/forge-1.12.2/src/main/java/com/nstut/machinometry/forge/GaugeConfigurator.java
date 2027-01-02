@@ -178,7 +178,9 @@ public final class GaugeConfigurator extends Item {
                 return EnumActionResult.SUCCESS;
             }
             RedstoneControl control = ((RedstoneControl.Target) entity).control();
-            String id = level.getBlockState(pos).getBlock().getRegistryName().toString();
+            net.minecraft.block.Block reader = entity instanceof ProbeBlockEntity
+                    ? ((ProbeBlockEntity) entity).activeProbe() : level.getBlockState(pos).getBlock();
+            String id = reader.getRegistryName().toString();
             String facing = level.getBlockState(pos).getValue(ProbeBlock.FACING).name().toLowerCase(java.util.Locale.ROOT);
             String data = read(stack);
             String result;

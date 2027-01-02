@@ -23,6 +23,23 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
         return world != null && world.isRemote ? offsetVisual : MountSelection.Panel.super.isOffset();
     }
     @Override public MountSelection mount() { return mount; }
+    private final History.Face faceText = new History.Face();
+    private final ProbeModes.Selection mode = new ProbeModes.Selection();
+
+    public ProbeBlock activeProbe() {
+        ProbeBlock housing = (ProbeBlock) world.getBlockState(pos).getBlock();
+        return ProbeBlock.MODES.resolve(housing.instrument.id(), mode.id(), housing);
+    }
+
+    public String cycleMode() {
+        if (isOffset()) return "Select the reading before linking an offset panel";
+        if (!mode.advance(ProbeBlock.MODES, instrument().id(), control)) return "Single reading";
+        mountChanged();
+        markDirty();
+        String id = instrument().id();
+        return "Mode: " + id.substring(id.indexOf(':') + 1).replace('_', ' ') + " [" + instrument().unit() + "]";
+    }
+
     private boolean resample;
     @Override public void mountChanged() {
         initialized = false;
@@ -49,7 +66,7 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
                 || !world.isBlockLoaded(target)) return false;
         TileEntity machine = world.getTileEntity(target);
         if (machine == null || machine instanceof RedstoneControl.Target) return false;
-        ProbeBlock block = (ProbeBlock) world.getBlockState(pos).getBlock();
+        ProbeBlock block = activeProbe();
         if (!block.acceptsTarget((net.minecraft.world.WorldServer) world, target, face)) return false;
         Object identity = block.sampleIdentity((net.minecraft.world.WorldServer) world, target, face);
         if (identity == null) return false;
@@ -87,7 +104,7 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
     }
 
     private String legend = "";
-    String legend() { return legend; }
+    String legend() { return faceText.text.isEmpty() ? legend : faceText.text; }
     private boolean initialized;
     boolean powered;
     int signal;
@@ -119,7 +136,7 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
     private boolean displayAlarm;
 
     private Instrument instrument() {
-        Instrument dial = ((ProbeBlock) world.getBlockState(pos).getBlock()).instrument;
+        Instrument dial = activeProbe().instrument;
         if (!control.isFlow() || displayedWindow != 1) return dial;
         return new Instrument(dial.id(), dial.unit().replace("/s", "/t"), dial.fullScale());
     }
@@ -134,7 +151,9 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
     void tick(ProbeBlock block, IBlockState state) {
         WorldServer server = (WorldServer) world;
         long now = server.getTotalWorldTime();
-        boolean due = resample || Math.floorMod(now + pos.hashCode(), block.interval) == 0;
+        if (!initialized && mode.recover(ProbeBlock.MODES, block.instrument.id(), control)) markDirty();
+        ProbeBlock reader = mode.id().isEmpty() ? block : activeProbe();
+        boolean due = resample || Math.floorMod(now + pos.hashCode(), reader.interval) == 0;
         resample = false;
         boolean changed = false;
         if (due) {
@@ -153,7 +172,7 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
                 if (loaded) mount.trackChunk(world.getChunkProvider().getLoadedChunk(target.getX() >> 4, target.getZ() >> 4));
                 if (!loaded) mount.unloaded();
                 else if (!mount.matches(machine == null || machine instanceof RedstoneControl.Target ? null
-                        : block.sampleIdentity(server, target, face),
+                        : reader.sampleIdentity(server, target, face),
                         server.getBlockState(target).getBlock().getRegistryName().toString(), HostIdentity.read(machine))) {
                     loaded = false;
                     machine = null;
@@ -166,14 +185,16 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
                 lastTarget = new WeakReference<>(machine);
             }
             Reading next = control.isFlow() || loaded
-                    ? sample(block, server, target, face) : Reading.unavailable();
+                    ? sample(reader, server, target, face) : Reading.unavailable();
             sampleTick = now;
-            sampleInterval = block.interval;
+            sampleInterval = reader.interval;
             targetLoaded = loaded || (!control.isFlow() && server.isBlockLoaded(target));
-            history.add(next);
+            if (control.isFlow()) history.add(next);
+            else history.add(next, now, sampleInterval);
             changed = !current.equals(next) || displayedWindow != control.window();
             displayedWindow = control.window();
             current = next;
+            if (faceText.pinned || !faceText.text.isEmpty()) changed |= faceText.refresh(history, instrument(), now);
         }
         boolean outputChanged = sampleOutput(now, due);
         if (!outputChanged && (!due || (initialized && !changed))) return;
@@ -197,7 +218,7 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
     }
 
     protected Reading sample(ProbeBlock block, WorldServer server, BlockPos target, EnumFacing face) {
-        return block.provider.sample(server, target, face);
+        return block.sampleTracked(server, target, face, history);
     }
 
     public ITextComponent display() {
@@ -207,11 +228,23 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
 
     void configure(EntityPlayer player, String name) {
         if (!player.capabilities.allowEdit) return;
+        if (name.isEmpty() && !control.isFlow() && player.getHeldItemMainhand().getItem() == net.minecraft.init.Items.COMPASS) {
+            if (!player.isSpectator() && world.isBlockModifiable(player, pos))
+                player.sendStatusMessage(new TextComponentString(cycleMode()), true);
+            return;
+        }
+        if (name.isEmpty() && !control.isFlow() && player.getHeldItemMainhand().getItem() == net.minecraft.init.Items.CLOCK) {
+            if (!player.isSpectator() && world.isBlockModifiable(player, pos))
+                player.sendStatusMessage(new TextComponentString(history.inspection(instrument())), true);
+            return;
+        }
         if (name.isEmpty()) {
             com.nstut.machinometry.core.RedstoneMenu.open(player, this, control);
             return;
         }
-        String message = control.configure(name);
+        if (player.isSpectator() || !world.isBlockModifiable(player, pos)) return;
+        String message = control.isFlow() ? null : faceText.configure(name, instrument());
+        if (message == null) message = control.configure(name);
         markDirty();
         player.sendStatusMessage(new TextComponentString(message), true);
     }
@@ -238,6 +271,8 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
 
     NBTTagCompound sync() {
         NBTTagCompound tag = new NBTTagCompound();
+        if (!faceText.text.isEmpty()) tag.setString("FaceMetric", faceText.text);
+        if (!mode.id().isEmpty()) tag.setString("ProbeMode", mode.id());
         tag.setBoolean("OffsetVisual", isOffset());
         tag.setInteger("PowerMask", powerMask);
         tag.setInteger("Signal", signal);
@@ -263,11 +298,16 @@ public class ProbeBlockEntity extends TileEntity implements MountSelection.Panel
     }
 
     void saveConfig(NBTTagCompound tag) {
+        if (faceText.pinned) tag.setString("PinnedMetric", "1");
+        mode.save(tag::setString);
         if (isOffset()) tag.setString("OffsetMount", mount.save());
         tag.setInteger("Threshold", control.percent());
         tag.setString("RedstoneControl", control.save());
     }
     void read(NBTTagCompound tag) {
+        faceText.pinned = "1".equals(tag.getString("PinnedMetric"));
+        faceText.text = tag.getString("FaceMetric");
+        mode.load(tag::getString);
         if (!control.isFlow()) mount.load(tag.getString("OffsetMount"));
         if (tag.hasKey("RedstoneControl") || tag.hasKey("Threshold"))
             control.load(tag.getString("RedstoneControl"), tag.hasKey("Threshold") ? tag.getInteger("Threshold") : 100);

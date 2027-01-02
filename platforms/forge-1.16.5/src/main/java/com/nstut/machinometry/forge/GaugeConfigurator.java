@@ -174,7 +174,9 @@ public final class GaugeConfigurator extends Item {
                 return ActionResultType.SUCCESS;
             }
             RedstoneControl control = ((RedstoneControl.Target) entity).control();
-            String id = level.getBlockState(pos).getBlock().getRegistryName().toString();
+            net.minecraft.block.Block reader = entity instanceof ProbeBlockEntity
+                    ? ((ProbeBlockEntity) entity).activeProbe() : level.getBlockState(pos).getBlock();
+            String id = reader.getRegistryName().toString();
             String facing = level.getBlockState(pos).getValue(ProbeBlock.FACING).getSerializedName();
             String data = read(stack);
             String result;
@@ -187,7 +189,7 @@ public final class GaugeConfigurator extends Item {
                 if ("pasted".equals(result)) entity.setChanged();
             }
             player.displayClientMessage(new TranslationTextComponent("machinometry.configurator." + result,
-                    level.getBlockState(pos).getBlock().getName()), true);
+                    reader.getName()), true);
         }
         return ActionResultType.SUCCESS;
     }
