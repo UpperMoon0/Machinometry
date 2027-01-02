@@ -12,6 +12,7 @@ public final class ReadingPanel {
         void selectReading(String id, boolean diagnostic);
         String inspection();
         String statistics();
+        default String chart() { return ""; }
     }
 
     public static Source of(Object target, RedstoneControl control) {
@@ -103,5 +104,57 @@ public final class ReadingPanel {
             return -1;
         }
     }
+    public interface Fill { void rect(int left, int top, int right, int bottom, int color); }
+
+    /** One renderer across OpenUI versions. Coordinates are relative to the chart widget. */
+    public static final class Chart {
+        private String encoded = "";
+        private String[] data = {""};
+
+        public Chart update(String next) {
+            if (!encoded.equals(next)) {
+                encoded = next;
+                data = next.split("[|]", 5);
+                if (data.length != 5 || !data[0].matches("[A-s]{1,60}")) data = new String[]{""};
+            }
+            return this;
+        }
+
+        public String value(int i) {
+            if (i == 0) return data[0].length() + "/60";
+            if (data.length == 1) return i == 4 ? "" : "—";
+            return data[i];
+        }
+
+        public void draw(Fill fill, int w, int h, boolean light) {
+            if (w < 12 || h < 12) return;
+            int grid = light ? 0xFFD2D9E5 : 0xFF313744;
+            int ink = light ? 0xFF1464AE : 0xFF62E6C4;
+            int shade = light ? 0xFFC6DCF3 : 0xFF204342;
+            fill.rect(0, 0, w, h, light ? 0xFFF3F6FA : 0xFF171B22);
+            for (int i = 1; i < 4; i++) fill.rect(0, h*i/4, w, h*i/4+1, grid);
+            for (int i = 1; i < 8; i++) fill.rect(w*i/8, 0, w*i/8+1, h, grid);
+            String points = data[0];
+            if (points.isEmpty()) return;
+            int lastX = 0, lastY = 0;
+            for (int i = 0; i < points.length(); i++) {
+                int x = points.length() == 1 ? w-5 : 4 + i*(w-9)/(points.length()-1);
+                int y = h-5 - (points.charAt(i)-'A')*(h-10)/50;
+                if (i > 0) {
+                    int prev = lastY;
+                    for (int col = lastX+1; col <= x; col++) {
+                        int row = lastY + (y-lastY)*(col-lastX)/(x-lastX);
+                        fill.rect(col, row+1, col+1, h-1, shade);
+                        fill.rect(col, Math.min(prev,row)-1, col+1, Math.max(prev,row)+1, ink);
+                        prev = row;
+                    }
+                }
+                lastX = x;
+                lastY = y;
+            }
+            fill.rect(lastX-2, lastY-2, lastX+3, lastY+3, ink);
+        }
+    }
+
     private ReadingPanel() {}
 }

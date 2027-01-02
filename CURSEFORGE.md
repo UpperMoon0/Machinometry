@@ -22,7 +22,7 @@ Right-click the **Tank Gauge** to open its settings. The screen shown here uses 
 
 ## Inspecting recent changes
 
-Right-click a storage gauge or add-on probe with an empty hand and open **Readings** to inspect up to 60 consecutive samples. A gap, changed capacity or unavailable source starts a new window. The window bounds all durations. The sample line shows the count, mean and range. In the vanilla menu without OpenUI, click the measurement to cycle through modes and the display to toggle diagnostics. Base flow meters keep their interval controls. Events between samples can be missed. Estimates use net change over at least three samples and 20 ticks per game second. A dash means the reading lacks a usable trend or capacity.
+Right-click a storage gauge or add-on probe with an empty hand and open **Readings** to inspect up to 60 consecutive samples. A gap, changed capacity or unavailable source starts a new window. The window bounds all durations. In OpenUI, the chart runs from oldest to newest and scales to the observed minimum and maximum. A flat line means the value held steady. An empty chart means there are no valid samples. In the vanilla menu without OpenUI, click the measurement to cycle through modes and the display to toggle diagnostics. Base flow meters keep their interval controls. Events between samples can be missed. Estimates use net change over at least three samples and 20 ticks per game second. A dash means the reading lacks a usable trend or capacity.
 
 Under **Display**, choose **Diagnostic** on supported instruments or **Live value** to restore the number. Press **Apply reading** to save. **Back** discards the selection. The needle, comparator and redstone alarm always follow the live measurement.
 

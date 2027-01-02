@@ -53,7 +53,8 @@ final class LegacyPanelLayout {
 
     LegacyPanelLayout(IntFunction<ITextComponent> label, IntConsumer press, IntFunction<ItemStack> icon,
                       Function<String, ITextComponent> translate, IntSupplier sideMask, IntConsumer toggleSide, IntConsumer sendInput, java.util.function.IntUnaryOperator read, java.util.function.Supplier<String> descriptor,
-                      IntConsumer saveReading, Function<String, ITextComponent> name, Path config) {
+                      java.util.function.Supplier<String> series, IntConsumer saveReading, Function<String, ITextComponent> name, Path config) {
+        this.series = series;
         this.descriptor = descriptor;
         this.saveReading = saveReading;
         this.name = name;
@@ -149,6 +150,10 @@ final class LegacyPanelLayout {
         rebuildReadings.run();
     }
 
+    private final java.util.function.Supplier<String> series;
+    private final ReadingPanel.Chart history = new ReadingPanel.Chart();
+    private ReadingPanel.Chart chart() { return history.update(series.get()); }
+
     private void showReadings(UiRuntime ui, int x, Runnable close) {
         viewport(ui, x, HEIGHT);
         shownReading = measurement.get();
@@ -161,11 +166,12 @@ final class LegacyPanelLayout {
         }
         com.nstut.openui.controls.Select<String> face = Ui.select(display).option(text("liveFace"), "liveFace");
         if (diagnostic) face.option(text("diagnosticFace"), "diagnosticFace");
-        ui.setRoot(Ui.column(Ui.text(text("measurement")), choices.height(18).tooltip(help("measurement")),
-                Ui.text(text("displayFace")), face.height(18).tooltip(help("displayFace")),
-                Ui.row(Ui.text(text("history")), Ui.text(name.apply(draft.active)).flex()).gap(5),
-                Ui.text(() -> label.apply(22)), Ui.text(text("sampleLegend")),
-                Ui.text(() -> label.apply(23)),
+        ui.setRoot(Ui.column(Ui.row(symbol("signal"), Ui.text(name.apply(draft.active)).flex()).gap(5),
+                Ui.row(Ui.column(Ui.text(text("measurement")), choices.height(18).tooltip(text("help.measurement"))).gap(3).flex(3),
+                        Ui.column(Ui.text(text("displayFace")), face.height(18).tooltip(text("help.displayFace"))).gap(3).flex(2)).gap(6),
+                Ui.text(text("history")), new HistoryChart(this::chart, () -> light).height(48),
+                Ui.text(() -> label.apply(23)).tooltip(text("help.samples")),
+                Ui.text(() -> label.apply(22)),
                 Ui.text(text(draft.locked ? "lockedReading" : !diagnostic ? "onlyLive" : "liveAlarm")),
                 Ui.spacer().flex(),
                 Ui.row(Ui.button(text("back"), () -> refresh.run()).height(18).tooltip(help("back")),

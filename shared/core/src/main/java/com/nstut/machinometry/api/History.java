@@ -185,6 +185,29 @@ public final class History {
 
     static boolean supports(String id) { return METRICS.containsKey(id); }
 
+    /** Normalize only the uninterrupted window. One ASCII character per sample, oldest first. */
+    String chart(String unit) {
+        if (continuous == 0) return "";
+        int start = (cursor + samples.length - continuous) % samples.length;
+        BigDecimal min = samples[start], max = min, total = BigDecimal.ZERO;
+        for (int i = 0; i < continuous; i++) {
+            BigDecimal n = samples[(start + i) % samples.length];
+            min = min.min(n);
+            max = max.max(n);
+            total = total.add(n);
+        }
+        BigDecimal range = max.subtract(min);
+        StringBuilder points = new StringBuilder();
+        for (int i = 0; i < continuous; i++) {
+            BigDecimal value = samples[(start + i) % samples.length];
+            int y = range.signum() == 0 ? 25 : value.subtract(min).multiply(BigDecimal.valueOf(50))
+                    .divide(range, 0, java.math.RoundingMode.HALF_UP).intValue();
+            points.append((char) ('A' + y));
+        }
+        return points + "|" + compact(min) + "|" + compact(total.divide(BigDecimal.valueOf(continuous),
+                MathContext.DECIMAL64)) + "|" + compact(max) + "|" + unit;
+    }
+
     String statistics(String unit) {
         if (continuous == 0) return "—";
         int start = (cursor + samples.length - continuous) % samples.length;

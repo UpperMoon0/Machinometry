@@ -8,6 +8,28 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProbeModesTest {
+    @Test void chartUsesChronologicalSamplesAndResetsWhenCapacityChanges() {
+        History h = new History(3);
+        ReadingPanel.Chart graph = new ReadingPanel.Chart();
+        assertEquals("—", graph.update(h.chart("mB")).value(1));
+        h.add(Reading.of(8, 10), 0, 5);
+        h.add(Reading.of(8, 10), 5, 5);
+        assertTrue(h.chart("mB").startsWith("ZZ|"));
+        h.add(Reading.of(2, 10), 10, 5);
+        h.add(Reading.of(5, 10), 15, 5);
+        assertEquals("sAZ|2|5|8|mB", h.chart("mB"));
+        graph.update(h.chart("mB"));
+        assertEquals("5", graph.value(2));
+        graph.draw((x, y, right, bottom, color) -> {
+            assertTrue(x >= 0 && y >= 0 && right <= 280 && bottom <= 48);
+            assertTrue(right > x && bottom > y);
+        }, 280, 48, true);
+        h.add(Reading.of(3, 15), 20, 5);
+        assertTrue(h.chart("mB").startsWith("Z|"));
+        h.add(Reading.unavailable(), 25, 5);
+        assertEquals("", h.chart("mB"));
+    }
+
     @Test void displayedStatisticsFollowTheDiagnosticWindow() {
         History history = new History(3);
         history.add(Reading.of(9, 10), 0, 5);
